@@ -12,10 +12,12 @@ import { AnthropicProvider } from '../src/harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../src/harness/loop.js';
 import { ALL_TOOLS } from '../src/harness/tools.js';
 import { TerminalManager } from '../src/terminal/manager.js';
+import { Policy, type Mode } from '../src/harness/policy.js';
 
 const ARGV = process.argv.slice(2);
 const WANT_EVENTS = ARGV.includes('--events');
 const EVENT_DIR = '.harness/events';
+const MODE = (ARGV.find((a) => a.startsWith('--mode='))?.split('=')[1] ?? 'share') as Mode;
 
 const PROMPT =
   ARGV.filter((a) => !a.startsWith('--')).join(' ').trim() ||
@@ -39,13 +41,27 @@ async function main(): Promise<void> {
   const cfg = loadConfig();
   console.log(`${DIM}${describeConfig(cfg)}${RESET}`);
 
+  const policy = new Policy({
+    mode: MODE,
+    askHuman: async (r) => {
+      console.log(`${YELLOW}⚠ 需要确认：${r.reason}${RESET}  ${r.text}`);
+      if (r.suggested) console.log(`${DIM}  建议改成：${r.suggested}${RESET}`);
+      console.log(`${DIM}  非交互模式，按拒绝处理（真实 CLI 会在这里问你）${RESET}`);
+      return 'block' as const;
+    },
+    onPropose: (pText) => console.log(`${CYAN}▸ 提案${RESET} ${pText} ${DIM}(等待人放行)${RESET}`),
+    onGuardEvent: (e) => console.log(`${RED}⚠ ${e.action}${RESET} ${DIM}${e.reason}${RESET}`),
+  });
+
   const terminals = new TerminalManager({
     cols: 120,
     rows: 30,
     ...(WANT_EVENTS ? { eventDir: EVENT_DIR } : {}),
+    onCreate: (s) => policy.attach(s),
   });
   const first = await terminals.default();
   console.log(`${DIM}默认终端 ${first.id} · shell=${first.shell.file}${RESET}`);
+  console.log(`${DIM}${policy.describe()}${RESET}`);
   console.log(`${DIM}（终端是资源：模型可以自己 create/kill，你可以随时接管）${RESET}\n`);
 
   const provider = new AnthropicProvider(cfg);

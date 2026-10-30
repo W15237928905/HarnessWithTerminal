@@ -51,6 +51,11 @@ export interface ManagerOptions {
    * 主要是为了让 `npm run term -- --events` 能 dump 出可回放的事件流。
    */
   eventDir?: string;
+  /**
+   * 每当创建一个会话后调用一次。harness 用它给**所有**会话装上策略钩子
+   * （否则 `terminal create` 出来的新终端会绕过 policy）。
+   */
+  onCreate?: (session: TerminalSession) => void;
 }
 
 export class TerminalManager {
@@ -98,6 +103,13 @@ export class TerminalManager {
 
     this.sessions.set(session.id, session);
     if (o.name) this.nameToId.set(o.name, session.id);
+
+    // 让 harness 给这个会话装配策略（所有会话都要，不能只在默认会话上装）
+    try {
+      this.opts.onCreate?.(session);
+    } catch {
+      /* 装配失败不影响会话本身 */
+    }
 
     // 会话事件 → 合并流
     session.events.on((e) => this.broadcast(e));

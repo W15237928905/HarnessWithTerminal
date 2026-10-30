@@ -11,12 +11,12 @@
 **写入一个由人与 Agent 共同持有的 PTY 会话**——人可以实时看见、随时接管。
 
 **现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑；
-**还缺 CLI 接管、策略/拦截**。见 §2。
+**还缺 CLI 接管**。见 §2。
 
 **立刻验证环境（三条命令）**：
 
 ```bash
-npm test                          # 110 个测试，应全绿
+npm test                          # 141 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -62,11 +62,11 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 工具 | `src/harness/tools.ts` | ✅ **五个**：read / write / edit / bash（带 `terminal` 参数）/ terminal |
 | 事件流 | `src/terminal/events.ts` | ✅ `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink` 落盘 |
 | 控制权 | `src/terminal/floor.ts` | ✅ `FloorControl`：agent 租约 / 人可强占 / 自动过期 / 事件进流（已接线 T3） |
-| 策略/拦截 | — | ⬜ **未实现**（`harness/policy.ts`、`guard.ts`） |
+| 策略/拦截 | `src/harness/policy.ts` / `guard.ts` | ✅ 四档模式（delegate/share/propose/observe）+ 20 条命令规则 + ask/block/rewrite |
 | CLI | — | ⬜ **未实现**（`src/cli/`） |
 | MCP / Skill / Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 110 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
+**最近验证**：`npm test` → 141 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
 
 ---
 
@@ -144,6 +144,8 @@ src/
 │   ├── provider/types.ts  Message / ProviderEvent / ToolSpec
 │   ├── provider/anthropic.ts
 │   ├── loop.ts            AgentLoop + buildSystemPrompt
+│   ├── guard.ts           危险命令规则（deny / danger / warn + 改写建议）
+│   ├── policy.ts          四档模式 + BeforeSubmit 钩子装配
 │   └── tools.ts           read / write / edit / bash / terminal
 └── cli/                   ⬜ 未实现
 
@@ -234,7 +236,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | 1 | ~~事件流~~ **✅ 已完成** | `terminal/events.ts` | `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink`；`npm run agent -- --events` 可导出 |
 | 2 | ~~控制权~~ **✅ 已完成** | `terminal/floor.ts` | `FloorControl`：`request/release/preempt/handback/tick`；租约过期；事件进事件流；16 条单测 |
 | 3 | ~~门面接线~~ **✅ 已完成** | `terminal/session.ts` | submit 前自动 `floor.request`；`BeforeSubmit` 钩子 allow/block/rewrite；人写入自动 preempt；`submit` 改为 async 返回 `SubmitResult` |
-| 4 | 策略与拦截 | `harness/policy.ts`、`guard.ts` | 四档模式 `delegate/share/propose/observe`；危险命令规则；`block/allow/rewrite` |
+| 4 | ~~策略与拦截~~ **✅ 已完成** | `harness/policy.ts`、`guard.ts` | 四档模式（含 propose 预填回调、observe 全禁）；20 条命令规则；share 询问人、delegate 直接拦；31 条单测 |
 | 5 | CLI | `src/cli/{repl,input-router,raw,print,prompt}.ts` | `Ctrl+T` 进 passthrough、`Ctrl+]` 回；`/run /take /send /key /screen /mode /abort`；propose 模式预填命令可编辑 |
 | 6 | 集成验证 | `test/e2e/` | docs/04 §7 的五条验收各有一条文本快照测试 |
 
@@ -292,7 +294,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. 从 §12 的任务 4（`harness/policy.ts` 四档模式 + `guard.ts` 危险命令规则）开始——机制已就绪，只剩填策略。
+4. 从 §12 的任务 5（`src/cli/`：`Ctrl+T` 接管、`/run /take /screen /mode`）开始——机制与策略都已就绪，只剩 UI 壳。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。

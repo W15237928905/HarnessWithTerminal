@@ -83,6 +83,8 @@ export class TerminalSession {
   readonly floor: FloorControl;
   /** 提交前策略钩子（T3），由 harness 注入 */
   private beforeSubmit: BeforeSubmit | undefined;
+  /** agent 申请控制权时的租约时长（由 policy 按模式设置，未设置则用默认） */
+  private leaseMsOverride: number | undefined;
   private readonly proc: PtyProcess;
   private readonly screen: ScreenModel;
   private readonly osc = new OscScanner();
@@ -262,12 +264,19 @@ export class TerminalSession {
       return { status: 'submitted', text, edited: false };
     }
 
-    const granted = this.floor.request({ reason: 'submit' });
+    const granted = this.floor.request({
+      reason: 'submit',
+      ...(this.leaseMsOverride !== undefined ? { leaseMs: this.leaseMsOverride } : {}),
+    });
     if (!granted.granted) {
       const reason = `floor:${granted.reason ?? 'denied'}`;
       this.emit('guard', { action: 'block', reason, src, text });
       return { status: 'blocked', reason };
     }
+    // 申请到了但最终没写：把租约交还，别让 agent 白占着终端
+    const releaseIfUnused = (): void => {
+      if (granted.lease) this.floor.release(granted.lease.id);
+    };
 
     let finalText = text;
     let edited = false;
@@ -283,10 +292,12 @@ export class TerminalSession {
       } catch (e) {
         const reason = `hook-error: ${e instanceof Error ? e.message : String(e)}`;
         this.emit('guard', { action: 'block', reason, src, text });
+        releaseIfUnused();
         return { status: 'blocked', reason };
       }
       if (decision.action === 'block') {
         this.emit('guard', { action: 'block', reason: decision.reason, src, text });
+        releaseIfUnused();
         return { status: 'blocked', reason: decision.reason };
       }
       if (decision.action === 'rewrite') {
@@ -303,6 +314,11 @@ export class TerminalSession {
   /** 安装 / 移除提交前策略钩子。 */
   setBeforeSubmit(hook: BeforeSubmit | undefined): void {
     this.beforeSubmit = hook;
+  }
+
+  /** 设置 agent 申请控制权时的租约时长（policy 按模式调用）。 */
+  setLeaseMs(ms: number | undefined): void {
+    this.leaseMsOverride = ms;
   }
 
   /** 真正的写入 + 回车 + 状态事件（内部）。 */

@@ -43,8 +43,8 @@
 | **T1b** | fixture 录制脚本 | `scripts/record-fixture.ts` | — | 能从真实 PTY 录一段字节流成 fixture，供回归测试用 | 0.5d |
 | **T2** | ~~控制权机制~~ **✅ 已完成** | `terminal/floor.ts` | — | `request/release/preempt/handback/tick`；租约过期；事件进流；16 条单测 | 1d |
 | **T3** | 门面接线 | `terminal/session.ts`、`manager.ts` | T1,T2 | `BeforeSubmit` 钩子生效；floor 变化产出事件；manager 事件并入同一事件流 | 1d |
-| **T4** | 四档模式策略 | `harness/policy.ts` | T3 | `delegate/share/propose/observe` 参数化；每种模式行为可断言 | 1d |
-| **T5** | 命令拦截 | `harness/guard.ts` | T4 | 危险规则（`rm -rf`、越界写、`sudo`）；`allow/block/rewrite`；单测覆盖 | 1d |
+| **T4** | ~~四档模式策略~~ **✅ 已完成** | `harness/policy.ts` | T3 | 四档模式 + propose 预填回调 + observe 全禁；`attach()` 装配钩子与租约 | 1d |
+| **T5** | ~~命令拦截~~ **✅ 已完成** | `harness/guard.ts` | T4 | 20 条规则（deny/danger/warn）；`git push --force` 自动建议改写；31 条 guard+policy 单测 | 1d |
 | **T6** | CLI 基础 | `cli/print.ts`、`cli/prompt.ts` | — | 三类输出块 + 模式行；提案模式**预填命令可编辑** | 1d |
 | **T7** | CLI 主循环 | `cli/repl.ts` | T6 | `/run /take /send /key /screen /mode /abort /term /quit /help` 全部可用 | 1.5d |
 | **T8** | 接管（关键） | `cli/input-router.ts`、`cli/raw.ts` | T7,T3 | `Ctrl+T` 进 passthrough、`Ctrl+]` 回；`vim` 能操作；`Ctrl+C` 能中断 | 1.5d |
