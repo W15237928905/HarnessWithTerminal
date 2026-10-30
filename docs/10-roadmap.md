@@ -41,7 +41,7 @@
 |---|---|---|---|---|---|
 | **T1** | ~~事件流~~ **✅ 已完成** | `terminal/events.ts` | — | `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink`；`npm run agent -- --events` 导出 | 1.5d |
 | **T1b** | fixture 录制脚本 | `scripts/record-fixture.ts` | — | 能从真实 PTY 录一段字节流成 fixture，供回归测试用 | 0.5d |
-| **T2** | 控制权机制 | `terminal/floor.ts` | — | `owner/request/preempt/release`；人永远可抢占；租约超时自动交还；全路径单测 | 1d |
+| **T2** | ~~控制权机制~~ **✅ 已完成** | `terminal/floor.ts` | — | `request/release/preempt/handback/tick`；租约过期；事件进流；16 条单测 | 1d |
 | **T3** | 门面接线 | `terminal/session.ts`、`manager.ts` | T1,T2 | `BeforeSubmit` 钩子生效；floor 变化产出事件；manager 事件并入同一事件流 | 1d |
 | **T4** | 四档模式策略 | `harness/policy.ts` | T3 | `delegate/share/propose/observe` 参数化；每种模式行为可断言 | 1d |
 | **T5** | 命令拦截 | `harness/guard.ts` | T4 | 危险规则（`rm -rf`、越界写、`sudo`）；`allow/block/rewrite`；单测覆盖 | 1d |

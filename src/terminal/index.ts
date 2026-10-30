@@ -48,3 +48,14 @@ export {
   type TermEventType,
   type EventLogOptions,
 } from './events.js';
+export {
+  FloorControl,
+  type FloorOwner,
+  type Lease,
+  type FloorEvent,
+  type FloorEventType,
+  type FloorSnapshot,
+  type FloorOptions,
+  type RequestOptions,
+  type RequestResult,
+} from './floor.js';

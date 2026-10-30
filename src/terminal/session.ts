@@ -18,6 +18,7 @@ import type {
 } from './types.js';
 import type { TerminalInfo } from './manager.js';
 import { EventLog, type TermEvent, type TermEventType } from './events.js';
+import { FloorControl } from './floor.js';
 
 export interface ReadOptions {
   /** 等待条件；默认 'quiet' */
@@ -52,6 +53,8 @@ export class TerminalSession {
   name?: string;
   /** 该会话的事件流（T1）：一切状态变化都在这里留下 seq */
   readonly events: EventLog;
+  /** 控制权机制（T2）：谁在写这个终端 */
+  readonly floor: FloorControl;
   private readonly proc: PtyProcess;
   private readonly screen: ScreenModel;
   private readonly osc = new OscScanner();
@@ -66,6 +69,7 @@ export class TerminalSession {
       stream: this.id,
       ...(meta.eventSinks !== undefined ? { sinks: meta.eventSinks } : {}),
     });
+    this.floor = new FloorControl({ onEvent: (e) => this.emit('floor', e) });
     this.screen = new ScreenModel({
       cols: spec.cols ?? 120,
       rows: spec.rows ?? 30,
@@ -133,6 +137,7 @@ export class TerminalSession {
   }
 
   status(): SessionStatus {
+    this.floor.tick();
     const tail = this.screen.tail(8);
     return this.state.status(tail, this.idleMs);
   }
