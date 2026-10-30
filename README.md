@@ -29,7 +29,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 100 个单元测试（无需模型、无需网络）
+npm test                        # 110 个单元测试（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 端到端：真实模型 + 共享 PTY
@@ -85,7 +85,8 @@ probe/
 | **端到端：模型通过 bash 在共享 PTY 里干活** | ✅ |
 | **端到端：模型自己 create 终端 → 在里面跑 → kill 掉** | ✅ |
 | CLI 层（repl / input-router / 接管） | ⬜ |
-| 控制权机制（floor）：租约 / 人强占 / 自动过期 / 事件进流 | ✅ |`n| CommandGuard、四档模式、CLI 接管 | ⬜ |
+| 控制权机制（floor）：租约 / 人强占 / 自动过期 / 事件进流 | ✅ |
+| **门面接线**：submit 自动申请控制权 + `BeforeSubmit` 钩子 + 人写入自动抢占 | ✅ |`n| CommandGuard、四档模式、CLI 接管 | ⬜ |
 | MCP / Skill / Subagent | ⬜ |
 
 ## 已知平台坑

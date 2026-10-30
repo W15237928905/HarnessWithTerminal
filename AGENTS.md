@@ -16,7 +16,7 @@
 **立刻验证环境（三条命令）**：
 
 ```bash
-npm test                          # 100 个测试，应全绿
+npm test                          # 110 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -54,19 +54,19 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 屏幕模型 | `src/terminal/screen.ts` | ✅ `@xterm/headless` + `drain()` 语义 |
 | OSC 解析 | `src/terminal/osc.ts` | ✅ 633 / 133 / 1337，含跨 chunk 切断 |
 | 状态机 | `src/terminal/state.ts` | ✅ 两级「是否在等输入」 |
-| 会话门面 | `src/terminal/session.ts` | ✅ write/submit/read/snapshot + **events / floor 已接线**；⚠️ 缺 `BeforeSubmit` 钩子（T3） |
+| 会话门面 | `src/terminal/session.ts` | ✅ **T3 已接线**：submit 自动申请 floor、`BeforeSubmit` 钩子（allow/block/rewrite）、人写入自动抢占 |
 | 终端管理 | `src/terminal/manager.ts` | ✅ `TerminalManager`：create / list / get / kill / killAll、命名、default 懒创建、优雅关闭 |
 | 配置 | `src/config.ts` | ✅ `.env` 解析 + key 脱敏 |
 | Provider | `src/harness/provider/anthropic.ts` | ✅ 手写 fetch + SSE，流式 tool_use |
 | AgentLoop | `src/harness/loop.ts` | ✅ 多轮工具调用 + 系统提示 |
 | 工具 | `src/harness/tools.ts` | ✅ **五个**：read / write / edit / bash（带 `terminal` 参数）/ terminal |
 | 事件流 | `src/terminal/events.ts` | ✅ `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink` 落盘 |
-| 控制权 | `src/terminal/floor.ts` | ✅ `FloorControl`：agent 租约 / 人可强占 / 自动过期 / 事件进流（**接线 T3 待做**） |
+| 控制权 | `src/terminal/floor.ts` | ✅ `FloorControl`：agent 租约 / 人可强占 / 自动过期 / 事件进流（已接线 T3） |
 | 策略/拦截 | — | ⬜ **未实现**（`harness/policy.ts`、`guard.ts`） |
 | CLI | — | ⬜ **未实现**（`src/cli/`） |
 | MCP / Skill / Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 100 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
+**最近验证**：`npm test` → 110 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
 
 ---
 
@@ -203,6 +203,7 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 8 | Windows 上 `code` 是 `.cmd` | `execFileSync('code', …)` 会失败，必须走 shell（已用 `execSync`） |
 | 9 | shell integration 启动慢 ~1s | 定位脚本要 spawn 一次 `code`。已缓存结果；`HARNESS_SI=0` 可关 |
 | 10 | 终端是共享的、有状态的 | 测试/演示别在真实 cwd 里做破坏性操作；`bash` 的 cwd 跨调用保持，不要写 `cd x && y` |
+| 11 | **人 write 会自动抢占控制权** | 人敲一下键盘 `floor.owner` 就变 `human`，此后 agent 的 `submit` 被拦成 `blocked`，直到调用 `floor.handback()`；写测试时记得交还 |
 
 ---
 
@@ -232,7 +233,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | **0** | ~~终端资源化~~ **✅ 已完成** | `terminal/manager.ts` + `session.ts` 拆分 | `TerminalManager` create/list/get/kill；`ToolContext.terminals`；`bash` 支持 `terminal` 参数；`terminal` 工具；优雅关闭（先 `exit` 再兜底 kill） |
 | 1 | ~~事件流~~ **✅ 已完成** | `terminal/events.ts` | `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink`；`npm run agent -- --events` 可导出 |
 | 2 | ~~控制权~~ **✅ 已完成** | `terminal/floor.ts` | `FloorControl`：`request/release/preempt/handback/tick`；租约过期；事件进事件流；16 条单测 |
-| 3 | 门面接线 | `terminal/session.ts` | submit 前调用 `BeforeSubmit` 钩子；floor 变化产出事件 |
+| 3 | ~~门面接线~~ **✅ 已完成** | `terminal/session.ts` | submit 前自动 `floor.request`；`BeforeSubmit` 钩子 allow/block/rewrite；人写入自动 preempt；`submit` 改为 async 返回 `SubmitResult` |
 | 4 | 策略与拦截 | `harness/policy.ts`、`guard.ts` | 四档模式 `delegate/share/propose/observe`；危险命令规则；`block/allow/rewrite` |
 | 5 | CLI | `src/cli/{repl,input-router,raw,print,prompt}.ts` | `Ctrl+T` 进 passthrough、`Ctrl+]` 回；`/run /take /send /key /screen /mode /abort`；propose 模式预填命令可编辑 |
 | 6 | 集成验证 | `test/e2e/` | docs/04 §7 的五条验收各有一条文本快照测试 |
@@ -291,7 +292,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. 从 §12 的任务 3（把 floor 与 guard 接进 `session.submit`）开始——它不依赖模型，最容易上手。
+4. 从 §12 的任务 4（`harness/policy.ts` 四档模式 + `guard.ts` 危险命令规则）开始——机制已就绪，只剩填策略。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。

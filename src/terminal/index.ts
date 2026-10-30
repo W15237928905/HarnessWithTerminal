@@ -29,6 +29,10 @@ export {
   type SessionEvent,
   type SessionEventType,
   type SessionMeta,
+  type SubmitResult,
+  type SubmitHookDecision,
+  type SubmitHookRequest,
+  type BeforeSubmit,
 } from './session.js';
 export {
   TerminalManager,

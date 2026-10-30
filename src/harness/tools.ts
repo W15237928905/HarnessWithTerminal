@@ -187,7 +187,18 @@ const bashTool: ToolDef = {
     if ('error' in target) return { text: target.error, isError: true };
     const session = target.session;
 
-    const snap = await session.run(command, { maxWaitMs: timeout, idleMs: 700 });
+    const { submit, snapshot: snap } = await session.run(command, { maxWaitMs: timeout, idleMs: 700 });
+
+    // 被控制权或策略拦截：不执行，把原因如实回给模型
+    if (submit.status === 'blocked') {
+      return {
+        text:
+          `terminal_id=${session.id}  state=blocked  reason=${submit.reason}\n` +
+          '(命令未执行：终端控制权不在 agent 手上，或当前模式禁止提交。' +
+          '等用户交还控制权，或用 terminal read 查看终端现状。)',
+        isError: true,
+      };
+    }
 
     const logPath = join(ctx.logDir, `${session.id}-${Date.now()}.log`);
     try {

@@ -43,19 +43,19 @@ async function main(): Promise<void> {
 
   try {
     hr('场景 1 · 普通命令');
-    session.submit('agent', 'echo hello-from-pty');
+    await session.submit('agent', 'echo hello-from-pty');
     show('echo', await session.read({ maxWaitMs: 8000 }));
 
     hr('场景 2 · 中文 + ANSI 颜色');
-    session.submit('agent', "Write-Host '中文输出 ok' -ForegroundColor Green; Write-Host '第二行'");
+    await session.submit('agent', "Write-Host '中文输出 ok' -ForegroundColor Green; Write-Host '第二行'");
     show('unicode', await session.read({ maxWaitMs: 8000 }));
 
     hr('场景 3 · 多行输出');
-    session.submit('agent', '1..20 | ForEach-Object { "line $_" }');
+    await session.submit('agent', '1..20 | ForEach-Object { "line $_" }');
     show('multi-line', await session.read({ maxWaitMs: 8000 }));
 
     hr('场景 4 · 非零退出（验证 OSC 633;D）');
-    session.submit('agent', 'cmd /c exit 7');
+    await session.submit('agent', 'cmd /c exit 7');
     const failed = await session.read({ until: 'prompt', maxWaitMs: 8000 });
     show('exit-code', failed);
     console.log(
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
     );
 
     hr('场景 5 · 子进程在等输入');
-    session.submit('agent', "Read-Host -Prompt 'Are you sure? [y/N]'");
+    await session.submit('agent', "Read-Host -Prompt 'Are you sure? [y/N]'");
     const waiting = await session.read({ maxWaitMs: 8000 });
     show('waiting', waiting);
     console.log(
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     );
 
     hr('场景 6 · 由“人”回答该提示');
-    session.submit('human', 'y');
+    await session.submit('human', 'y');
     show('after-human-answer', await session.read({ maxWaitMs: 8000 }));
 
     hr('汇总');

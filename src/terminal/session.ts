@@ -41,6 +41,32 @@ export interface SessionMeta {
   eventSinks?: Array<(e: TermEvent) => void>;
 }
 
+// ───────────────────────── 提交与控制权（T3） ─────────────────────────
+
+export type SubmitHookDecision =
+  | { action: 'allow' }
+  | { action: 'block'; reason: string }
+  | { action: 'rewrite'; text: string };
+
+export interface SubmitHookRequest {
+  src: Origin;
+  text: string;
+  terminalId: string;
+  status: SessionStatus;
+}
+
+/**
+ * harness 注入的策略钩子。
+ * 终端只提供「提交前有个切口」，**是否拦截、按什么规则拦、要不要改写，全在 harness**。
+ */
+export type BeforeSubmit = (
+  req: SubmitHookRequest,
+) => SubmitHookDecision | Promise<SubmitHookDecision>;
+
+export type SubmitResult =
+  | { status: 'submitted'; text: string; edited: boolean }
+  | { status: 'blocked'; reason: string };
+
 let sessionCounter = 0;
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -55,6 +81,8 @@ export class TerminalSession {
   readonly events: EventLog;
   /** 控制权机制（T2）：谁在写这个终端 */
   readonly floor: FloorControl;
+  /** 提交前策略钩子（T3），由 harness 注入 */
+  private beforeSubmit: BeforeSubmit | undefined;
   private readonly proc: PtyProcess;
   private readonly screen: ScreenModel;
   private readonly osc = new OscScanner();
@@ -208,16 +236,77 @@ export class TerminalSession {
 
   // ───────────────────────── 写 ─────────────────────────
 
-  /** 写入但不回车。 */
+  /**
+   * 写入但不回车。
+   * 人写入时会**自动抢占**控制权（T3）——「人动键盘」在语义上就等于接管。
+   */
   write(src: Origin, text: string): void {
     if (this.disposed) return;
+    if (src === 'human') this.floor.preempt('human-input');
     this.proc.write(text);
     this.emit('write', { src, text });
   }
 
-  /** 写入 + 回车。后续会在这里接 CommandGuard（submit 前拦截）。 */
-  submit(src: Origin, text: string): void {
-    if (this.disposed) return;
+  /**
+   * 写入 + 回车（T3 接线完成）：
+   *  1. agent 提交前自动申请控制权，拿不到就 blocked；
+   *  2. 再过 `BeforeSubmit` 钩子（harness 的策略在这里插入），可 allow / block / rewrite；
+   *  3. 人提交时自动抢占，且**不经过钩子**（人是最终权威）。
+   */
+  async submit(src: Origin, text: string): Promise<SubmitResult> {
+    if (this.disposed) return { status: 'blocked', reason: 'disposed' };
+
+    if (src === 'human') {
+      this.floor.preempt('human-input');
+      this.writeAndSubmit(src, text);
+      return { status: 'submitted', text, edited: false };
+    }
+
+    const granted = this.floor.request({ reason: 'submit' });
+    if (!granted.granted) {
+      const reason = `floor:${granted.reason ?? 'denied'}`;
+      this.emit('guard', { action: 'block', reason, src, text });
+      return { status: 'blocked', reason };
+    }
+
+    let finalText = text;
+    let edited = false;
+    if (this.beforeSubmit) {
+      let decision: SubmitHookDecision;
+      try {
+        decision = await this.beforeSubmit({
+          src,
+          text,
+          terminalId: this.id,
+          status: this.status(),
+        });
+      } catch (e) {
+        const reason = `hook-error: ${e instanceof Error ? e.message : String(e)}`;
+        this.emit('guard', { action: 'block', reason, src, text });
+        return { status: 'blocked', reason };
+      }
+      if (decision.action === 'block') {
+        this.emit('guard', { action: 'block', reason: decision.reason, src, text });
+        return { status: 'blocked', reason: decision.reason };
+      }
+      if (decision.action === 'rewrite') {
+        finalText = decision.text;
+        edited = true;
+        this.emit('guard', { action: 'rewrite', from: text, to: finalText, src });
+      }
+    }
+
+    this.writeAndSubmit(src, finalText);
+    return { status: 'submitted', text: finalText, edited };
+  }
+
+  /** 安装 / 移除提交前策略钩子。 */
+  setBeforeSubmit(hook: BeforeSubmit | undefined): void {
+    this.beforeSubmit = hook;
+  }
+
+  /** 真正的写入 + 回车 + 状态事件（内部）。 */
+  private writeAndSubmit(src: Origin, text: string): void {
     const prevState = this.state.peek().state;
     this.state.noteSubmit(text);
     this.proc.write(`${text}\r`);
@@ -259,10 +348,19 @@ export class TerminalSession {
     });
   }
 
-  /** 便利方法：跑一条命令并等它安静。 */
-  async run(command: string, opts: ReadOptions = {}): Promise<Snapshot> {
-    this.submit('agent', command);
-    return this.read({ until: 'quiet', ...opts });
+  /**
+   * 跑一条命令并等它安静。
+   * 被拦截时**不执行**，直接返回 blocked（调用方负责把原因回给模型）。
+   */
+  async run(
+    command: string,
+    opts: ReadOptions = {},
+  ): Promise<{ submit: SubmitResult; snapshot: Snapshot }> {
+    const submit = await this.submit('agent', command);
+    if (submit.status === 'blocked') {
+      return { submit, snapshot: this.snapshot(opts.tailLines ?? 60) };
+    }
+    return { submit, snapshot: await this.read({ until: 'quiet', ...opts }) };
   }
 
   dispose(): void {

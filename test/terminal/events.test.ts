@@ -123,7 +123,7 @@ describe('会话事件（真实 shell）', () => {
       const s = await m.create({ name: 'e1' });
       const before = s.events.lastSeq;
 
-      s.submit('agent', 'echo hi');
+      await s.submit('agent', 'echo hi');
       await s.read({ until: 'prompt', maxWaitMs: 10_000 });
 
       const kinds = s.events.since(before).map((e) => e.type);
@@ -154,7 +154,7 @@ describe('会话事件（真实 shell）', () => {
     const off = m.watch((e) => seen.push(e.type));
     try {
       const s = await m.create({ name: 'e3' });
-      s.submit('agent', 'echo hi');
+      await s.submit('agent', 'echo hi');
       await s.read({ until: 'prompt', maxWaitMs: 10_000 });
       expect(seen).toContain('session_created');
       expect(seen).toContain('submit');
@@ -171,7 +171,7 @@ describe('会话事件（真实 shell）', () => {
     const m = mk({ eventDir: dir });
     try {
       const s = await m.create({ name: 'e4' });
-      s.submit('agent', 'echo hi');
+      await s.submit('agent', 'echo hi');
       await s.read({ until: 'prompt', maxWaitMs: 10_000 });
 
       expect(existsSync(join(dir, `${s.id}.jsonl`))).toBe(true);
