@@ -1,0 +1,149 @@
+# 10 · 剩余工作总清单（v1.0）
+
+> 这是**唯一完整的待办清单**。`AGENTS.md §12` 只列近期 6 项，本文覆盖到答辩。
+> 已完成的部分见 §1；优先级与砍功能预案见 §5。
+
+---
+
+## 0. 一页总览
+
+| 里程碑 | 内容 | 预估工作日 | 可演示的产出 |
+|---|---|---|---|
+| **M0 ✅** | 终端层 + Harness 骨架 + 端到端 | 已完成 | `npm run term` / `npm run agent` |
+| **M1** | 协作内核（事件流 / 控制权 / 策略 / CLI） | ~11 | `agent` 交互式进入；`Ctrl+T` 接管；人接管后 agent 知道 |
+| **M2** | 能力扩展（Skill / MCP / env profile） | ~6 | 接一个真实 MCP server；skill 生效 |
+| **M3** | 持久化与多代理（resume / 压缩 / subagent / 回放） | ~6 | 断点续跑；子代理有自己的终端 |
+| **M4** | 打磨与演示（三剧本 / 指标 / 案例 / attach） | ~6 | 断网也能演；数据可出图 |
+| **M5** | 论文与答辩 | ~8 | 论文 + 视频 + 彩排 |
+| **合计** | | **~37 天 ≈ 7.5 周**（不含缓冲） | |
+
+---
+
+## 1. 已完成（M0 快照）
+
+| 模块 | 状态 |
+|---|---|
+| `terminal/pty` `screen` `osc` `state` `session` `manager` | ✅ |
+| shell integration 自动注入 + 降级 | ✅ |
+| `harness/provider(anthropic)` `loop` `tools`(5 个) | ✅ |
+| 配置与密钥安全（`.env` + 4 条回归测试） | ✅ |
+| 68 个单测、端到端多终端演示 | ✅ |
+
+**未完成**：事件流、控制权、策略/拦截、CLI、MCP、Skill、Subagent、持久化、压缩、回放、论文。
+
+---
+
+## 2. M1 · 协作内核（关键路径，约 11 天）
+
+> 目标：**能演示「人接管终端 → Agent 知道并继续」**。这是整个课题的核心卖点，必须先做完。
+
+| # | 任务 | 产出 | 依赖 | 验收 | 估时 |
+|---|---|---|---|---|---|
+| **T1** | 事件流 | `terminal/events.ts` | — | 每次 write/submit/osc/state 变化产出 `{seq, at, type, payload, screenHash}`；可落 JSONL；可按 seq 回放 | 1.5d |
+| **T1b** | fixture 录制脚本 | `scripts/record-fixture.ts` | — | 能从真实 PTY 录一段字节流成 fixture，供回归测试用 | 0.5d |
+| **T2** | 控制权机制 | `terminal/floor.ts` | — | `owner/request/preempt/release`；人永远可抢占；租约超时自动交还；全路径单测 | 1d |
+| **T3** | 门面接线 | `terminal/session.ts`、`manager.ts` | T1,T2 | `BeforeSubmit` 钩子生效；floor 变化产出事件；manager 事件并入同一事件流 | 1d |
+| **T4** | 四档模式策略 | `harness/policy.ts` | T3 | `delegate/share/propose/observe` 参数化；每种模式行为可断言 | 1d |
+| **T5** | 命令拦截 | `harness/guard.ts` | T4 | 危险规则（`rm -rf`、越界写、`sudo`）；`allow/block/rewrite`；单测覆盖 | 1d |
+| **T6** | CLI 基础 | `cli/print.ts`、`cli/prompt.ts` | — | 三类输出块 + 模式行；提案模式**预填命令可编辑** | 1d |
+| **T7** | CLI 主循环 | `cli/repl.ts` | T6 | `/run /take /send /key /screen /mode /abort /term /quit /help` 全部可用 | 1.5d |
+| **T8** | 接管（关键） | `cli/input-router.ts`、`cli/raw.ts` | T7,T3 | `Ctrl+T` 进 passthrough、`Ctrl+]` 回；`vim` 能操作；`Ctrl+C` 能中断 | 1.5d |
+| **T9** | 集成验证 | `test/e2e/`、`test/arch.test.ts` | T1–T8 | 三个剧本各一条文本快照；架构测试（依赖方向 + PTY 唯一入口） | 1.5d |
+
+**M1 检查点（硬性）**：`AGENTS §12` 的 6 条验收全部通过才算过；不通过就砍 M2 的 MCP 保 M1。
+
+---
+
+## 3. M2 · 能力扩展（约 6 天）
+
+| # | 任务 | 产出 | 依赖 | 验收 | 估时 |
+|---|---|---|---|---|---|
+| **T10** | Skill（不新增工具） | `harness/capability/skill.ts` + `.harness/skills/` 示例 | M1 | 系统提示列目录、模型用 `read` 加载正文；`allowed-tools` 能收窄工具面 | 1.5d |
+| **T11** | MCP client | `harness/capability/mcp.ts` + `zod` 依赖 | M1 | stdio `initialize → tools/list → tools/call`；工具名带 server 前缀；断连可恢复 | 2d |
+| **T12** | 能力统一注册 | `harness/capability/registry.ts` | T10,T11 | tool / skill / mcp 走同一注册表与同一权限层 | 1d |
+| **T13** | 环境变量模型落地 | `terminal/manager.ts`（env/profile/setup）+ `docs/08` 补节 | M1 | L0–L2 合并、`setup` 重放、`env_fingerprint`；**不隐式继承运行时 env** | 1.5d |
+
+> T13 是上一轮讨论（`docs/08` §环境）的落地；文档先补、再写代码。
+
+---
+
+## 4. M3 · 持久化与多代理（约 6 天）
+
+| # | 任务 | 产出 | 依赖 | 验收 | 估时 |
+|---|---|---|---|---|---|
+| **T14** | 会话持久化 | `harness/store.ts` | M2 | append-only JSONL；`--resume` 能续上；事件流一并落盘 | 1.5d |
+| **T15** | 上下文压缩 | `harness/context.ts` | T14 | 分层：截断 → 落盘 → 摘要 → 熔断；>50 轮不爆上下文 | 1.5d |
+| **T16** | 子代理 | `harness/subagent.ts` + `tools/task.ts`（默认关闭） | T14 | 独立 context + 独立 PTY；只回摘要；不递归；`--subagents` 才注册 | 2d |
+| **T17** | 录制回放 | `harness/provider/recorder.ts` | — | 录 `ProviderEvent` JSONL；`--replay` 断网跑完剧本 | 1d |
+
+---
+
+## 5. M4 · 打磨与演示（约 6 天）
+
+| # | 任务 | 产出 | 依赖 | 验收 | 估时 |
+|---|---|---|---|---|---|
+| **T18** | 三剧本稳定化 | `scripts/demo-*.ts` | M3 | S1/S2/S3 连续三次不翻车 | 2d |
+| **T19** | 指标导出 | `scripts/metrics.ts` | T1 | 干预次数、交接延迟、事件数、token 数导出 CSV | 1d |
+| **T20** | 案例走查 | `docs/eval-cases.md` | T18 | 3 个任务 × 4 档模式的定性对照（**不做受控实验**） | 1d |
+| **T21** | attach 客户端（可选） | `cli/attach.ts` + 本地 socket | T1,T2 | 另一窗口连上同一终端；默认只读，`/take` 才能写 | 2d |
+| **T22** | 文档收口 | README/AGENTS/INDEX 更新 | 全部 | 新接手者按文档能跑通 | 0.5d |
+
+---
+
+## 6. M5 · 论文与答辩（约 8 天）
+
+| # | 任务 | 产出 | 验收 | 估时 |
+|---|---|---|---|---|
+| **T23** | 大纲与图表清单 | `docs/thesis-outline.md` | 章节与图表一一对应实现/文档 | 1d |
+| **T24** | 第 3–5 章（总体设计 / Harness / 终端） | 论文正文 | 复用 `docs/05` `docs/00` `docs/03` `docs/09` | 3d |
+| **T25** | 第 6–7 章（集成 / 评估）+ 引言结论 | 论文正文 | 复用 `docs/08`、L0–L4、指标数据 | 2d |
+| **T26** | PPT + 视频 + 彩排 | 答辩材料 | 视频 3 分钟；彩排 3 次不翻车 | 2d |
+
+---
+
+## 7. 关键路径与可并行
+
+```
+T1 事件流 ──┬─► T3 接线 ──► T4 模式 ──► T5 拦截 ──┐
+            │                                      ├─► T9 集成 ──► M2/M3 ──► M4 ──► M5
+T2 控制权 ──┘                                      │
+T6 CLI 基础 ──► T7 主循环 ──► T8 接管 ─────────────┘
+```
+
+- **可并行**：T1/T2 与 T6/T7 互不依赖（一个在 terminal 层，一个在 cli 层）；T1b、T17 可插空做。
+- **不能并行**：T9 依赖 T1–T8 全部；M2/M3 依赖 M1。
+- **关键路径**：T1 → T3 → T4 → T5 → T9 → T11 → T16 → T18。
+
+---
+
+## 8. 砍功能预案（时间不够时按顺序砍）
+
+| 顺序 | 砍什么 | 影响 | 替代 |
+|---|---|---|---|
+| 1 | T21 attach 客户端 | 少一个"多窗口"演示 | 用 `/screen` 快照代替 |
+| 2 | T20 案例走查 | 评估变薄 | 只留指标数字 + 演示 |
+| 3 | T15 压缩（只保留简单截断） | 长会话会爆 | 限制单次任务轮数 |
+| 4 | T16 subagent | 少一个能力 | 论文写"未来工作" |
+| **不砍** | T1/T2/T3/T4/T8/T9 | 这些是课题本体 | — |
+| **不砍** | T17 录制回放 | 答辩兜底 | — |
+
+---
+
+## 9. 非代码待办（容易漏）
+
+- [ ] `docs/08` 补「环境变量模型 L0–L3」（T13 的文档前置）
+- [ ] `docs/04` 补多终端命令（`/term`、`/attach`）
+- [ ] `docs/INDEX.md` 漂移登记表更新
+- [ ] 论文图表清单：架构图 / 事件流图 / floor 状态机 / L0–L4 横评 / 时序图
+- [ ] 演示视频脚本（对着 `AGENTS §12` 的三个剧本写）
+- [ ] 答辩问答准备（预计问："这不就是 tmux？""为什么不用现成 MCP SDK？""实验呢？"）
+
+---
+
+## 10. 完成定义（整个项目）
+
+- [ ] `npm test` 全绿，含架构测试与安全回归
+- [ ] `npm run term` 与 `npm run agent` 在新机器上按 README 能跑通
+- [ ] 三个剧本连续三次不翻车；断网可用回放演示
+- [ ] 论文四章（设计 / 实现 / 集成 / 评估）与实现一一对应
+- [ ] 新接手者只需读 `AGENTS.md` + 本文即可继续

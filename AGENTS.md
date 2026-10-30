@@ -270,6 +270,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
 | `docs/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态、attach 客户端 | 动 terminal 层或 CLI 之前 |
 | `docs/09-terminal-primer.md` | 终端原理速查（PTY / 行规程 / ConPTY / 为什么不能接管当前 shell）+ 提案自查 8 问 | 听到终端相关建议时先读 |
+| `docs/10-roadmap.md` | **剩余工作总清单**：M1–M5、依赖图、估时、砍功能预案、非代码待办 | 排期 / 交接 / 决定先做什么 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---

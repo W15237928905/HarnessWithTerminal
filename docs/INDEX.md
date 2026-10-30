@@ -75,6 +75,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [07 API 与技术栈](07-api-and-stack.md) | Messages vs Responses、Provider 契约、三层归一 | 动 provider 前 | ✅ 有效 |
 | [08 终端模型](08-terminal-model.md) | 多终端、进程形态、显示模态、attach | 动 terminal/CLI 前 | ✅ 有效 |
 | [AGENTS.md](../AGENTS.md) | 接手须知：状态表、陷阱、任务、DoD | 任何接手者第一份 | ✅ 有效 |
+| [10 剩余工作清单](10-roadmap.md) | **到答辩为止的全部任务**：M1–M5、依赖、估时、砍功能预案 | 排期 / 交接 | ✅ 有效 |
 
 **建议阅读顺序**：AGENTS → 本文件 → 05 §0–2（契约）→ 03（终端怎么分层）→ 08（终端怎么建模）→ 04（UI 怎么做）。
 
@@ -123,7 +124,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 
 ## 9. 现在到哪了
 
-进度、下一步任务与验收标准，唯一权威在 **[AGENTS.md §2 / §12](../AGENTS.md)**。
+进度、下一步任务与验收标准，唯一权威在 **[AGENTS.md §2 / §12](../AGENTS.md)**；
+**到答辩为止的完整清单在 [10-roadmap.md](10-roadmap.md)**。
 当前一句话：终端层与 Harness 层跑通，**缺 floor（控制权）、events（事件流）、CLI（接管）**。
 
 ---
