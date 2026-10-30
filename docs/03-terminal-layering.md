@@ -169,6 +169,33 @@ type SessionState =
 **建议**：默认路线 1（vendor，保证 W3–W5 的进度），把路线 2 作为「论文里的参考实现」写一节，时间富余再替换。
 注意 VS Code 脚本里有 `$TERM_PROGRAM == "vscode"` 之类的判断，vendor 后需要改成一个自己的标识（MIT 允许修改，保留声明即可）。
 
+### 4.6 已在本机验证（2026-10-30）
+
+不是推测，已跑通：
+
+```powershell
+npm run term -- --si
+```
+
+输出关键行：
+
+```
+shell integration: c:\Program Files\Microsoft VS Code\...\shellIntegration.ps1
+[echo]        state=prompt  detectedBy=osc  exit=0
+[waiting]     state=running detectedBy=osc  exit=-
+最终状态: state=prompt detectedBy=osc waitingForInput=true
+shell integration 已生效（检测来源为 OSC）
+```
+
+结论：
+
+1. **VS Code 的 `shellIntegration.ps1` 可以脱离 VS Code 使用**，只需 `pwsh -NoExit -Command ". <脚本路径>"`。
+2. `detectedBy=osc` 说明序列确实出现在 PTY 字节流里，且被我们的 `osc.ts` 解析到。
+3. `exit=0` 说明 **`OSC 633;D` 的退出码拿到了**——agent 判断「测试过没过」不用再猜。
+4. 未注入时同一套代码自动降级为 `detectedBy=heuristic`，演示与单测都不受影响。
+
+这条验证把 P1 阶段（原本的最大风险）降成了常规工作。
+
 ---
 
 ## 5. 最终「复用 vs 自研」结论表

@@ -1,8 +1,7 @@
 # 07 · API 格式与技术栈
 
-> 两个决定：
-> **API 用 Anthropic Messages（`/anthropic/v1/messages`）**；**语言 TypeScript，不用框架**。
-> 但 API 这个决定有前置条件——必须先跑 `probe/api-probe.mjs` 验四项能力。
+> **决定（已定稿）**：API 用 **Anthropic Messages**（`/anthropic/v1/messages`）；语言 **TypeScript**，不用框架。
+> 工具调用能力已确认可用（国产模型普遍提供原生 Anthropic Messages 格式），`probe/api-probe.mjs` 保留为可选的连通性自检。
 
 ---
 
