@@ -78,6 +78,10 @@ src/
 
 ## 2. 接口契约（先定契约，两边各自开发）
 
+> **v1.1 变更**：终端从「单例会话」改为「可创建/销毁的资源集合」——
+> 对外契约是 **`TerminalManager`（生命周期）+ `TerminalSession`（单个会话）**。
+> 理由与完整模型见 [08-terminal-model.md](08-terminal-model.md)。下面先是单会话的接口，Manager 见 §2.2。
+
 Part 2 只对外暴露一个门面。Harness 只能看到这些：
 
 ```ts
@@ -138,6 +142,22 @@ export type BeforeSubmit = (req: {
 
 > **注意 `BeforeSubmit`**：终端侧只负责「提交前有个钩子」，**是否拦截、按什么规则拦、要不要弹给人编辑，全在 Harness**。
 > 这就是「机制 vs 策略」的落地体现，也是答辩时讲分层的最好例子。
+
+### 2.2 资源层：`TerminalManager`
+
+```ts
+class TerminalManager {
+  create(opts?: { name?: string; cwd?: string; shell?: string; cols?: number; rows?: number }): Promise<TerminalSession>;
+  list(): TerminalInfo[];                              // id / name / state / command / cwd / createdAt
+  get(id: string): TerminalSession | undefined;
+  default(): TerminalSession;                          // 懒创建
+  kill(id: string, signal?: 'SIGINT' | 'SIGTERM' | 'SIGKILL'): Promise<void>;
+  killAll(): Promise<void>;
+  on(type: 'created' | 'closed', fn: () => void): () => void;
+}
+```
+
+Harness 手里只有 Manager，**拿不到 PTY 句柄，也拿不到 pid**。这是「解耦」的可检查判据。
 
 Harness 侧的 4 个工具是**极薄的适配器**（每个 ≈ 15 行）：
 

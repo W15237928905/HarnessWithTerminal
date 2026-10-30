@@ -55,10 +55,11 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | OSC 解析 | `src/terminal/osc.ts` | ✅ 633 / 133 / 1337，含跨 chunk 切断 |
 | 状态机 | `src/terminal/state.ts` | ✅ 两级「是否在等输入」 |
 | 会话门面 | `src/terminal/session.ts` | ⚠️ 有 write/submit/read/snapshot，**缺 floor / events / guard 钩子** |
+| 终端管理 | — | ⬜ **未实现**（`terminal/manager.ts`，多终端生命周期；见 `docs/08`） |
 | 配置 | `src/config.ts` | ✅ `.env` 解析 + key 脱敏 |
 | Provider | `src/harness/provider/anthropic.ts` | ✅ 手写 fetch + SSE，流式 tool_use |
 | AgentLoop | `src/harness/loop.ts` | ✅ 多轮工具调用 + 系统提示 |
-| 工具 | `src/harness/tools.ts` | ✅ read / write / edit / bash |
+| 工具 | `src/harness/tools.ts` | ✅ read / write / edit / bash（缺 `terminal`，待重构） |
 | 事件流 | — | ⬜ **未实现**（`terminal/events.ts`） |
 | 控制权 | — | ⬜ **未实现**（`terminal/floor.ts`） |
 | 策略/拦截 | — | ⬜ **未实现**（`harness/policy.ts`、`guard.ts`） |
@@ -111,8 +112,9 @@ cp .env.example .env     # 然后填入真实 key
 3. **`write()` 与 `submit()` 必须分开**：write 只键入不回车，submit 才回车。这是「提案模式 /
    提交前编辑」的唯一落点，合并了两者就丢掉了核心能力。
 4. **一切状态变化必须产出带 `seq` 的事件**（待实现 `terminal/events.ts`）。不产事件的变更不可测、不可回放。
-5. **工具面固定 4 个**：`read` / `write` / `edit` / `bash`。想加第 5 个，先在 `docs/06-tool-surface.md`
-   里论证现有 4 个表达不了。`task`（子代理）是唯一预留的可选工具，且默认不注册。
+5. **工具面固定 5 个**：`read` / `write` / `edit` / `bash` / `terminal`。其中 `bash` 只管**执行**，
+   `terminal` 只管**生命周期**（create/list/read/keys/kill），两者不许合并。想加第 6 个，先在
+   `docs/06-tool-surface.md` 里论证现有 5 个表达不了。`task`（子代理）是唯一预留的可选工具，默认不注册。
 6. **`ProviderEvent` 是唯一的归一化层**：`loop` 及以上不许出现任何 Anthropic 格式。换 API 格式只改
    `provider/*.ts`，且**不能让已录制的回放数据失效**。
 7. **依赖清单固定**：运行时 `node-pty` / `@xterm/headless`（**当前已装**）+ `zod` / `@modelcontextprotocol/sdk`
@@ -133,7 +135,8 @@ src/
 │   ├── screen.ts          @xterm/headless 屏幕模型（write 异步，须 drain）
 │   ├── osc.ts             OSC 633/133/1337 增量扫描
 │   ├── state.ts           prompt/running/done + 两级输入检测
-│   ├── session.ts         TerminalSession 门面
+│   ├── session.ts         TerminalSession 门面（单个会话）
+│   ├── manager.ts         ⬜ TerminalManager（多终端生命周期，见 docs/08）
 │   └── types.ts           公共类型
 ├── harness/
 │   ├── provider/types.ts  Message / ProviderEvent / ToolSpec
@@ -224,6 +227,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 
 | # | 任务 | 文件 | 验收 |
 |---|---|---|---|
+| **0** | **终端资源化（先做）** | `terminal/manager.ts` + 拆分 `session.ts` | `TerminalManager` 可 create/list/get/kill；`ToolContext.term` → `terminals`；`bash` 支持 `terminal` 参数；新增 `terminal` 工具；4 个调用点全部改完 |
 | 1 | 事件流 | `terminal/events.ts` | 每次 write/submit/osc/state 变化产出 `{seq, at, type, payload, screenHash}`；可落 JSONL；可按 seq 回放 |
 | 2 | 控制权 | `terminal/floor.ts` | `owner / request / preempt / release`；人永远可抢占；租约超时自动交还；全路径单测 |
 | 3 | 门面接线 | `terminal/session.ts` | submit 前调用 `BeforeSubmit` 钩子；floor 变化产出事件 |
@@ -243,7 +247,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | API 格式 | **Anthropic Messages**（`/anthropic/v1/messages`） | Responses 是「服务端管会话」，本项目正是那个会话管理器；Messages 无状态、`tool_use`/`tool_result` 回填即 append |
 | 是否用官方 SDK | **不用**，手写 fetch + SSE | 网关路径非标准、录制回放需要原始事件、少一个依赖、出错看得懂。**若 SSE 卡超过 2 天，可改用 SDK** |
 | UI | 只有 CLI，无 TUI 框架 | 减少开发量；且「一个 TTY 只有一个 stdin」让控制权成为可验证的系统性质 |
-| 工具数量 | 4 个 | 相信模型：shell 能做的就不做成工具（详见 `docs/06`） |
+| 工具数量 | 5 个 | 相信模型：shell 能做的就不做成工具；但**执行**（`bash`）与**生命周期**（`terminal`）是两件事，分开更不容易用错（详见 `docs/06`、`docs/08`） |
 | VT 解析 | 复用 `@xterm/headless` | 宽字符/备用屏/bracketed paste 是 20 年的坑，自己写必翻车 |
 | shell integration | 复用 VS Code 的 MIT 脚本 | 已实测可脱离 VS Code 使用；协议（OSC 633/133）自己解析 |
 | 目录结构 | 单包，`terminal` / `harness` / `cli` 三分 | 对应毕设两部分划分，且能各自独立演示 |
@@ -261,8 +265,9 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/03-terminal-layering.md` | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层之前**必读** |
 | `docs/04-cli-ux-spec.md` | 命令表、模式、键位、输出块、M1 验收 | 做 CLI 之前**必读** |
 | `docs/05-project-structure.md` | 两部分边界、接口契约、依赖规则、ARCH 测试 | 动目录/接口之前 |
-| `docs/06-tool-surface.md` | 四个工具的设计与取舍 | 想加工具之前 |
+| `docs/06-tool-surface.md` | 五个工具的设计与取舍（执行 vs 生命周期） | 想加工具之前 |
 | `docs/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
+| `docs/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态、attach 客户端 | 动 terminal 层或 CLI 之前 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
