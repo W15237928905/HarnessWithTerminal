@@ -17,6 +17,7 @@ import type {
   Snapshot,
 } from './types.js';
 import type { TerminalInfo } from './manager.js';
+import { EventLog, type TermEvent, type TermEventType } from './events.js';
 
 export interface ReadOptions {
   /** 等待条件；默认 'quiet' */
@@ -29,18 +30,14 @@ export interface ReadOptions {
   tailLines?: number;
 }
 
-export type SessionEventType =
-  | 'data'
-  | 'osc'
-  | 'state'
-  | 'exit'
-  | 'write';
+/** 兼容旧名：会话事件就是事件流里的一条。 */
+export type SessionEventType = TermEventType;
+export type SessionEvent = TermEvent;
 
-export interface SessionEvent {
-  seq: number;
-  at: number;
-  type: SessionEventType;
-  payload?: unknown;
+export interface SessionMeta {
+  name?: string;
+  /** 事件落盘回调（例如 `fileSink(path)`），可多个 */
+  eventSinks?: Array<(e: TermEvent) => void>;
 }
 
 let sessionCounter = 0;
@@ -53,18 +50,22 @@ export class TerminalSession {
   readonly createdAt = Date.now();
   /** 可选的人类可读名字，由 TerminalManager 设置 */
   name?: string;
+  /** 该会话的事件流（T1）：一切状态变化都在这里留下 seq */
+  readonly events: EventLog;
   private readonly proc: PtyProcess;
   private readonly screen: ScreenModel;
   private readonly osc = new OscScanner();
   private readonly state = new SessionStateMachine();
-  private readonly listeners = new Set<(e: SessionEvent) => void>();
-  private seq = 0;
   private lastDataAt = Date.now();
   private disposed = false;
 
-  private constructor(shell: ResolvedShell, spec: ShellSpec) {
+  private constructor(shell: ResolvedShell, spec: ShellSpec, meta: SessionMeta = {}) {
     this.id = `s_${Date.now().toString(36)}_${++sessionCounter}`;
     this.shell = shell;
+    this.events = new EventLog({
+      stream: this.id,
+      ...(meta.eventSinks !== undefined ? { sinks: meta.eventSinks } : {}),
+    });
     this.screen = new ScreenModel({
       cols: spec.cols ?? 120,
       rows: spec.rows ?? 30,
@@ -74,10 +75,15 @@ export class TerminalSession {
     this.proc.onData((chunk) => {
       this.lastDataAt = Date.now();
       this.screen.write(chunk);
-      const events = this.osc.feed(chunk);
-      for (const ev of events) this.state.apply(ev);
+      const parsed = this.osc.feed(chunk);
+      const prevState = this.state.peek().state;
+      for (const ev of parsed) this.state.apply(ev);
+
       this.emit('data', { bytes: chunk.length });
-      for (const ev of events) this.emit('osc', ev);
+      for (const ev of parsed) this.emit('osc', ev);
+
+      const next = this.state.peek();
+      if (next.state !== prevState) this.emit('state', next, this.screen.hash());
     });
 
     this.proc.onExit((info) => {
@@ -86,9 +92,9 @@ export class TerminalSession {
     });
   }
 
-  static async start(shell: ShellSpec = {}, meta: { name?: string } = {}): Promise<TerminalSession> {
+  static async start(shell: ShellSpec = {}, meta: SessionMeta = {}): Promise<TerminalSession> {
     const resolved = resolveShell(shell);
-    const s = new TerminalSession(resolved, shell);
+    const s = new TerminalSession(resolved, shell, meta);
     if (meta.name !== undefined) s.name = meta.name;
     await s.waitForSettled(1500);
     return s;
@@ -113,20 +119,11 @@ export class TerminalSession {
   // ───────────────────────── 事件 ─────────────────────────
 
   on(fn: (e: SessionEvent) => void): () => void {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
+    return this.events.on(fn);
   }
 
-  private emit(type: SessionEventType, payload?: unknown): void {
-    const ev: SessionEvent = { seq: ++this.seq, at: Date.now(), type };
-    if (payload !== undefined) ev.payload = payload;
-    for (const fn of this.listeners) {
-      try {
-        fn(ev);
-      } catch {
-        /* 监听器出错不影响会话 */
-      }
-    }
+  private emit(type: TermEventType, payload?: unknown, screenHash?: string): void {
+    this.events.emit(type, payload, screenHash);
   }
 
   // ───────────────────────── 读 ─────────────────────────
@@ -216,16 +213,21 @@ export class TerminalSession {
   /** 写入 + 回车。后续会在这里接 CommandGuard（submit 前拦截）。 */
   submit(src: Origin, text: string): void {
     if (this.disposed) return;
+    const prevState = this.state.peek().state;
     this.state.noteSubmit(text);
     this.proc.write(`${text}\r`);
-    this.emit('write', { src, text, submit: true });
+    this.emit('submit', { src, text });
+    if (this.state.peek().state !== prevState) {
+      this.emit('state', this.state.peek(), this.screen.hash());
+    }
   }
 
   /** 发送原始键序列，例如 '\x03'（Ctrl-C）、'\x1b[A'（上箭头）。 */
   keys(seq: string): void {
     if (this.disposed) return;
     this.proc.write(seq);
-    this.emit('write', { src: 'human' as Origin, text: seq, raw: true });
+    const label = seq === '\x03' ? 'ctrl+c' : seq === '\x04' ? 'ctrl+d' : JSON.stringify(seq);
+    this.emit('keys', { src: 'human', key: label });
   }
 
   resize(cols: number, rows: number): void {
@@ -262,7 +264,6 @@ export class TerminalSession {
     if (this.disposed) return;
     this.disposed = true;
     void this.shutdown();
-    this.listeners.clear();
   }
 
   /** 异步版本：先让 shell 体面退出，再兜底 kill。管理器用它来保证顺序。 */
@@ -270,7 +271,6 @@ export class TerminalSession {
     if (this.disposed) return;
     this.disposed = true;
     await this.shutdown();
-    this.listeners.clear();
   }
 
   /**

@@ -61,8 +61,8 @@ describe('TerminalManager', () => {
     try {
       await m.create({ name: 'tmp' });
       await m.kill('tmp');
-      expect(seen).toContain('created');
-      expect(seen).toContain('closed');
+      expect(seen).toContain('session_created');
+      expect(seen).toContain('session_closed');
     } finally {
       off();
       await m.killAll();

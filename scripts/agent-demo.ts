@@ -13,8 +13,12 @@ import { buildSystemPrompt, runAgent } from '../src/harness/loop.js';
 import { ALL_TOOLS } from '../src/harness/tools.js';
 import { TerminalManager } from '../src/terminal/manager.js';
 
+const ARGV = process.argv.slice(2);
+const WANT_EVENTS = ARGV.includes('--events');
+const EVENT_DIR = '.harness/events';
+
 const PROMPT =
-  process.argv.slice(2).join(' ').trim() ||
+  ARGV.filter((a) => !a.startsWith('--')).join(' ').trim() ||
   '用 bash 看看当前目录有哪些文件，然后数一下 src 目录下有多少个 .ts 文件，最后用两句话总结。';
 
 const DIM = '\x1b[2m';
@@ -35,7 +39,11 @@ async function main(): Promise<void> {
   const cfg = loadConfig();
   console.log(`${DIM}${describeConfig(cfg)}${RESET}`);
 
-  const terminals = new TerminalManager({ cols: 120, rows: 30 });
+  const terminals = new TerminalManager({
+    cols: 120,
+    rows: 30,
+    ...(WANT_EVENTS ? { eventDir: EVENT_DIR } : {}),
+  });
   const first = await terminals.default();
   console.log(`${DIM}默认终端 ${first.id} · shell=${first.shell.file}${RESET}`);
   console.log(`${DIM}（终端是资源：模型可以自己 create/kill，你可以随时接管）${RESET}\n`);
@@ -93,6 +101,8 @@ async function main(): Promise<void> {
         `${DIM}  ${t.isDefault ? '*' : ' '} ${t.id}${t.name ? ` (${t.name})` : ''} state=${t.state} via=${t.detectedBy}${RESET}`,
       );
     }
+    console.log(`${DIM}管理器事件：${terminals.events.lastSeq} 条${RESET}`);
+    if (WANT_EVENTS) console.log(`${DIM}事件已落盘：${EVENT_DIR}/*.jsonl${RESET}`);
   } finally {
     await terminals.killAll();
   }

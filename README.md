@@ -29,7 +29,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 68 个单元测试（无需模型、无需网络）
+npm test                        # 81 个单元测试（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 端到端：真实模型 + 共享 PTY
@@ -81,10 +81,11 @@ probe/
 | `harness/loop` — 多轮工具调用循环 | ✅ |
 | `terminal/manager` — 多终端生命周期（create/list/kill/命名） | ✅ |
 | `harness/tools` — read / write / edit / bash / **terminal** | ✅ |
+| **事件流** — 带 seq 的事件、JSONL 落盘、可用 `--events` 导出 | ✅ |
 | **端到端：模型通过 bash 在共享 PTY 里干活** | ✅ |
 | **端到端：模型自己 create 终端 → 在里面跑 → kill 掉** | ✅ |
 | CLI 层（repl / input-router / 接管） | ⬜ |
-| 控制权（floor）、CommandGuard、事件流落盘 | ⬜ |
+| 控制权（floor）、CommandGuard、CLI 接管 | ⬜ |
 | MCP / Skill / Subagent | ⬜ |
 
 ## 已知平台坑

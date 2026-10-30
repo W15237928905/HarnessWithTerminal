@@ -28,12 +28,23 @@ export {
   type ReadOptions,
   type SessionEvent,
   type SessionEventType,
+  type SessionMeta,
 } from './session.js';
 export {
   TerminalManager,
   type TerminalInfo,
-  type ManagerEvent,
   type ManagerEventType,
   type CreateOptions,
   type ManagerOptions,
 } from './manager.js';
+export {
+  EventLog,
+  fileSink,
+  dirSink,
+  memorySink,
+  mergeLogs,
+  timelineToJSONL,
+  type TermEvent,
+  type TermEventType,
+  type EventLogOptions,
+} from './events.js';

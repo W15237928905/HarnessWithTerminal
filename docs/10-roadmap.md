@@ -39,7 +39,7 @@
 
 | # | 任务 | 产出 | 依赖 | 验收 | 估时 |
 |---|---|---|---|---|---|
-| **T1** | 事件流 | `terminal/events.ts` | — | 每次 write/submit/osc/state 变化产出 `{seq, at, type, payload, screenHash}`；可落 JSONL；可按 seq 回放 | 1.5d |
+| **T1** | ~~事件流~~ **✅ 已完成** | `terminal/events.ts` | — | `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink`；`npm run agent -- --events` 导出 | 1.5d |
 | **T1b** | fixture 录制脚本 | `scripts/record-fixture.ts` | — | 能从真实 PTY 录一段字节流成 fixture，供回归测试用 | 0.5d |
 | **T2** | 控制权机制 | `terminal/floor.ts` | — | `owner/request/preempt/release`；人永远可抢占；租约超时自动交还；全路径单测 | 1d |
 | **T3** | 门面接线 | `terminal/session.ts`、`manager.ts` | T1,T2 | `BeforeSubmit` 钩子生效；floor 变化产出事件；manager 事件并入同一事件流 | 1d |

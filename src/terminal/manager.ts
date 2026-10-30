@@ -8,9 +8,14 @@
  *  - 默认会话懒创建、跨调用保持（cwd / env 不丢）；这是相对 pi 的实质优势。
  *  - `bash` 不指定终端时用默认会话；显式 'new' 才新开。
  *  - 人可以重度使用也可以轻度使用，所以终端必须能比一个 Agent 回合活得更久。
+ *
+ * 事件（T1）：
+ *  - `manager.events` 记录 session_created / session_closed；
+ *  - `watch(fn)` 给出「管理器事件 + 所有会话事件」的合并实时流，供 CLI 与控制权使用。
  */
 
 import { TerminalSession } from './session.js';
+import { EventLog, dirSink, type TermEvent } from './events.js';
 import type { SessionStateKind, ShellSpec } from './types.js';
 
 export interface TerminalInfo {
@@ -24,12 +29,7 @@ export interface TerminalInfo {
   detectedBy: 'osc' | 'heuristic';
 }
 
-export type ManagerEventType = 'created' | 'closed';
-export interface ManagerEvent {
-  type: ManagerEventType;
-  id: string;
-  name?: string;
-}
+export type ManagerEventType = 'session_created' | 'session_closed';
 
 export interface CreateOptions {
   name?: string;
@@ -46,17 +46,28 @@ export interface ManagerOptions {
   rows?: number;
   cwd?: string;
   shellIntegration?: boolean;
+  /**
+   * 事件落盘目录：每个流写一个 `<stream>.jsonl`（`__manager__` 也写）。
+   * 主要是为了让 `npm run term -- --events` 能 dump 出可回放的事件流。
+   */
+  eventDir?: string;
 }
 
 export class TerminalManager {
+  /** 管理器自身的事件流（只含 session_created / session_closed） */
+  readonly events: EventLog;
   private readonly sessions = new Map<string, TerminalSession>();
   private readonly nameToId = new Map<string, string>();
   private defaultSession: TerminalSession | null = null;
-  private readonly listeners = new Set<(e: ManagerEvent) => void>();
+  private readonly watchers = new Set<(e: TermEvent) => void>();
   private readonly opts: ManagerOptions;
 
   constructor(opts: ManagerOptions = {}) {
     this.opts = opts;
+    this.events = new EventLog({
+      stream: '__manager__',
+      ...(opts.eventDir !== undefined ? { sinks: [dirSink(opts.eventDir)] } : {}),
+    });
   }
 
   // ───────────────────────── 生命周期 ─────────────────────────
@@ -79,20 +90,31 @@ export class TerminalManager {
     if (o.shell !== undefined) spec.file = o.shell;
     if (si !== undefined) spec.shellIntegration = si;
 
-    const session = await TerminalSession.start(spec, o.name ? { name: o.name } : {});
+    const sinks = this.opts.eventDir !== undefined ? [dirSink(this.opts.eventDir)] : [];
+    const session = await TerminalSession.start(spec, {
+      ...(o.name !== undefined ? { name: o.name } : {}),
+      ...(sinks.length > 0 ? { eventSinks: sinks } : {}),
+    });
+
     this.sessions.set(session.id, session);
     if (o.name) this.nameToId.set(o.name, session.id);
 
+    // 会话事件 → 合并流
+    session.events.on((e) => this.broadcast(e));
+
     // 会话退出后自动摘除，避免管理器里堆死会话
-    session.on((e) => {
+    session.events.on((e) => {
       if (e.type !== 'exit') return;
-      if (this.sessions.get(session.id) === session) this.sessions.delete(session.id);
+      // kill() 会先摘除再 dispose，所以这里只在「自然退出、仍被跟踪」时才发 closed
+      const wasTracked = this.sessions.get(session.id) === session;
+      if (!wasTracked) return;
+      this.sessions.delete(session.id);
       if (this.defaultSession === session) this.defaultSession = null;
       if (o.name && this.nameToId.get(o.name) === session.id) this.nameToId.delete(o.name);
-      this.emit({ type: 'closed', id: session.id, ...(o.name ? { name: o.name } : {}) });
+      this.emit('session_closed', { id: session.id, ...(o.name ? { name: o.name } : {}) });
     });
 
-    this.emit({ type: 'created', id: session.id, ...(o.name ? { name: o.name } : {}) });
+    this.emit('session_created', { id: session.id, ...(o.name ? { name: o.name } : {}) });
     return session;
   }
 
@@ -131,7 +153,7 @@ export class TerminalManager {
     if (this.defaultSession === s) this.defaultSession = null;
     for (const [name, sid] of this.nameToId) if (sid === s.id) this.nameToId.delete(name);
     await s.disposeAsync();
-    this.emit({ type: 'closed', id: s.id });
+    this.emit('session_closed', { id: s.id });
     return true;
   }
 
@@ -144,18 +166,32 @@ export class TerminalManager {
 
   // ───────────────────────── 事件 ─────────────────────────
 
-  on(fn: (e: ManagerEvent) => void): () => void {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
+  /** 订阅管理器事件（不含会话内部事件）。 */
+  on(fn: (e: TermEvent) => void): () => void {
+    return this.events.on(fn);
   }
 
-  private emit(e: ManagerEvent): void {
-    for (const fn of this.listeners) {
+  /**
+   * 订阅合并流：管理器事件 + 所有现存与将来会话的事件。
+   * CLI 用它来一边打印、一边把「人接管过」写进上下文。
+   */
+  watch(fn: (e: TermEvent) => void): () => void {
+    this.watchers.add(fn);
+    return () => this.watchers.delete(fn);
+  }
+
+  private broadcast(e: TermEvent): void {
+    for (const fn of this.watchers) {
       try {
         fn(e);
       } catch {
         /* 监听器异常不影响管理器 */
       }
     }
+  }
+
+  private emit(type: 'session_created' | 'session_closed', payload: unknown): void {
+    const e = this.events.emit(type, payload);
+    this.broadcast(e);
   }
 }

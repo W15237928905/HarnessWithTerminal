@@ -16,7 +16,7 @@
 **立刻验证环境（三条命令）**：
 
 ```bash
-npm test                          # 68 个测试，应全绿
+npm test                          # 81 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -60,13 +60,13 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | Provider | `src/harness/provider/anthropic.ts` | ✅ 手写 fetch + SSE，流式 tool_use |
 | AgentLoop | `src/harness/loop.ts` | ✅ 多轮工具调用 + 系统提示 |
 | 工具 | `src/harness/tools.ts` | ✅ **五个**：read / write / edit / bash（带 `terminal` 参数）/ terminal |
-| 事件流 | — | ⬜ **未实现**（`terminal/events.ts`） |
+| 事件流 | `src/terminal/events.ts` | ✅ `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink` 落盘 |
 | 控制权 | — | ⬜ **未实现**（`terminal/floor.ts`） |
 | 策略/拦截 | — | ⬜ **未实现**（`harness/policy.ts`、`guard.ts`） |
 | CLI | — | ⬜ **未实现**（`src/cli/`） |
 | MCP / Skill / Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 68 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
+**最近验证**：`npm test` → 81 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
 
 ---
 
@@ -111,7 +111,7 @@ cp .env.example .env     # 然后填入真实 key
    **`terminal` 永远不 import `harness`**。terminal 层不许出现 LLM / message / token 概念。
 3. **`write()` 与 `submit()` 必须分开**：write 只键入不回车，submit 才回车。这是「提案模式 /
    提交前编辑」的唯一落点，合并了两者就丢掉了核心能力。
-4. **一切状态变化必须产出带 `seq` 的事件**（待实现 `terminal/events.ts`）。不产事件的变更不可测、不可回放。
+4. **一切状态变化必须产出带 `seq` 的事件**（已实现：`terminal/events.ts` 的 `EventLog`）。不产事件的变更不可测、不可回放。
 5. **工具面固定 5 个**：`read` / `write` / `edit` / `bash` / `terminal`。其中 `bash` 只管**执行**，
    `terminal` 只管**生命周期**（create/list/read/keys/kill），两者不许合并。想加第 6 个，先在
    `docs/06-tool-surface.md` 里论证现有 5 个表达不了。`task`（子代理）是唯一预留的可选工具，默认不注册。
@@ -137,6 +137,7 @@ src/
 │   ├── state.ts           prompt/running/done + 两级输入检测
 │   ├── session.ts         TerminalSession 门面（单个会话）
 │   ├── manager.ts         TerminalManager（多终端生命周期，见 docs/08）
+│   ├── events.ts          EventLog：带 seq 的事件流 + JSONL 落盘/回放
 │   └── types.ts           公共类型
 ├── harness/
 │   ├── provider/types.ts  Message / ProviderEvent / ToolSpec
@@ -147,7 +148,7 @@ src/
 
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
 test/                      terminal/ · config.test.ts · security/
-docs/                      00–07，见 §14
+docs/                      00–11，见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
 ```
 
@@ -228,7 +229,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | # | 任务 | 文件 | 验收 |
 |---|---|---|---|
 | **0** | ~~终端资源化~~ **✅ 已完成** | `terminal/manager.ts` + `session.ts` 拆分 | `TerminalManager` create/list/get/kill；`ToolContext.terminals`；`bash` 支持 `terminal` 参数；`terminal` 工具；优雅关闭（先 `exit` 再兜底 kill） |
-| 1 | 事件流 | `terminal/events.ts` | 每次 write/submit/osc/state 变化产出 `{seq, at, type, payload, screenHash}`；可落 JSONL；可按 seq 回放 |
+| 1 | ~~事件流~~ **✅ 已完成** | `terminal/events.ts` | `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink`；`npm run agent -- --events` 可导出 |
 | 2 | 控制权 | `terminal/floor.ts` | `owner / request / preempt / release`；人永远可抢占；租约超时自动交还；全路径单测 |
 | 3 | 门面接线 | `terminal/session.ts` | submit 前调用 `BeforeSubmit` 钩子；floor 变化产出事件 |
 | 4 | 策略与拦截 | `harness/policy.ts`、`guard.ts` | 四档模式 `delegate/share/propose/observe`；危险命令规则；`block/allow/rewrite` |
@@ -289,7 +290,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. 从 §12 的任务 1（`terminal/events.ts`）开始——它不依赖模型，最容易上手。
+4. 从 §12 的任务 2（`terminal/floor.ts`）开始——它不依赖模型，最容易上手。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。
