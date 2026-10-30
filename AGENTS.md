@@ -269,6 +269,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/06-tool-surface.md` | 五个工具的设计与取舍（执行 vs 生命周期） | 想加工具之前 |
 | `docs/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
 | `docs/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态、attach 客户端 | 动 terminal 层或 CLI 之前 |
+| `docs/09-terminal-primer.md` | 终端原理速查（PTY / 行规程 / ConPTY / 为什么不能接管当前 shell）+ 提案自查 8 问 | 听到终端相关建议时先读 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
@@ -291,3 +292,15 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。
+
+---
+
+## 17. 与人类协作者的约定
+
+1. **人类对终端实现提建议时，先评估、不要直接改代码。**
+   依次回答：属于渲染还是会话？需要宿主终端配合吗？数据源是字节流/屏幕/事件？必须用 PTY 吗？
+   平台差异怎么办？会不会破坏模态互斥与输入串行化？归哪一层？代价与替代方案？
+   （完整清单见 `docs/09-terminal-primer.md §8`。）
+2. **给出评估后等确认**：至少给两个选项 + 一句话成本，再说「要不要做」。
+3. **不要基于未经验证的前提写代码。** 前提不确定就先做最小验证（像 `probe/` 与 `scripts/*-demo.ts`）。
+4. 改完代码，同一轮里说明「改了什么 / 验证了什么 / 还剩什么」。
