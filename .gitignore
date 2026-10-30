@@ -3,3 +3,12 @@ dist/
 .harness/
 *.log
 .vitest/
+
+# ── 密钥：绝对不许提交 ──────────────────────────────────────
+# .env / .env.local / .env.production 全部排除；
+# 只有不含真实值的 .env.example 允许进仓库。
+.env
+.env.*
+!.env.example
+*.pem
+*.key
