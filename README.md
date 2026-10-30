@@ -26,29 +26,39 @@ npm approve-scripts node-pty
 npm approve-scripts esbuild
 npm rebuild
 
-npm test          # 单元测试（35 个，无需模型、无需网络）
-npm run term      # 终端层演示：真实 PTY 上跑 5 个场景（无需模型）
-npm run term -- --si   # 同上，但注入 VS Code 的 shell integration
+# 配置密钥（本地文件，已被 .gitignore 排除）
+cp .env.example .env     # 然后填入真实值
+
+npm test                        # 54 个单元测试（无需模型、无需网络）
+npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
+npm run term -- --no-si         # 同上，但强制走启发式，用于对比
+npm run agent -- "看看项目结构"  # 端到端：真实模型 + 共享 PTY
 ```
 
-`npm run term -- --si` 会输出 `detectedBy=osc`、`exit=0`，说明命令边界与退出码来自
-OSC 633 事件而不是启发式猜测。
+`npm run term` 会输出 `detectedBy=osc`，说明命令边界与退出码来自 OSC 633 事件
+而不是启发式猜测；`npm run agent` 会打印模型在共享终端里执行的每条命令与其结果。
 
 ## 目录结构
 
 ```
 src/
-└── terminal/          交互终端工具（不依赖 LLM）
-    ├── pty.ts         node-pty 封装（全项目唯一允许创建 PTY 的地方）
-    ├── screen.ts      @xterm/headless → 可读/可 diff 的屏幕
-    ├── osc.ts         OSC 633 / 133 / 1337 增量扫描器
-    ├── state.ts       会话状态机 + 两级「是否在等输入」
-    ├── session.ts     TerminalSession 门面
-    ├── types.ts       公共类型
-    └── index.ts       唯一对外出口
+├── terminal/          交互终端工具（不依赖 LLM，Part 2）
+│   ├── pty.ts         node-pty 封装（全项目唯一允许创建 PTY 的地方）
+│   ├── screen.ts      @xterm/headless → 可读/可 diff 的屏幕
+│   ├── osc.ts         OSC 633 / 133 / 1337 增量扫描器
+│   ├── state.ts       会话状态机 + 两级「是否在等输入」
+│   ├── session.ts     TerminalSession 门面
+│   ├── types.ts       公共类型
+│   └── index.ts       唯一对外出口
+├── harness/           Agent Harness（Part 1）
+│   ├── loop.ts        AgentLoop（async generator）
+│   ├── tools.ts       四个工具：read / write / edit / bash
+│   └── provider/      Anthropic Messages 适配（手写 fetch + SSE）
+└── config.ts          .env 加载 + 密钥脱敏
 
 scripts/
-└── term-demo.ts       终端层可行性演示（W4 检查点）
+├── term-demo.ts       终端层可行性演示
+└── agent-demo.ts      端到端演示（真实模型 + 共享 PTY）
 
 probe/
 └── api-probe.mjs      API 兼容性探针（零依赖）
@@ -64,10 +74,15 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 35 个 | ✅ |
-| **shell integration 注入验证（VS Code ps1，detectedBy=osc）** | ✅ |
-| harness 层（loop / provider / tools） | ⬜ |
-| CLI 层（repl / input-router / raw） | ⬜ |
+| 单元测试 54 个（含 4 条密钥安全回归） | ✅ |
+| **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
+| `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
+| `harness/loop` — 多轮工具调用循环 | ✅ |
+| `harness/tools` — read / write / edit / bash | ✅ |
+| **端到端：模型通过 bash 在共享 PTY 里干活** | ✅ |
+| CLI 层（repl / input-router / 接管） | ⬜ |
+| 控制权（floor）、CommandGuard、事件流落盘 | ⬜ |
+| MCP / Skill / Subagent | ⬜ |
 
 ## 已知平台坑
 
@@ -78,6 +93,11 @@ probe/
 3. **`@xterm/headless` 只有 CJS 构建**：Node ESM 里 `import { Terminal }` 会报
    "does not provide an export named 'Terminal'"，所以 `screen.ts` 用 `createRequire` 取。
 4. **`cmd.exe` 没有 shell integration**：自动降级到启发式（`detectedBy=heuristic`），功能不减，只慢。
+5. **PowerShell 的 OSC 633;D 只上报 0/1**（成功/失败），不是原生命令的精确退出码
+   （`cmd /c exit 7` 会报 1）。判断「跑没跑挂」够用；要精确码需额外一次
+   `bash("$LASTEXITCODE")`。这是 VS Code shell integration 脚本的行为，不是我们的 bug。
+6. **`-NoExit -Command ". <脚本>"` 会多花约 1 秒启动**（定位脚本要跑一次 `code`）。
+   可用 `HARNESS_SI=0` 关闭注入。
 
 ## 文档
 

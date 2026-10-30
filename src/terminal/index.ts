@@ -22,7 +22,7 @@ export type {
 export { OscScanner, parseOscBody, decodeOscEscapes } from './osc.js';
 export { ScreenModel } from './screen.js';
 export { SessionStateMachine, inferWaitingForInput, lastNonEmptyLine } from './state.js';
-export { PtyProcess, resolveShell, findOnPath, type ResolvedShell } from './pty.js';
+export { PtyProcess, resolveShell, findOnPath, findShellIntegration, type ResolvedShell } from './pty.js';
 export {
   TerminalSession,
   type ReadOptions,

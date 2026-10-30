@@ -27,6 +27,11 @@ export interface ShellSpec {
   env?: Record<string, string>;
   cols?: number;
   rows?: number;
+  /**
+   * 是否尝试注入 shell integration 脚本（默认 true）。
+   * 注入成功后命令边界、退出码、cwd 都来自 OSC 事件而不是启发式。
+   */
+  shellIntegration?: boolean;
 }
 
 export interface SessionStatus {

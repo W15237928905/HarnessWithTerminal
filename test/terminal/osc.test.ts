@@ -44,6 +44,11 @@ describe('parseOscBody', () => {
     expect(p?.value).toBe('True');
   });
 
+  it('633;P 的值也会做 \\xAB 反转义（Windows 路径）', () => {
+    const ev = parseOscBody('633;P;Cwd=C:\\x5cwork\\x5csub');
+    expect(ev?.cwd).toBe('C:\\work\\sub');
+  });
+
   it('支持 FinalTerm 的 OSC 133 与 iTerm2 的 OSC 1337', () => {
     expect(parseOscBody('133;A')?.kind).toBe('prompt_start');
     expect(parseOscBody('133;D;2')).toEqual({ kind: 'command_end', code: 133, exitCode: 2 });

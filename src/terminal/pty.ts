@@ -10,6 +10,7 @@
  */
 
 import { spawn, type IPty } from 'node-pty';
+import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,7 +21,38 @@ export interface ResolvedShell {
   args: string[];
   /** 该 shell 是否有官方的 shell integration 脚本可用 */
   supportsIntegration: boolean;
+  /** 实际注入的脚本路径（没注入则为 null） */
+  integrationScript: string | null;
 }
+
+// ───────────────────── shell integration 定位（带缓存） ─────────────────────
+
+const siCache = new Map<string, string | null>();
+
+/**
+ * 找 VS Code 的 shell integration 脚本。
+ * 用 `code --locate-shell-integration-path <shell>`（脚本是 MIT 许可，可原样使用）。
+ * 设 HARNESS_SI=0 可整体关闭。
+ */
+export function findShellIntegration(shell: 'pwsh' | 'bash' | 'zsh' | 'fish'): string | null {
+  if (process.env['HARNESS_SI'] === '0') return null;
+  if (siCache.has(shell)) return siCache.get(shell) ?? null;
+
+  let found: string | null = null;
+  try {
+    const out = execSync(`code --locate-shell-integration-path ${shell}`, {
+      encoding: 'utf8',
+      timeout: 15000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (out && existsSync(out)) found = out;
+  } catch {
+    found = null;
+  }
+  siCache.set(shell, found);
+  return found;
+}
+
 
 /** 在 PATH 里找一个可执行文件（不 spawn，避免额外子进程）。 */
 export function findOnPath(name: string, exts = process.platform === 'win32' ? ['.exe', '.cmd', ''] : ['']): string | null {
@@ -41,26 +73,52 @@ export function findOnPath(name: string, exts = process.platform === 'win32' ? [
 }
 
 export function resolveShell(spec: ShellSpec = {}): ResolvedShell {
-  if (spec.file) return { file: spec.file, args: spec.args ?? [], supportsIntegration: false };
+  if (spec.file) {
+    return { file: spec.file, args: spec.args ?? [], supportsIntegration: false, integrationScript: null };
+  }
 
   const override = process.env['HARNESS_SHELL'];
-  if (override) return { file: override, args: [], supportsIntegration: true };
+  if (override) {
+    return { file: override, args: spec.args ?? [], supportsIntegration: true, integrationScript: null };
+  }
+
+  const wantSi = spec.shellIntegration !== false;
 
   if (process.platform === 'win32') {
     // 优先 PowerShell 7：Windows 上唯一被 VS Code shell integration 支持的 shell
     const pwsh = findOnPath('pwsh');
     if (pwsh) {
-      const args = spec.args ?? [];
-      return { file: pwsh, args: ['-NoLogo', ...args], supportsIntegration: true };
+      const si = wantSi ? findShellIntegration('pwsh') : null;
+      const siArgs = si ? ['-NoExit', '-Command', `. "${si}"`] : [];
+      return {
+        file: pwsh,
+        args: ['-NoLogo', ...siArgs, ...(spec.args ?? [])],
+        supportsIntegration: true,
+        integrationScript: si,
+      };
     }
     const winps = findOnPath('powershell');
-    if (winps) return { file: winps, args: ['-NoLogo', ...(spec.args ?? [])], supportsIntegration: true };
+    if (winps) {
+      const si = wantSi ? findShellIntegration('pwsh') : null;
+      const siArgs = si ? ['-NoExit', '-Command', `. "${si}"`] : [];
+      return {
+        file: winps,
+        args: ['-NoLogo', ...siArgs, ...(spec.args ?? [])],
+        supportsIntegration: true,
+        integrationScript: si,
+      };
+    }
     // 兜底：cmd.exe 没有 shell integration，只能靠启发式
-    return { file: process.env['ComSpec'] ?? 'cmd.exe', args: spec.args ?? [], supportsIntegration: false };
+    return {
+      file: process.env['ComSpec'] ?? 'cmd.exe',
+      args: spec.args ?? [],
+      supportsIntegration: false,
+      integrationScript: null,
+    };
   }
 
   const sh = process.env['SHELL'] ?? '/bin/bash';
-  return { file: sh, args: spec.args ?? [], supportsIntegration: true };
+  return { file: sh, args: spec.args ?? [], supportsIntegration: true, integrationScript: null };
 }
 
 export type DataListener = (chunk: string) => void;

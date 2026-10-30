@@ -100,7 +100,8 @@ export function parseOscBody(body: string): OscEvent | null {
         const eq = kv.indexOf('=');
         if (eq < 0) return null;
         const key = kv.slice(0, eq);
-        const value = kv.slice(eq + 1);
+        // 属性值同样使用 `\xAB` 转义（例如 Windows 路径里的反斜杠是 \x5c）
+        const value = decodeOscEscapes(kv.slice(eq + 1));
         if (key === 'Cwd') return { kind: 'cwd', code, cwd: value, key, value };
         return { kind: 'property', code, key, value };
       }
