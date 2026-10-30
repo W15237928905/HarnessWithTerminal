@@ -75,7 +75,9 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [07 API 与技术栈](07-api-and-stack.md) | Messages vs Responses、Provider 契约、三层归一 | 动 provider 前 | ✅ 有效 |
 | [08 终端模型](08-terminal-model.md) | 多终端、进程形态、显示模态、attach | 动 terminal/CLI 前 | ✅ 有效 |
 | [AGENTS.md](../AGENTS.md) | 接手须知：状态表、陷阱、任务、DoD | 任何接手者第一份 | ✅ 有效 |
+| [09 终端原理速查](09-terminal-primer.md) | PTY/行规程/ConPTY、Ctrl+C 语义、提案自查 8 问 | 听到终端建议时 | ✅ 有效 |
 | [10 剩余工作清单](10-roadmap.md) | **到答辩为止的全部任务**：M1–M5、依赖、估时、砍功能预案 | 排期 / 交接 | ✅ 有效 |
+| [11 环境变量模型](11-env-model.md) | L0–L3、为什么不继承运行时 env、`setup` 重放、安全 | 动 env / 新建终端前 | ✅ 有效 |
 
 **建议阅读顺序**：AGENTS → 本文件 → 05 §0–2（契约）→ 03（终端怎么分层）→ 08（终端怎么建模）→ 04（UI 怎么做）。
 
@@ -85,11 +87,13 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 
 | 位置 | 旧说法 | 以谁为准 |
 |---|---|---|
-| `02` 目录树 | `src/broker/`、`src/agent/`、`src/ui/` | **`05` + `AGENTS §6`**：`src/terminal` / `src/harness` / `src/cli` |
-| `02` P1/P2 描述 | 「terminal 四工具」「TUI 分栏」 | **`06`（五工具）+ `04`（CLI）** |
-| `00` §2.2 | 「工具面与 pi 一致（4 个）」 | **`06`（5 个，多一个生命周期工具）** |
-| `00` §2.3 四档模式 | 单终端语境 | **`08`（多终端语境，模式是 per-agent 策略）** |
-| `05` §2 契约 | 只有 `TerminalSession` | **`05 §2.2`**：`TerminalManager` + `TerminalSession` |
+| `02` 全文 | 目录树写 `src/broker/`、`src/agent/`、`src/ui/`；P2 写「TUI 分栏」 | **`05` + `AGENTS §6`**：`src/terminal` / `src/harness` / `src/cli`；UI 只有 CLI。`02` 顶部已加过期横幅 |
+| `02` P1/P2 描述 | 「terminal 四工具」 | **`06`（五工具）+ `04`（CLI 接管）** |
+| `00 §4.2` | 「Agent 侧只暴露 4 个终端工具（term.send/submit/read/snapshot）」 | **`00` 已就地更新**：5 个工具，`bash` 执行 / `terminal` 生命周期 |
+| `00 §6` 周计划 | TUI、`term.send/submit/read` | **已就地改为 CLI 与 `bash`** |
+| `05 §2` 契约 | 只有 `TerminalSession` | **`05 §2.2`**：`TerminalManager` + `TerminalSession` |
+| 环境变量 | 各处未系统说明 | **`11-env-model.md`**（L0–L3、不继承运行时 env、`setup` 重放） |
+| 多终端命令 | `04` 命令表只覆盖单终端 | **`04 §3.2b`**：`/term`、`/attach`、`/popout`(P5) |
 
 > 处理原则：**新增结论写进对应文档，并在本表登记**；不要四处复制同一段话。
 

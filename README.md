@@ -115,3 +115,7 @@ probe/
 - [05 项目结构（两部分）](docs/05-project-structure.md)
 - [06 工具面设计](docs/06-tool-surface.md)
 - [07 API 与技术栈](docs/07-api-and-stack.md)
+- [08 终端模型（多终端 / 解耦 / 显示）](docs/08-terminal-model.md)
+- [09 终端原理速查](docs/09-terminal-primer.md)
+- [10 剩余工作清单](docs/10-roadmap.md)
+- [11 环境变量模型（L0–L3）](docs/11-env-model.md)

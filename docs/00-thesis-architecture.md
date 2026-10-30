@@ -233,16 +233,17 @@ interface TerminalEvent {
 }
 ```
 
-**Agent 侧只暴露 4 个终端工具**（工具面越小，harness 越「最小」）：
+**Agent 侧暴露 5 个工具**（工具面越小，harness 越「最小」；**执行与生命周期分开**）：
 
 | 工具 | 语义 |
 |---|---|
-| `term.send(text)` | 在当前输入行键入（不提交） |
-| `term.submit()` | 提交（过 CommandGuard，可能被拦） |
-| `term.read({until, idleMs, maxWaitMs})` | 读屏幕增量，语义化等待 |
-| `term.snapshot()` | 全屏快照（调试/恢复用） |
+| `read` / `write` / `edit` | 文件操作（与 pi 一致） |
+| `bash({command, terminal?})` | 在指定终端（默认 / `new` / id-name）键入一行并等待 |
+| `terminal({action})` | 生命周期：`create` / `list` / `read` / `keys` / `kill` |
 
-> 关键设计：`send` 与 `submit` **分开**。分开之后，「提案模式」就是「允许 send、禁止 submit」；「危险命令拦截」就是在 submit 前插一刀。这个二分是整个创新点在工程上的落点，成本极低但表达力很强。
+> 关键设计：**`send` 与 `submit` 在 `TerminalSession` 层必须分开**——「提案模式」= 只允许 send；
+> 「危险命令拦截」= 在 submit 前插一刀。但模型只看到一个 `bash`：**机制对引擎分开，工具对模型合并**。
+> 详见 `docs/06` 与 `docs/08`。
 
 ### 4.3 三个必须做对的机制
 
@@ -365,9 +366,9 @@ interface Capability {
 
 | 周 | 交付 | 可验收性 |
 |---|---|---|
-| 1–2 | 30 行 loop + 单 `term.send/submit/read` 工具跑通 | 「让 agent 在终端里 `echo` 并读到结果」 |
+| 1–2 | 30 行 loop + 单 `bash` 工具跑通 | 「让 agent 在终端里 `echo` 并读到结果」 |
 | 3–4 | 共享 PTY + 人可同时输入 + 屏幕 diff | 「人机同时在线，各自敲的字互相可见」 |
-| 5–6 | TUI + 抢占 + Esc 中断 | 「人一键接管，agent 停下来并知道被接管」 |
+| 5–6 | CLI 接管（`Ctrl+T` / `Ctrl+]`）+ 中断 | 「人一键接管，agent 停下来并知道被接管」 |
 | 7–8 | 四档模式 + 事件埋点 + 数据导出 | **M1：可完整演示，指标能出图** |
 | 9–10 | MCP + Skill | 「接入一个真实 MCP server，skill 里调用它」 |
 | 11 | Subagent + 会话矩阵 | 「两个 subagent 各跑一个终端，人同时看」 |

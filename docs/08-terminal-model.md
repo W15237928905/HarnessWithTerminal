@@ -73,6 +73,9 @@ bash("ls")                → 列的是 src 里的内容（pi 里这里会回到
 
 ---
 
+> **环境变量怎么来**（新终端能否「从默认终端 fork」继承 env）见 [11-env-model.md](11-env-model.md)：
+> 能可靠继承的是 **cwd**，env 要声明式重建。
+
 ## 3. 进程形态：PTY 是内核对象，shell 才是子进程
 
 ```text

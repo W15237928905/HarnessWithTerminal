@@ -1,5 +1,11 @@
 # 02 · 实现计划（v1.0）
 
+> ⚠️ **本文是 v1.0 的排期基线，不是当前任务清单。**
+> - 当前剩余任务：见 [10-roadmap.md](10-roadmap.md)
+> - 目录与路径：以 [05-project-structure.md](05-project-structure.md) 为准（`src/terminal` / `src/harness` / `src/cli`）
+> - 工具面：以 [06-tool-surface.md](06-tool-surface.md) 为准（5 个工具）
+> - 文中 `src/broker`、`src/agent`、`src/ui`、TUI 分栏等描述**已过时**，仅作历史参考。
+
 > 前提：不追求首创，目标是**自己写出来的、能跑、能演示、结构清楚的工程项目**。
 > 本文只回答四个问题：用什么语言、用什么架构、做多少、按什么顺序做。
 
