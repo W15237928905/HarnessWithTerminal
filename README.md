@@ -101,6 +101,8 @@ probe/
 
 ## 文档
 
+**接手这个项目请先读 [AGENTS.md](AGENTS.md)**（架构不变量、已知陷阱、下一步任务、决策记录）。
+
 - [00 选题论证与架构](docs/00-thesis-architecture.md)
 - [01 需求溯源](docs/01-requirement-origin.md)
 - [02 实现计划](docs/02-implementation-plan.md)

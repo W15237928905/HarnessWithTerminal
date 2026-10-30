@@ -1,0 +1,287 @@
+# AGENTS.md — 接手须知
+
+> 给任何接手这个项目的智能体（人也可以读）。**先读完这份，再读 `docs/`。**
+> 目标：让你在 10 分钟内能跑起来、能改对地方、不破坏已经验证过的设计。
+
+---
+
+## 0. 30 秒速览
+
+**这是什么**：一个最小 Agent Harness（毕业设计）。它的 `bash` 工具不是「spawn 子进程」，而是
+**写入一个由人与 Agent 共同持有的 PTY 会话**——人可以实时看见、随时接管。
+
+**现在到哪**：终端层（Part 2）打通，Harness 层（Part 1）打通，端到端能跑；**CLI 接管与
+控制权（floor）还没做**。见 §2。
+
+**立刻验证环境（三条命令）**：
+
+```bash
+npm test                          # 54 个测试，应全绿
+npm run term                      # 真实 PTY，应看到 detectedBy=osc
+npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
+```
+
+---
+
+## 1. 项目定位
+
+```
+        ┌──────────┐        ┌──────────┐
+        │  Agent   │        │  Human   │
+        └────┬─────┘        └────┬─────┘
+             │                   │
+             └────────┬──────────┘
+                      ▼
+              ┌───────────────┐
+              │ Shared PTY    │
+              └───────┬───────┘
+                      ▼
+                真实 Shell / OS
+```
+
+一句话：**把终端从「Agent 独占的 I/O 管道」变成「人和 Agent 共同持有的工作空间」。**
+
+**不要做的事**：不要把它做成「又一个 Claude Code 复刻」。工具面、UI、功能都刻意做小，
+见 §5 与 §13。评审看重的是「共享终端 + 控制权协商」这条主线能不能跑通、能不能讲清楚。
+
+---
+
+## 2. 当前状态（接手时先核对）
+
+| 模块 | 文件 | 状态 |
+|---|---|---|
+| PTY 封装 | `src/terminal/pty.ts` | ✅ 含 shell integration 自动注入 |
+| 屏幕模型 | `src/terminal/screen.ts` | ✅ `@xterm/headless` + `drain()` 语义 |
+| OSC 解析 | `src/terminal/osc.ts` | ✅ 633 / 133 / 1337，含跨 chunk 切断 |
+| 状态机 | `src/terminal/state.ts` | ✅ 两级「是否在等输入」 |
+| 会话门面 | `src/terminal/session.ts` | ⚠️ 有 write/submit/read/snapshot，**缺 floor / events / guard 钩子** |
+| 配置 | `src/config.ts` | ✅ `.env` 解析 + key 脱敏 |
+| Provider | `src/harness/provider/anthropic.ts` | ✅ 手写 fetch + SSE，流式 tool_use |
+| AgentLoop | `src/harness/loop.ts` | ✅ 多轮工具调用 + 系统提示 |
+| 工具 | `src/harness/tools.ts` | ✅ read / write / edit / bash |
+| 事件流 | — | ⬜ **未实现**（`terminal/events.ts`） |
+| 控制权 | — | ⬜ **未实现**（`terminal/floor.ts`） |
+| 策略/拦截 | — | ⬜ **未实现**（`harness/policy.ts`、`guard.ts`） |
+| CLI | — | ⬜ **未实现**（`src/cli/`） |
+| MCP / Skill / Subagent | — | ⬜ 未实现 |
+
+**最后验证通过的基线**：commit `8c7336f`。
+
+---
+
+## 3. 环境与首次运行
+
+```bash
+npm install
+
+# ⚠️ 必须先做，否则原生绑定与构建工具都起不来（npm 11 默认拦截 install scripts）
+npm approve-scripts node-pty
+npm approve-scripts esbuild
+npm rebuild
+
+cp .env.example .env     # 然后填入真实 key
+```
+
+前置条件：
+
+- Node ≥ 22（实测 26.5）；npm 11。
+- **Windows 首选 PowerShell 7（`pwsh`）**：它是 Windows 上唯一支持 VS Code shell integration 的 shell。
+- 想用 shell integration 需要 `code` 在 PATH（脚本靠 `code --locate-shell-integration-path pwsh` 定位）。
+  没有也能跑，会自动降级为启发式；也可用 `HARNESS_SI=0` 强制关闭。
+
+---
+
+## 4. 常用命令
+
+| 命令 | 用途 | 要模型吗 |
+|---|---|---|
+| `npm test` | 全部单测（含 4 条密钥安全回归） | ❌ |
+| `npx tsc -p tsconfig.json --noEmit` | 类型检查（必须干净） | ❌ |
+| `npm run term` | 终端层 6 个场景演示 | ❌ |
+| `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
+| `npm run agent -- "<任务>"` | 端到端：真实模型 + 共享 PTY | ✅ |
+
+---
+
+## 5. 架构不变量（硬规则，违反即 bug）
+
+1. **PTY 只能在 `src/terminal/pty.ts` 里创建。** 其他文件出现 `pty.spawn` 一律视为错误。
+2. **依赖方向单向**：`cli → {terminal, harness}`，`harness → terminal`（只经 `terminal/index.ts`），
+   **`terminal` 永远不 import `harness`**。terminal 层不许出现 LLM / message / token 概念。
+3. **`write()` 与 `submit()` 必须分开**：write 只键入不回车，submit 才回车。这是「提案模式 /
+   提交前编辑」的唯一落点，合并了两者就丢掉了核心能力。
+4. **一切状态变化必须产出带 `seq` 的事件**（待实现 `terminal/events.ts`）。不产事件的变更不可测、不可回放。
+5. **工具面固定 4 个**：`read` / `write` / `edit` / `bash`。想加第 5 个，先在 `docs/06-tool-surface.md`
+   里论证现有 4 个表达不了。`task`（子代理）是唯一预留的可选工具，且默认不注册。
+6. **`ProviderEvent` 是唯一的归一化层**：`loop` 及以上不许出现任何 Anthropic 格式。换 API 格式只改
+   `provider/*.ts`，且**不能让已录制的回放数据失效**。
+7. **依赖清单固定**：运行时 `node-pty` / `@xterm/headless`（**当前已装**）+ `zod` / `@modelcontextprotocol/sdk`
+   （按计划在 MCP / Skill 阶段才引入）；开发 `vitest` / `tsx` / `typescript` / `@types/node`。
+   **不要引入 SDK、Web 框架、TUI 框架、state 库、DI 容器**（理由见 §13）。
+8. **不拆 monorepo**。单包 + 目录边界，`src/terminal` 可以整体搬走。
+
+---
+
+## 6. 目录地图
+
+```
+src/
+├── config.ts              .env 加载、端点拼接、redact()
+├── terminal/              交互终端工具（不依赖 LLM）
+│   ├── index.ts           ← 唯一对外出口，harness 只能从这里 import
+│   ├── pty.ts             node-pty 封装 + shell integration 定位
+│   ├── screen.ts          @xterm/headless 屏幕模型（write 异步，须 drain）
+│   ├── osc.ts             OSC 633/133/1337 增量扫描
+│   ├── state.ts           prompt/running/done + 两级输入检测
+│   ├── session.ts         TerminalSession 门面
+│   └── types.ts           公共类型
+├── harness/
+│   ├── provider/types.ts  Message / ProviderEvent / ToolSpec
+│   ├── provider/anthropic.ts
+│   ├── loop.ts            AgentLoop + buildSystemPrompt
+│   └── tools.ts           read / write / edit / bash
+└── cli/                   ⬜ 未实现
+
+scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
+test/                      terminal/ · config.test.ts · security/
+docs/                      00–07，见 §14
+probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
+```
+
+---
+
+## 7. 代码约定
+
+- **ESM + NodeNext**：相对导入**必须带 `.js` 后缀**（`import { x } from './foo.js'`）。
+- **strict TS**，`noUncheckedIndexedAccess` 已开（数组取值要 `!` 或判空）。
+- 注释与提交信息用中文；技术术语保留英文。
+- 产品代码里不要 `console.log`（`scripts/` 例外）。要在 CLI 里输出，走 `cli/print.ts`（待实现）。
+- 错误处理：底层 `throw new Error(可读消息)`；工具层捕获后转成 `{ text, isError: true }` 回给模型，
+  **不要让异常冒泡把 loop 打断**。
+- 尽量不用 `any`。现有例外：`anthropic.ts` 里 SSE 事件体的 `any`（厂商事件无稳定类型）。
+
+---
+
+## 8. 测试要求
+
+- **纯逻辑必须有单测**，且**不依赖网络、不依赖模型、不依赖真实时间**。
+- 终端相关：优先用**合成字节流 / fixture**（像 `test/terminal/osc.test.ts` 那样），不要对着活终端调。
+  新增 ANSI 场景时，先造 fixture 再改实现。
+- 屏幕类断言用 `await feed()`（write + drain），**直接 write 后立刻断言会读到旧内容**。
+- 改完终端层必须真机跑 `npm run term`；改完工具/循环必须跑 `npm run agent`。
+- **不要删除 `test/security/no-secrets.test.ts`**，它防的是密钥泄露事故。
+
+---
+
+## 9. 安全红线
+
+1. **永远不要把 `.env` 的内容打印出来**，包括调试、日志、报错、测试输出。要打印配置只用
+   `describeConfig()`（key 会被脱敏成 `****后4位`）。
+2. **永远不要 `git add -f .env`**，也不要把 key 写进代码、文档、测试、示例、commit message。
+3. `.env` 已被 `.gitignore` 排除（第 10 行）；`.env.example` 只有占位符。
+4. 改完跑 `npm test`——里面有 4 条安全回归，会检查「.env 是否被忽略 / 是否被跟踪 / 已跟踪文件里
+   有没有 key 形态的字符串 / 模板是否只有占位符」。
+
+---
+
+## 10. 已知陷阱（都踩过，别再踩）
+
+| # | 陷阱 | 现象 / 处理 |
+|---|---|---|
+| 1 | `@xterm/headless` 只有 CJS 构建 | Node ESM 里 `import { Terminal }` 抛 "does not provide an export named 'Terminal'"。已用 `createRequire` 解决，别改回具名导入 |
+| 2 | xterm 的 `write()` 是异步的 | 写完立刻读屏幕会读到空的。读之前必须 `await screen.drain()` |
+| 3 | `read()` 的「安静」判定 | 必须以本次 read 的**开始时间**为基准，否则命令还没输出就因旧 idle 立刻返回。已用 `sawNewOutput()` 处理 |
+| 4 | `OSC 633;P` 的值也有 `\xAB` 转义 | Windows 路径会被解析成 `E:\x5cwork`。已在 `osc.ts` 里 `decodeOscEscapes` |
+| 5 | PowerShell 的 `633;D` 只报 0/1 | `cmd /c exit 7` 会上报 1。判断成败够用；要精确码需再 `bash("$LASTEXITCODE")`。这是 VS Code 脚本行为，不是 bug |
+| 6 | ConPTY 退出噪音 | `pty.kill()` 时 `conpty_console_list_agent` 抛 `AttachConsole failed`，`pty.ts` 已 try/catch |
+| 7 | npm 11 拦截 install scripts | 见 §3，不 approve 就没有原生绑定 |
+| 8 | Windows 上 `code` 是 `.cmd` | `execFileSync('code', …)` 会失败，必须走 shell（已用 `execSync`） |
+| 9 | shell integration 启动慢 ~1s | 定位脚本要 spawn 一次 `code`。已缓存结果；`HARNESS_SI=0` 可关 |
+| 10 | 终端是共享的、有状态的 | 测试/演示别在真实 cwd 里做破坏性操作；`bash` 的 cwd 跨调用保持，不要写 `cd x && y` |
+
+---
+
+## 11. 改完之后怎么算完成（DoD）
+
+```bash
+npx tsc -p tsconfig.json --noEmit    # 必须无输出
+npm test                              # 必须全绿
+npm run term                          # 改过终端层就要跑，确认 detectedBy=osc
+npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
+```
+
+外加：
+
+- 更新 `README.md` 的「当前进度」表；
+- 更新本文 §2 的状态表；
+- 若改了接口或决策，同步对应的 `docs/` 文件（见 §14 的「谁拥有什么」）。
+
+---
+
+## 12. 下一步任务（按顺序，带验收）
+
+**目标 M1：能演示「人接管终端 → Agent 知道并继续」**（对应 `docs/04-cli-ux-spec.md` §7）。
+
+| # | 任务 | 文件 | 验收 |
+|---|---|---|---|
+| 1 | 事件流 | `terminal/events.ts` | 每次 write/submit/osc/state 变化产出 `{seq, at, type, payload, screenHash}`；可落 JSONL；可按 seq 回放 |
+| 2 | 控制权 | `terminal/floor.ts` | `owner / request / preempt / release`；人永远可抢占；租约超时自动交还；全路径单测 |
+| 3 | 门面接线 | `terminal/session.ts` | submit 前调用 `BeforeSubmit` 钩子；floor 变化产出事件 |
+| 4 | 策略与拦截 | `harness/policy.ts`、`guard.ts` | 四档模式 `delegate/share/propose/observe`；危险命令规则；`block/allow/rewrite` |
+| 5 | CLI | `src/cli/{repl,input-router,raw,print,prompt}.ts` | `Ctrl+T` 进 passthrough、`Ctrl+]` 回；`/run /take /send /key /screen /mode /abort`；propose 模式预填命令可编辑 |
+| 6 | 集成验证 | `test/e2e/` | docs/04 §7 的五条验收各有一条文本快照测试 |
+
+**捷径提示**：任务 1–3 完全不依赖模型，可以先做完再一起验证；任务 5 是唯一需要真机敲键盘的部分。
+
+---
+
+## 13. 决策记录（**不要重新论证这些**）
+
+| 决策 | 结论 | 一句话理由 |
+|---|---|---|
+| 语言 | TypeScript（Node） | 唯一一个已在本机实测打通关键路径的栈：`node-pty` 自带 win32 预编译、`@xterm/headless` 可用、`code --locate-shell-integration-path` 可取脚本 |
+| API 格式 | **Anthropic Messages**（`/anthropic/v1/messages`） | Responses 是「服务端管会话」，本项目正是那个会话管理器；Messages 无状态、`tool_use`/`tool_result` 回填即 append |
+| 是否用官方 SDK | **不用**，手写 fetch + SSE | 网关路径非标准、录制回放需要原始事件、少一个依赖、出错看得懂。**若 SSE 卡超过 2 天，可改用 SDK** |
+| UI | 只有 CLI，无 TUI 框架 | 减少开发量；且「一个 TTY 只有一个 stdin」让控制权成为可验证的系统性质 |
+| 工具数量 | 4 个 | 相信模型：shell 能做的就不做成工具（详见 `docs/06`） |
+| VT 解析 | 复用 `@xterm/headless` | 宽字符/备用屏/bracketed paste 是 20 年的坑，自己写必翻车 |
+| shell integration | 复用 VS Code 的 MIT 脚本 | 已实测可脱离 VS Code 使用；协议（OSC 633/133）自己解析 |
+| 目录结构 | 单包，`terminal` / `harness` / `cli` 三分 | 对应毕设两部分划分，且能各自独立演示 |
+
+---
+
+## 14. 文档地图（谁拥有什么）
+
+| 文档 | 拥有什么 | 什么时候读 |
+|---|---|---|
+| `README.md` | 快速开始、进度表、已知限制 | 第一次 |
+| `docs/00-thesis-architecture.md` | 选题论证、L0–L4 分级、四档模式、风险 | 写论文 / 答辩 |
+| `docs/01-requirement-origin.md` | 需求溯源（来自一次 ChatGPT 讨论） | 写「研究动机」章 |
+| `docs/02-implementation-plan.md` | 依赖、模块预算、16 周计划、里程碑 | 排期 |
+| `docs/03-terminal-layering.md` | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层之前**必读** |
+| `docs/04-cli-ux-spec.md` | 命令表、模式、键位、输出块、M1 验收 | 做 CLI 之前**必读** |
+| `docs/05-project-structure.md` | 两部分边界、接口契约、依赖规则、ARCH 测试 | 动目录/接口之前 |
+| `docs/06-tool-surface.md` | 四个工具的设计与取舍 | 想加工具之前 |
+| `docs/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
+| `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
+
+---
+
+## 15. 提交约定
+
+- 中文 commit message，前缀用 `feat:` / `fix:` / `docs:` / `test:` / `refactor:`。
+- **一个 commit 一件事，提交后仓库必须能 build、测试必须绿。**
+- 不要提交：`dist/`、`.harness/`（日志）、`.env`、`node_modules/`。
+- 改动接口或架构决策时，同一个 commit 里同步文档（§14）。
+
+---
+
+## 16. 如果你只有 10 分钟
+
+1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
+2. 读 `docs/05-project-structure.md` §0–2（边界原则 + 接口契约）；
+3. 读 `docs/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
+4. 从 §12 的任务 1（`terminal/events.ts`）开始——它不依赖模型，最容易上手。
+
+**最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
+动任何代码前先想想会不会碰到它们。
