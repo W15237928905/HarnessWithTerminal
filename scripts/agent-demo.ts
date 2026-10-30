@@ -1,16 +1,17 @@
 /**
- * 端到端演示：真实模型 + 真实共享终端。
+ * 端到端演示：真实模型 + 真实终端（可多个）。
  *
  *   npm run agent -- "帮我看看这个项目有多少个 ts 文件"
  *
- * 这是整个项目的第一处「哇」：模型通过 bash 在**用户能看见的同一个终端**里干活。
+ * 这是整个项目的第一处「哇」：模型通过 bash 在**用户能看见的终端**里干活，
+ * 并且可以自己 `terminal create` 开隔离终端跑长任务。
  */
 
 import { loadConfig, describeConfig } from '../src/config.js';
 import { AnthropicProvider } from '../src/harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../src/harness/loop.js';
 import { ALL_TOOLS } from '../src/harness/tools.js';
-import { TerminalSession } from '../src/terminal/session.js';
+import { TerminalManager } from '../src/terminal/manager.js';
 
 const PROMPT =
   process.argv.slice(2).join(' ').trim() ||
@@ -34,19 +35,19 @@ async function main(): Promise<void> {
   const cfg = loadConfig();
   console.log(`${DIM}${describeConfig(cfg)}${RESET}`);
 
-  const term = await TerminalSession.start({ cols: 120, rows: 30 });
-  console.log(`${DIM}终端会话 ${term.id} · shell=${term.shell.file}${RESET}`);
-  console.log(`${DIM}（这个 shell 就在你面前，你可以随时接管）${RESET}\n`);
+  const terminals = new TerminalManager({ cols: 120, rows: 30 });
+  const first = await terminals.default();
+  console.log(`${DIM}默认终端 ${first.id} · shell=${first.shell.file}${RESET}`);
+  console.log(`${DIM}（终端是资源：模型可以自己 create/kill，你可以随时接管）${RESET}\n`);
 
   const provider = new AnthropicProvider(cfg);
   const system = buildSystemPrompt({
     cwd: process.cwd(),
-    shell: term.shell.file,
+    shell: first.shell.file,
     platform: process.platform,
   });
 
   let inTextBlock = false;
-  let currentTool: string | null = null;
 
   try {
     const result = await runAgent({
@@ -54,13 +55,8 @@ async function main(): Promise<void> {
       system,
       prompt: PROMPT,
       tools: ALL_TOOLS,
-      ctx: {
-        cwd: process.cwd(),
-        term,
-        logDir: '.harness/logs',
-        sessionId: term.id,
-      },
-      maxTurns: 16,
+      ctx: { cwd: process.cwd(), terminals, logDir: '.harness/logs' },
+      maxTurns: 20,
       callbacks: {
         onText: (delta) => {
           if (!inTextBlock) {
@@ -70,14 +66,13 @@ async function main(): Promise<void> {
           process.stdout.write(delta.replace(/\n/g, '\n  '));
         },
         onToolCall: (name, input) => {
-          if (currentTool !== null) process.stdout.write('\n');
           inTextBlock = false;
-          currentTool = name;
-          const arg =
+          const args = input as Record<string, unknown>;
+          const brief =
             name === 'bash'
-              ? String((input as { command?: string }).command ?? '')
+              ? `${String(args['command'] ?? '')}${args['terminal'] ? `  [${String(args['terminal'])}]` : ''}`
               : JSON.stringify(input);
-          process.stdout.write(`\n${CYAN}▸ ${name}${RESET} ${DIM}${arg.slice(0, 160)}${RESET}\n`);
+          process.stdout.write(`\n${CYAN}▸ ${name}${RESET} ${DIM}${brief.slice(0, 160)}${RESET}\n`);
         },
         onToolResult: (_name, result) => {
           const color = result.isError ? RED : YELLOW;
@@ -88,11 +83,18 @@ async function main(): Promise<void> {
     });
 
     console.log(`\n\n${DIM}──── 结束 ────${RESET}`);
-    console.log(`${DIM}turns=${result.turns} stop=${result.stopReason} tokens=${result.usage.inputTokens}/${result.usage.outputTokens}${RESET}`);
-    const st = term.status();
-    console.log(`${DIM}终端最终状态: state=${st.state} detectedBy=${st.detectedBy} 命令数=${result.messages.filter((m) => m.content.some((c) => c.type === 'tool_use')).length}${RESET}`);
+    console.log(
+      `${DIM}turns=${result.turns} stop=${result.stopReason} tokens=${result.usage.inputTokens}/${result.usage.outputTokens}${RESET}`,
+    );
+    const list = terminals.list();
+    console.log(`${DIM}终端：${list.length} 个${RESET}`);
+    for (const t of list) {
+      console.log(
+        `${DIM}  ${t.isDefault ? '*' : ' '} ${t.id}${t.name ? ` (${t.name})` : ''} state=${t.state} via=${t.detectedBy}${RESET}`,
+      );
+    }
   } finally {
-    term.dispose();
+    await terminals.killAll();
   }
 }
 

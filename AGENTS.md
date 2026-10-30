@@ -16,7 +16,7 @@
 **立刻验证环境（三条命令）**：
 
 ```bash
-npm test                          # 54 个测试，应全绿
+npm test                          # 68 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -55,18 +55,18 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | OSC 解析 | `src/terminal/osc.ts` | ✅ 633 / 133 / 1337，含跨 chunk 切断 |
 | 状态机 | `src/terminal/state.ts` | ✅ 两级「是否在等输入」 |
 | 会话门面 | `src/terminal/session.ts` | ⚠️ 有 write/submit/read/snapshot，**缺 floor / events / guard 钩子** |
-| 终端管理 | — | ⬜ **未实现**（`terminal/manager.ts`，多终端生命周期；见 `docs/08`） |
+| 终端管理 | `src/terminal/manager.ts` | ✅ `TerminalManager`：create / list / get / kill / killAll、命名、default 懒创建、优雅关闭 |
 | 配置 | `src/config.ts` | ✅ `.env` 解析 + key 脱敏 |
 | Provider | `src/harness/provider/anthropic.ts` | ✅ 手写 fetch + SSE，流式 tool_use |
 | AgentLoop | `src/harness/loop.ts` | ✅ 多轮工具调用 + 系统提示 |
-| 工具 | `src/harness/tools.ts` | ✅ read / write / edit / bash（缺 `terminal`，待重构） |
+| 工具 | `src/harness/tools.ts` | ✅ **五个**：read / write / edit / bash（带 `terminal` 参数）/ terminal |
 | 事件流 | — | ⬜ **未实现**（`terminal/events.ts`） |
 | 控制权 | — | ⬜ **未实现**（`terminal/floor.ts`） |
 | 策略/拦截 | — | ⬜ **未实现**（`harness/policy.ts`、`guard.ts`） |
 | CLI | — | ⬜ **未实现**（`src/cli/`） |
 | MCP / Skill / Subagent | — | ⬜ 未实现 |
 
-**最后验证通过的基线**：commit `8c7336f`。
+**最近验证**：`npm test` → 68 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
 
 ---
 
@@ -136,13 +136,13 @@ src/
 │   ├── osc.ts             OSC 633/133/1337 增量扫描
 │   ├── state.ts           prompt/running/done + 两级输入检测
 │   ├── session.ts         TerminalSession 门面（单个会话）
-│   ├── manager.ts         ⬜ TerminalManager（多终端生命周期，见 docs/08）
+│   ├── manager.ts         TerminalManager（多终端生命周期，见 docs/08）
 │   └── types.ts           公共类型
 ├── harness/
 │   ├── provider/types.ts  Message / ProviderEvent / ToolSpec
 │   ├── provider/anthropic.ts
 │   ├── loop.ts            AgentLoop + buildSystemPrompt
-│   └── tools.ts           read / write / edit / bash
+│   └── tools.ts           read / write / edit / bash / terminal
 └── cli/                   ⬜ 未实现
 
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
@@ -227,7 +227,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 
 | # | 任务 | 文件 | 验收 |
 |---|---|---|---|
-| **0** | **终端资源化（先做）** | `terminal/manager.ts` + 拆分 `session.ts` | `TerminalManager` 可 create/list/get/kill；`ToolContext.term` → `terminals`；`bash` 支持 `terminal` 参数；新增 `terminal` 工具；4 个调用点全部改完 |
+| **0** | ~~终端资源化~~ **✅ 已完成** | `terminal/manager.ts` + `session.ts` 拆分 | `TerminalManager` create/list/get/kill；`ToolContext.terminals`；`bash` 支持 `terminal` 参数；`terminal` 工具；优雅关闭（先 `exit` 再兜底 kill） |
 | 1 | 事件流 | `terminal/events.ts` | 每次 write/submit/osc/state 变化产出 `{seq, at, type, payload, screenHash}`；可落 JSONL；可按 seq 回放 |
 | 2 | 控制权 | `terminal/floor.ts` | `owner / request / preempt / release`；人永远可抢占；租约超时自动交还；全路径单测 |
 | 3 | 门面接线 | `terminal/session.ts` | submit 前调用 `BeforeSubmit` 钩子；floor 变化产出事件 |
@@ -259,6 +259,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | 文档 | 拥有什么 | 什么时候读 |
 |---|---|---|
 | `README.md` | 快速开始、进度表、已知限制 | 第一次 |
+| `docs/INDEX.md` | **文档总览与设计一页纸**：结论、地图、漂移登记、变更史 | 读完 AGENTS 后立刻读 |
 | `docs/00-thesis-architecture.md` | 选题论证、L0–L4 分级、四档模式、风险 | 写论文 / 答辩 |
 | `docs/01-requirement-origin.md` | 需求溯源（来自一次 ChatGPT 讨论） | 写「研究动机」章 |
 | `docs/02-implementation-plan.md` | 依赖、模块预算、16 周计划、里程碑 | 排期 |

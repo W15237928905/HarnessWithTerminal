@@ -16,6 +16,7 @@ import type {
   ShellSpec,
   Snapshot,
 } from './types.js';
+import type { TerminalInfo } from './manager.js';
 
 export interface ReadOptions {
   /** 等待条件；默认 'quiet' */
@@ -49,6 +50,9 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 export class TerminalSession {
   readonly id: string;
   readonly shell: ResolvedShell;
+  readonly createdAt = Date.now();
+  /** 可选的人类可读名字，由 TerminalManager 设置 */
+  name?: string;
   private readonly proc: PtyProcess;
   private readonly screen: ScreenModel;
   private readonly osc = new OscScanner();
@@ -82,11 +86,28 @@ export class TerminalSession {
     });
   }
 
-  static async start(shell: ShellSpec = {}): Promise<TerminalSession> {
+  static async start(shell: ShellSpec = {}, meta: { name?: string } = {}): Promise<TerminalSession> {
     const resolved = resolveShell(shell);
     const s = new TerminalSession(resolved, shell);
+    if (meta.name !== undefined) s.name = meta.name;
     await s.waitForSettled(1500);
     return s;
+  }
+
+  /** 供 TerminalManager 汇总的只读信息。 */
+  info(isDefault = false): TerminalInfo {
+    const st = this.status();
+    const info: TerminalInfo = {
+      id: this.id,
+      state: st.state,
+      createdAt: this.createdAt,
+      isDefault,
+      detectedBy: st.detectedBy,
+    };
+    if (this.name !== undefined) info.name = this.name;
+    if (st.command !== undefined) info.command = st.command;
+    if (st.cwd !== undefined) info.cwd = st.cwd;
+    return info;
   }
 
   // ───────────────────────── 事件 ─────────────────────────
@@ -240,7 +261,44 @@ export class TerminalSession {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.proc.kill();
+    void this.shutdown();
     this.listeners.clear();
+  }
+
+  /** 异步版本：先让 shell 体面退出，再兜底 kill。管理器用它来保证顺序。 */
+  async disposeAsync(): Promise<void> {
+    if (this.disposed) return;
+    this.disposed = true;
+    await this.shutdown();
+    this.listeners.clear();
+  }
+
+  /**
+   * 优雅关闭。
+   *
+   * 背景：Windows 上直接 `kill()` 会触发 node-pty 的 conpty_console_list_agent，
+   * 而它在某些情况下抛 `AttachConsole failed`（已知问题，往 stderr 喷一串堆栈）。
+   * 规避办法：当 shell 处于 prompt（空闲）状态时，先写 `exit` 让它自己退出，
+   * 这样根本走不到 kill 那条路。命令运行中则不注入字符，直接 kill。
+   */
+  private async shutdown(): Promise<void> {
+    try {
+      if (!this.proc.isExited) {
+        const st = this.state.status(this.screen.tail(4), this.idleMs);
+        // 只在 shell 空闲（prompt / 刚启动）时注入 `exit`：此时不会把字符误送进子进程
+        if (st.state === 'prompt' || st.state === 'starting') {
+          this.proc.write('exit\r');
+          const deadline = Date.now() + 2000;
+          while (!this.proc.isExited && Date.now() < deadline) {
+            await sleep(40);
+          }
+        }
+      }
+    } catch {
+      /* 状态查询失败就直接走 kill */
+    }
+    // 只在 shell 没能自己退出时才 kill（kill 会触发 node-pty 的 conpty 控制台枚举，
+    // 在 Windows 上可能往 stderr 喷 AttachConsole failed）
+    if (!this.proc.isExited) this.proc.kill();
   }
 }

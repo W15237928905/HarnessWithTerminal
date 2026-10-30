@@ -29,7 +29,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 54 个单元测试（无需模型、无需网络）
+npm test                        # 68 个单元测试（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 端到端：真实模型 + 共享 PTY
@@ -47,12 +47,13 @@ src/
 │   ├── screen.ts      @xterm/headless → 可读/可 diff 的屏幕
 │   ├── osc.ts         OSC 633 / 133 / 1337 增量扫描器
 │   ├── state.ts       会话状态机 + 两级「是否在等输入」
-│   ├── session.ts     TerminalSession 门面
+│   ├── session.ts     TerminalSession（单个会话）
+│   ├── manager.ts     TerminalManager（多终端生命周期：create/list/kill）
 │   ├── types.ts       公共类型
 │   └── index.ts       唯一对外出口
 ├── harness/           Agent Harness（Part 1）
 │   ├── loop.ts        AgentLoop（async generator）
-│   ├── tools.ts       四个工具：read / write / edit / bash
+│   ├── tools.ts       五个工具：read / write / edit / bash / terminal
 │   └── provider/      Anthropic Messages 适配（手写 fetch + SSE）
 └── config.ts          .env 加载 + 密钥脱敏
 
@@ -74,12 +75,14 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 54 个（含 4 条密钥安全回归） | ✅ |
+| 单元测试 68 个（含 4 条密钥安全回归） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
-| `harness/tools` — read / write / edit / bash | ✅ |
+| `terminal/manager` — 多终端生命周期（create/list/kill/命名） | ✅ |
+| `harness/tools` — read / write / edit / bash / **terminal** | ✅ |
 | **端到端：模型通过 bash 在共享 PTY 里干活** | ✅ |
+| **端到端：模型自己 create 终端 → 在里面跑 → kill 掉** | ✅ |
 | CLI 层（repl / input-router / 接管） | ⬜ |
 | 控制权（floor）、CommandGuard、事件流落盘 | ⬜ |
 | MCP / Skill / Subagent | ⬜ |
@@ -103,6 +106,7 @@ probe/
 
 **接手这个项目请先读 [AGENTS.md](AGENTS.md)**（架构不变量、已知陷阱、下一步任务、决策记录）。
 
+- **[docs/INDEX.md](docs/INDEX.md) —— 文档总览与设计一页纸（先读这个）**
 - [00 选题论证与架构](docs/00-thesis-architecture.md)
 - [01 需求溯源](docs/01-requirement-origin.md)
 - [02 实现计划](docs/02-implementation-plan.md)

@@ -1,24 +1,28 @@
 /**
- * 工具面：只给模型四个工具（见 docs/06-tool-surface.md）。
+ * 工具面：五个工具（见 docs/06-tool-surface.md）。
  *
- *   read / write / edit / bash
+ *   read / write / edit      文件
+ *   bash                     执行：在某个终端会话里键入一行并等待
+ *   terminal                 生命周期：create / list / read / keys / kill
  *
- * 原则：shell 能干的事不做成工具；能用 read 解决的也不做成工具。
- * `bash` 是唯一接触终端层的工具，而且它的底座是「共享 PTY」，不是 spawn 子进程。
+ * 原则：shell 能干的事不做成工具；执行与生命周期是两件事，分成两个工具。
+ *
+ * 注意：Agent 是终端的主要使用者（大量执行命令），人只是轻度介入（看一眼、敲一条、Ctrl+C）。
+ * 所以默认会话是「懒创建 + 常驻」，而 `terminal` 工具让 Agent 能自己开隔离会话跑长任务。
  */
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 
+import type { TerminalManager } from '../terminal/manager.js';
 import type { TerminalSession } from '../terminal/session.js';
 import type { ToolSpec } from './provider/types.js';
 
 export interface ToolContext {
   cwd: string;
-  term: TerminalSession;
+  terminals: TerminalManager;
   /** 输出落盘目录（bash 的完整输出写这里，模型可用 read 回看） */
   logDir: string;
-  sessionId: string;
 }
 
 export interface ToolResult {
@@ -38,8 +42,10 @@ export interface ToolDef {
 /** 把相对/绝对路径解析成工作区内的绝对路径；越界直接拒绝。 */
 export function resolveInside(cwd: string, p: string): string {
   const abs = isAbsolute(p) ? resolve(p) : resolve(cwd, p);
-  const rel = abs.startsWith(cwd.endsWith(sep) ? cwd : cwd + sep) || abs === cwd ? null : abs;
-  if (rel !== null) throw new Error(`路径越界（必须在工作区内）：${p}`);
+  const prefix = cwd.endsWith(sep) ? cwd : cwd + sep;
+  if (abs !== cwd && !abs.startsWith(prefix)) {
+    throw new Error(`路径越界（必须在工作区内）：${p}`);
+  }
   return abs;
 }
 
@@ -134,16 +140,41 @@ const editTool: ToolDef = {
 
 // ───────────────────────── bash ─────────────────────────
 
+/** 解析 bash 的目标终端：省略→默认；'new'→新建；否则按 id/name 查。 */
+async function resolveTarget(
+  ctx: ToolContext,
+  ref: unknown,
+): Promise<{ session: TerminalSession } | { error: string }> {
+  if (ref === 'new') {
+    const session = await ctx.terminals.create();
+    return { session };
+  }
+  if (typeof ref === 'string' && ref !== '') {
+    const found = ctx.terminals.get(ref);
+    if (!found) {
+      const names = ctx.terminals.list().map((t) => t.name ?? t.id).join(', ') || '(没有终端)';
+      return { error: `找不到终端：${ref}。现有：${names}` };
+    }
+    return { session: found };
+  }
+  return { session: await ctx.terminals.default() };
+}
+
 const bashTool: ToolDef = {
   name: 'bash',
   description:
-    '在用户与 agent 共享的终端里键入一行并回车，等待结果。' +
-    '注意：状态跨调用保持（cwd、环境变量）。若返回 state=running 且 waiting_for_input=true，' +
-    '说明进程在等输入，再调用一次 bash 传入要输入的内容即可。输出过长时把完整日志写到 output_log，可用 read 回看。',
+    '在终端里键入一行并回车，等待结果。默认使用「默认终端」；传 terminal:"new" 可新开一个隔离终端，' +
+    '传 terminal:"<id|name>" 可指定。终端是有状态的：cwd 与环境变量跨调用保持，不要写 `cd x && y`。' +
+    '返回 state=running 表示还没结束；waiting_for_input=true 表示进程在等输入，再调用一次 bash 传入要输入的内容即可。' +
+    '输出过长时完整日志在 output_log 里，用 read 回看。',
   schema: {
     type: 'object',
     properties: {
       command: { type: 'string', description: '要键入终端的一行命令或输入' },
+      terminal: {
+        type: 'string',
+        description: '目标终端：省略=默认终端；"new"=新建一个；或已有终端的 id/name',
+      },
       timeout_ms: { type: 'number', description: '最长等待毫秒数，默认 30000，上限 120000' },
     },
     required: ['command'],
@@ -152,10 +183,13 @@ const bashTool: ToolDef = {
     const command = String(input['command'] ?? '');
     const timeout = Math.min(120_000, Math.max(1_000, Number(input['timeout_ms'] ?? 30_000)));
 
-    const snap = await ctx.term.run(command, { maxWaitMs: timeout, idleMs: 700 });
+    const target = await resolveTarget(ctx, input['terminal']);
+    if ('error' in target) return { text: target.error, isError: true };
+    const session = target.session;
 
-    // 完整输出落盘，模型需要时可 read
-    const logPath = join(ctx.logDir, `${ctx.sessionId}-${Date.now()}.log`);
+    const snap = await session.run(command, { maxWaitMs: timeout, idleMs: 700 });
+
+    const logPath = join(ctx.logDir, `${session.id}-${Date.now()}.log`);
     try {
       mkdirSync(ctx.logDir, { recursive: true });
       appendFileSync(logPath, snap.text + '\n', 'utf8');
@@ -165,6 +199,8 @@ const bashTool: ToolDef = {
 
     const tail = snap.lines.slice(-120).join('\n');
     const head = [
+      `terminal_id=${session.id}`,
+      ...(session.name ? [`terminal_name=${session.name}`] : []),
       `state=${snap.state}`,
       `exit_code=${snap.exitCode ?? 'null'}`,
       `waiting_for_input=${snap.waitingForInput}`,
@@ -180,9 +216,122 @@ const bashTool: ToolDef = {
   },
 };
 
+// ───────────────────────── terminal ─────────────────────────
+
+const KEY_MAP: Record<string, string> = {
+  'ctrl+c': '\x03',
+  'ctrl+d': '\x04',
+  'ctrl+z': '\x1a',
+  'ctrl+l': '\x0c',
+  enter: '\r',
+  tab: '\t',
+  esc: '\x1b',
+  up: '\x1b[A',
+  down: '\x1b[B',
+  right: '\x1b[C',
+  left: '\x1b[D',
+  home: '\x1b[H',
+  end: '\x1b[F',
+};
+
+export function resolveKeySequence(name: string): string | null {
+  return KEY_MAP[name.trim().toLowerCase()] ?? null;
+}
+
+const terminalTool: ToolDef = {
+  name: 'terminal',
+  description:
+    '管理终端会话（只管生命周期，执行命令请用 bash）。' +
+    'action=create 新建（可给 name/cwd）；list 列出所有终端；read 读取某个终端的屏幕快照；' +
+    'keys 发送特殊键（ctrl+c / enter / tab / up / down / esc 等）；kill 销毁。' +
+    '终端名或 id 都可以用来指定；省略 id 时作用于默认终端。',
+  schema: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['create', 'list', 'read', 'keys', 'kill'] },
+      id: { type: 'string', description: '终端 id 或 name；省略时用默认终端（list/create 除外）' },
+      name: { type: 'string', description: 'create 时给终端起个短名字，如 build / server' },
+      cwd: { type: 'string', description: 'create 时的初始目录' },
+      lines: { type: 'number', description: 'read 时返回多少行，默认 60' },
+      keys: { type: 'string', description: 'keys 时发送哪个键，如 ctrl+c' },
+    },
+    required: ['action'],
+  },
+  async run(input, ctx) {
+    const action = String(input['action'] ?? '');
+    const idArg = typeof input['id'] === 'string' && input['id'] !== '' ? String(input['id']) : undefined;
+
+    const pickSession = async (): Promise<{ session: TerminalSession } | { error: string }> => {
+      if (idArg) {
+        const s = ctx.terminals.get(idArg);
+        return s ? { session: s } : { error: `找不到终端：${idArg}` };
+      }
+      const s = await ctx.terminals.default();
+      return { session: s };
+    };
+
+    switch (action) {
+      case 'create': {
+        const name = typeof input['name'] === 'string' ? String(input['name']) : undefined;
+        const cwd = typeof input['cwd'] === 'string' ? String(input['cwd']) : undefined;
+        const created = await ctx.terminals.create({
+          ...(name !== undefined ? { name } : {}),
+          ...(cwd !== undefined ? { cwd } : {}),
+        });
+        return {
+          text: `已创建终端 id=${created.id}${name ? ` name=${name}` : ''} shell=${created.shell.file}`,
+        };
+      }
+      case 'list': {
+        const items = ctx.terminals.list();
+        if (items.length === 0) return { text: '当前没有任何终端（第一次用 bash 时会自动创建默认终端）' };
+        const lines = items.map((t) => {
+          const bits = [
+            `${t.isDefault ? '*' : ' '} ${t.id}`,
+            t.name ? `name=${t.name}` : '',
+            `state=${t.state}`,
+            t.command ? `cmd=${t.command.slice(0, 40)}` : '',
+            t.cwd ? `cwd=${t.cwd}` : '',
+            `via=${t.detectedBy}`,
+          ].filter(Boolean);
+          return bits.join('  ');
+        });
+        return { text: `共 ${items.length} 个终端：\n${lines.join('\n')}` };
+      }
+      case 'read': {
+        const picked = await pickSession();
+        if ('error' in picked) return { text: picked.error, isError: true };
+        const n = Math.min(500, Math.max(1, Number(input['lines'] ?? 60)));
+        const snap = picked.session.snapshot(n);
+        return {
+          text: `terminal_id=${picked.session.id}  state=${snap.state}  waiting_for_input=${snap.waitingForInput}  exit_code=${snap.exitCode ?? 'null'}\n--- screen ---\n${snap.lines.join('\n') || '(空屏)'}`,
+        };
+      }
+      case 'keys': {
+        const picked = await pickSession();
+        if ('error' in picked) return { text: picked.error, isError: true };
+        const keyName = String(input['keys'] ?? '');
+        const seq = resolveKeySequence(keyName);
+        if (seq === null) {
+          return { text: `不认识的键：${keyName}。可用：${Object.keys(KEY_MAP).join(', ')}`, isError: true };
+        }
+        picked.session.keys(seq);
+        return { text: `已向 ${picked.session.id} 发送 ${keyName}` };
+      }
+      case 'kill': {
+        if (!idArg) return { text: 'kill 需要显式指定 id（避免误杀默认终端）', isError: true };
+        const ok = await ctx.terminals.kill(idArg);
+        return ok ? { text: `已销毁终端 ${idArg}` } : { text: `找不到终端：${idArg}`, isError: true };
+      }
+      default:
+        return { text: `未知 action：${action}`, isError: true };
+    }
+  },
+};
+
 // ───────────────────────── 注册表 ─────────────────────────
 
-export const ALL_TOOLS: ToolDef[] = [readTool, writeTool, editTool, bashTool];
+export const ALL_TOOLS: ToolDef[] = [readTool, writeTool, editTool, bashTool, terminalTool];
 
 export function toSpecs(tools: ToolDef[] = ALL_TOOLS): ToolSpec[] {
   return tools.map((t) => ({ name: t.name, description: t.description, schema: t.schema }));

@@ -29,3 +29,11 @@ export {
   type SessionEvent,
   type SessionEventType,
 } from './session.js';
+export {
+  TerminalManager,
+  type TerminalInfo,
+  type ManagerEvent,
+  type ManagerEventType,
+  type CreateOptions,
+  type ManagerOptions,
+} from './manager.js';
