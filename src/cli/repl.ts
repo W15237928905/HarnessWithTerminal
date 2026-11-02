@@ -78,11 +78,11 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   const workspace = resolveWorkspace(opts.workspace);
   const provider = new AnthropicProvider(cfg);
 
-  let pendingProposal: string | undefined;
+  let pendingProposal: { text: string; reason: string } | undefined;
   const policy = new Policy({
     mode: opts.mode ?? 'share',
-    onPropose: (text) => {
-      pendingProposal = text;
+    onPropose: (text, reason) => {
+      pendingProposal = { text, reason };
     },
     onGuardEvent: (e) => {
       if (e.action === 'block') out.warn(`已拦截：${e.reason}`);
@@ -350,9 +350,16 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
 
   try {
     for (;;) {
-      const prefill = pendingProposal;
+      const proposal = pendingProposal;
       pendingProposal = undefined;
-      const ans = await askLine(prefill !== undefined ? `${C.cyan}❯ ${C.reset}` : '❯ ', prefill);
+      if (proposal) {
+        out.event(`agent 提议执行：${proposal.text}`);
+        out.info('  已填入输入行：回车 = 以你的身份执行；可以直接编辑；改成别的内容则作为对话发给 agent。');
+      }
+      const ans = await askLine(
+        proposal ? `${C.cyan}❯ ${C.reset}` : '❯ ',
+        proposal ? `/run ${proposal.text}` : undefined,
+      );
 
       if (ans.kind === 'eof') break;
       if (ans.kind === 'takeover') {

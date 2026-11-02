@@ -126,3 +126,4 @@ probe/
 - [09 终端原理速查](docs/09-terminal-primer.md)
 - [10 剩余工作清单](docs/10-roadmap.md)
 - [11 环境变量模型（L0–L3）](docs/11-env-model.md)
+- [12 使用手册（怎么用这个 agent）](docs/12-usage.md)

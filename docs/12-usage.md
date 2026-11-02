@@ -1,0 +1,321 @@
+# 12 · 使用手册（How to use this agent）
+
+> 面向使用者。想改代码/接手项目看 `AGENTS.md`；想懂设计取舍看 `docs/00`–`docs/11`。
+> 这一篇只回答：**怎么启动、怎么说话、怎么接管、四种模式分别什么时候用。**
+
+---
+
+## 1. 30 秒理解它是什么
+
+它不是一个聊天窗口，而是一个**在你终端里干活的 agent**：
+
+```
+你输入一句话  →  agent 决定跑什么命令  →  命令打在一个「真实的 shell」里
+                      ↑                          │
+                      └──── 你随时可以和它抢这个 shell ────┘
+```
+
+三个关键点，决定了它和其他 agent 用起来的区别：
+
+1. **它跑命令的终端是持久的**：`cd` 过去就一直在那儿，环境变量不会丢（不用写 `cd x && y`）。
+2. **那个终端你也能用**：按 `Ctrl+T` 就能接管，敲的每个字节直达同一个 shell。
+3. **谁在按回车是可控的**：四种模式决定「agent 能否自己提交命令」——这就是 `/mode`。
+
+---
+
+## 2. 启动
+
+```powershell
+cd E:\HarnessWithTerminal
+npm run dev
+```
+
+| 参数 | 说明 |
+|---|---|
+| `--mode=delegate\|share\|propose\|observe` | 启动时的协作模式，默认 `share` |
+| `--workspace=<dir>` | agent 的工作区（工具读写 + shell 的 cwd），默认 `./sandbox` |
+| `--events` | 把事件流落盘到 `<workspace>/.harness/events/*.jsonl` |
+
+⚠️ **必须在真正的终端里跑**（Windows Terminal / cmd 窗口）。VSCode 的终端面板、管道输入都不行——接管功能依赖 raw mode。
+
+启动后第一屏会显示：模型、**工作区**、终端 id、当前模式。看到 `工作区：...\sandbox` 就对了。
+
+---
+
+## 3. 工作区与安全边界
+
+- 默认工作区是 `sandbox/`：一个带 bug 的小项目，随便折腾，坏了 `npm run sandbox:reset`。
+- `read / write / edit` **只能**在工作区内读写（越界直接拒绝）。
+- shell 的 cwd 也在工作区；但 **bash 不是 OS 级沙箱**，理论上仍能访问外面——`guard` 会对 `cd ..`、绝对路径重定向做询问，但拦不住刻意为之。
+- 想换工作区：`npm run dev -- --workspace=E:\my-project`。
+- 把工作区指到项目根（`--workspace=.`）会打印警告：agent 可能改到自己的源码。
+
+---
+
+## 4. 基本用法：直接说话
+
+在 `❯` 后面用中文/英文说要做什么：
+
+```
+跑一下 app 里的测试，看看哪个挂了，然后修好
+把 src 里所有 console.log 删掉
+用 git 看看最近三次提交改了什么
+起一个本地服务器，端口 3000，然后 curl 一下首页
+```
+
+它会：
+
+- 先说话（流式输出，`● 助手` 下面是它的话）；
+- 需要动手时显示 `▸ bash <命令>`，然后打印命令块：
+
+```
+┌─[s_xxx]──────────────────────────────────────────────
+ $ node --test
+ ℹ pass 1   ℹ fail 2
+└─ exit 1
+```
+
+- 命令块里的 `exit N` 来自终端真实的退出信息，不是它自己说的。
+
+退出：`/quit` 或 `Ctrl+D`。
+
+---
+
+## 5. 四种模式：`/mode` 到底在控制什么
+
+**唯一的核心区别：agent 能不能自己按下回车。**
+
+| 模式 | agent 能自己提交命令？ | 危险命令 | 适合什么 |
+|---|---|---|---|
+| `delegate` 委托 | ✅ 完全自主 | **直接拦**（不打扰你） | 信任它、只想看结果；或跑批处理 |
+| `share` 共享 | ✅ 自主 | **问你**（放行/改写/拒绝） | 默认，日常使用 |
+| `propose` 提案 | ❌ **每条都要你按回车** | 交给你 | 不确定它要干什么、想逐条过目 |
+| `observe` 观察 | ❌ 完全不写 | 交给你 | 你自己操作，它只看屏幕给建议 |
+
+### `/mode propose` 是做什么用的
+
+一句话：**agent 负责想，你负责按回车。**
+
+它解决的是「我信它的判断，但我不想让它自己就把命令跑出去」这个场景——比如：
+
+- 第一次在一个陌生项目里让它动手；
+- 要删文件、改配置这种不可逆操作；
+- 你想顺手改一下它的参数（路径、端口、环境变量）。
+
+**实际流程**：
+
+```
+你说：删除 build 目录
+agent：▸ bash rm -rf build
+       ⚡ agent 提议执行：rm -rf build
+       已填入输入行：回车 = 以你的身份执行；可直接编辑；改成别的内容则作为对话发给 agent。
+
+❯ /run rm -rf build          ← 已经帮你填好，光标在末尾
+```
+
+此时你有四个选择：
+
+| 你做的事 | 结果 |
+|---|---|
+| 直接按 **Enter** | 以**你的身份**执行这条命令（绕过所有策略） |
+| 用左右键**改一下**再 Enter | 执行改后的命令，比如改成 `rm -rf build/*.tmp` |
+| **Ctrl+C** 清掉这一行 | 什么都不执行 |
+| 把整行删掉，换成别的话 | 变成一条普通的对话消息发给 agent |
+
+> 为什么预填的是 `/run ...` 而不是裸命令？因为裸命令会被当成「发给 agent 的话」，
+> 加上 `/run` 才是「我自己要执行」。这条你随时可以编辑。
+
+### 什么时候用哪个
+
+- 日常：`share`（默认）。
+- 让它独立跑长任务、你只想知道结果：`delegate`。
+- 危险/陌生/想逐条审：`propose`。
+- 你自己操作、让它当顾问：`observe`。
+
+切换：`/mode propose`，或启动时 `npm run dev -- --mode=propose`。`/mode` 不带参数会显示当前模式和可选项。
+
+---
+
+## 6. 接管终端（这是它和别的 agent 最大的不同）
+
+agent 跑命令的那个 shell，你随时可以抢过来用。
+
+| 操作 | 按键 |
+|---|---|
+| 进入接管 | **`Ctrl+T`**（等价 `/take`） |
+| 退出接管 | **`Ctrl+]`** |
+
+接管时：
+
+- 屏幕上一行提示 `已接管 <id>（HUMAN）· Ctrl+] 交还`；
+- 你敲的**每个字节**直达那个 shell——方向键、`Ctrl+C`、`vim`、`ssh` 全部正常；
+- 此时 agent 的控制权被抢占；它下一轮会被拒绝提交，并**知道**是你接管了。
+
+退出接管时会**自动把控制权交还**给 agent（这一步很关键，不然 agent 会一直被 blocked）。
+
+**典型用法**：agent 跑的命令卡在密码提示 / 确认框，或者参数写错了 ——
+按 `Ctrl+T`，自己敲完，`Ctrl+]`，然后跟 agent 说「我处理好了，继续」。
+
+接管里可以做的事就是 shell 能做的事：`cd`、`export`、改文件、`Ctrl+C` 停掉前台进程。
+
+---
+
+## 7. 斜杠命令全表
+
+| 命令 | 作用 | 例子 |
+|---|---|---|
+| `/run <命令>` | **以你的身份**在终端执行一条命令（不经过 agent/策略） | `/run node --test` |
+| `/take` | 进入接管（等价 `Ctrl+T`） | `/take` |
+| `/screen [n]` | 打印当前终端的快照（默认 40 行） | `/screen 80` |
+| `/term` | 列出所有终端；`/term <id\|name>` 切换当前终端 | `/term t_build` |
+| `/mode [name]` | 查看/切换协作模式 | `/mode propose` |
+| `/send <文本>` | 向终端键入文本（不回车），适合回答 `y` | `/send y` |
+| `/key <name>` | 发特殊键：`ctrl+c` `ctrl+d` `enter` `tab` `up` `down` `esc` | `/key ctrl+c` |
+| `/abort` | 向终端发 SIGINT（中断正在跑的命令） | `/abort` |
+| `/help` | 帮助 | `/help` |
+| `/quit` | 退出（也会清理所有终端） | `/quit` |
+
+---
+
+## 8. 多终端
+
+agent 自己会开新终端（`terminal create`），一般用于：
+
+- 起一个长驻进程（dev server、watch），不占用主终端；
+- 隔离环境（不同 `cwd` / 不同 shell）；
+- 并行做两件事。
+
+你可以：
+
+```
+/term                    # 看有哪些终端：id、名字、状态、当前命令
+/term t_server           # 切到那个终端
+/screen                  # 看它的屏幕
+/take                    # 进去操作，Ctrl+] 出来
+```
+
+agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create","name":"server"}`。
+
+---
+
+## 9. 危险命令与确认
+
+内置 20 条规则，分三级：
+
+| 级别 | 行为 | 例子 |
+|---|---|---|
+| 拒绝 | 直接拦，任何模式都不问 | `rm -rf /`、`mkfs`、`shutdown`、`dd of=/dev/sda` |
+| 需确认 | share 问你、delegate 直接拦 | `rm -rf ./build`、`git reset --hard`、`sudo`、`npm publish`、`curl ... \| bash` |
+| 记录 | 只记录不拦 | 全局安装、docker、pip install |
+
+**share 模式下被拦时会问你**：
+
+```
+⚠ 需要你确认：递归/强制删除
+    rm -rf ./build
+  建议改成：...
+  [y] 放行 / [Enter] 拒绝 >
+```
+
+输入 `y` + 回车放行，直接回车拒绝。
+
+**一个自动改写**：`git push --force` 会建议 `--force-with-lease`（更安全，不会覆盖别人的提交）。
+
+---
+
+## 10. 事件与回放（做实验/写论文用）
+
+加 `--events` 启动，或 `npm run agent -- "..." --events`：
+
+```
+<workspace>/.harness/events/
+├── __manager__.jsonl        # 终端创建/销毁
+└── s_xxx.jsonl              # 每个终端的完整事件流
+```
+
+每行一个事件：
+
+```json
+{"seq":31,"at":...,"stream":"s_xxx","type":"osc","payload":{"kind":"command_start","code":633}}
+{"seq":32,"at":...,"stream":"s_xxx","type":"state","payload":{"state":"running",...},"screenHash":"..."}
+{"seq":55,"at":...,"type":"floor","payload":{"type":"preempted","owner":"human","reason":"cli-takeover"}}
+{"seq":56,"at":...,"type":"submit","payload":{"src":"human","text":"npm test"}}
+```
+
+**「人接管过」在这份数据里是可查的**——这就是答辩/论文里那张时间线的数据来源。
+
+---
+
+## 11. 三个典型场景
+
+### 场景 A：让它修 bug（日常）
+
+```
+你：跑一下 app 里的测试，找失败原因并修好
+它：▸ bash node --test        → 1 passed, 2 failed (exit 1)
+    ▸ read app/calc.js
+    ▸ edit app/calc.js        （把 a + b 改成 a * b）
+    ▸ bash node --test        → 3 passed (exit 0)
+```
+
+### 场景 B：接管救场（它的核心卖点）
+
+```
+它：▸ bash npm run dev
+    （前台进程占着终端，它没法继续）
+你：Ctrl+T            ← 接管
+    自己 Ctrl+C 停掉它，改成 npm run dev -- --port 4000
+    按 Ctrl+]
+它：知道你接管过，接着往下做
+```
+
+### 场景 C：提案放行（不想让它自己乱删）
+
+```
+你：/mode propose
+你：把临时文件清理掉
+它：▸ bash rm -rf ./*.tmp
+    ⚡ agent 提议执行：rm -rf ./*.tmp
+    ❯ /run rm -rf ./*.tmp      ← 你把它改成 rm -rf ./build/*.tmp 再回车
+```
+
+---
+
+## 12. 已知限制（先别当 bug 报）
+
+| 限制 | 说明 |
+|---|---|
+| 接管只能在 `❯` 提示符处触发 | agent 正在跑时按 `Ctrl+T` 不生效；先等它这一轮结束，或 `Ctrl+C` |
+| `Ctrl+C` 只停终端命令，不停模型流 | 打断模型生成还没做 |
+| bash 不是 OS 级沙箱 | 见 §3；真正隔离需要容器 |
+| 非 TTY 没有行编辑/接管 | 管道输入时退化成逐行读取，设计如此 |
+| `/popout` 开新窗口 | 未实现（P5 可选） |
+
+---
+
+## 13. 排错
+
+| 现象 | 原因 / 处理 |
+|---|---|
+| 卡在 `❯` 不动 | 先 `Ctrl+C`；还不行就 `/screen` 看终端是不是在等输入 |
+| 终端里等密码/确认 | agent 一般会自己答；答不了就 `Ctrl+T` 自己来 |
+| 启动显示 `detectedBy=heuristic` | 没有 shell integration（`cmd.exe` 或设了 `HARNESS_SI=0`），功能不减，只是命令边界靠推测 |
+| 退出后终端乱码 | raw mode 没恢复（异常退出）。新开一个终端窗口即可；正常 `/quit` 不会 |
+| 提示 `工作区：...\sandbox` 但你想改别的项目 | `npm run dev -- --workspace=<你的目录>` |
+
+---
+
+## 14. 一页速查
+
+```
+启动        npm run dev [--mode=share] [--workspace=dir] [--events]
+退出        /quit 或 Ctrl+D
+接管        Ctrl+T  →  Ctrl+]         （= /take）
+执行命令    /run <cmd>                 （以你的身份）
+看屏幕      /screen [n]
+终端        /term  /term <id>
+模式        /mode [delegate|share|propose|observe]
+提案模式    agent 提议 → 命令预填在输入行 → 回车执行 / 编辑 / 换掉
+中断        /abort 或 Ctrl+C（接管中直接 Ctrl+C）
+恢复沙箱    npm run sandbox:reset
+```
