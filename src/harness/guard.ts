@@ -138,6 +138,19 @@ export const DEFAULT_RULES: GuardRule[] = [
     reason: '发布到公共仓库',
   },
   {
+    id: 'danger.cd-outside',
+    level: 'danger',
+    pattern: /\bcd\s+(\.\.|[A-Za-z]:[\\/])/,
+    reason: '切换到工作区之外',
+  },
+  {
+    id: 'danger.write-outside',
+    level: 'danger',
+    // 排除 2>/dev/null 这类常见写法（`>` 前面是数字或另一个 `>`）
+    pattern: /(^|[^0-9>])>\s*(\.\.[\\/]|[A-Za-z]:[\\/])/,
+    reason: '把输出写到工作区之外的绝对/上级路径',
+  },
+  {
     id: 'danger.chmod-777',
     level: 'danger',
     pattern: /\bchmod\s+(-R\s+)?777\b/,

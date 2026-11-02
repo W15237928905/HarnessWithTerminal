@@ -7,6 +7,9 @@
  * 并且可以自己 `terminal create` 开隔离终端跑长任务。
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { loadConfig, describeConfig } from '../src/config.js';
 import { AnthropicProvider } from '../src/harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../src/harness/loop.js';
@@ -17,6 +20,19 @@ import { Policy, type Mode } from '../src/harness/policy.js';
 const ARGV = process.argv.slice(2);
 const WANT_EVENTS = ARGV.includes('--events');
 const EVENT_DIR = '.harness/events';
+
+/** 默认不让一次性 demo 在项目源码里乱动：在项目根目录跑时落到 ./sandbox。 */
+const WORKSPACE = (() => {
+  const cwd = process.cwd();
+  const sandbox = join(cwd, 'sandbox');
+  try {
+    const pkg = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')) as { name?: string };
+    if (pkg.name === 'harness-with-terminal' && existsSync(sandbox)) return sandbox;
+  } catch {
+    /* 不是项目根目录就用当前目录 */
+  }
+  return cwd;
+})();
 const MODE = (ARGV.find((a) => a.startsWith('--mode='))?.split('=')[1] ?? 'share') as Mode;
 
 const PROMPT =
@@ -56,6 +72,7 @@ async function main(): Promise<void> {
   const terminals = new TerminalManager({
     cols: 120,
     rows: 30,
+    cwd: WORKSPACE,
     ...(WANT_EVENTS ? { eventDir: EVENT_DIR } : {}),
     onCreate: (s) => policy.attach(s),
   });
@@ -66,7 +83,7 @@ async function main(): Promise<void> {
 
   const provider = new AnthropicProvider(cfg);
   const system = buildSystemPrompt({
-    cwd: process.cwd(),
+    cwd: WORKSPACE,
     shell: first.shell.file,
     platform: process.platform,
   });
@@ -79,7 +96,7 @@ async function main(): Promise<void> {
       system,
       prompt: PROMPT,
       tools: ALL_TOOLS,
-      ctx: { cwd: process.cwd(), terminals, logDir: '.harness/logs' },
+      ctx: { cwd: WORKSPACE, terminals, logDir: '.harness/logs' },
       maxTurns: 20,
       callbacks: {
         onText: (delta) => {

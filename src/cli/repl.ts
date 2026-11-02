@@ -8,6 +8,8 @@
  */
 
 import { loadConfig, describeConfig } from '../config.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { AnthropicProvider } from '../harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../harness/loop.js';
 import { ALL_TOOLS, resolveKeySequence } from '../harness/tools.js';
@@ -39,12 +41,41 @@ export interface ReplOptions {
   mode?: Mode;
   events?: boolean;
   maxTurns?: number;
+  /** agent 的工作区（默认：在项目根目录跑时自动用 ./sandbox） */
+  workspace?: string;
 }
 
 type AskResult = { kind: 'line'; value: string } | { kind: 'takeover' } | { kind: 'eof' };
 
+/** 读 package.json 判断当前目录是不是本项目的仓库根。 */
+function isHarnessRepo(dir: string): boolean {
+  try {
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string };
+    return pkg.name === 'harness-with-terminal';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 决定 agent 的工作区。
+ *
+ * 安全默认：在项目根目录直接 `npm run dev` 时，**不让 agent 在源码里乱动**——
+ * 自动落到 `./sandbox`。要指向别处就用 `--workspace=<dir>`。
+ */
+function resolveWorkspace(explicit?: string): string {
+  if (explicit) return resolve(explicit);
+  const cwd = process.cwd();
+  if (isHarnessRepo(cwd)) {
+    const sandbox = join(cwd, 'sandbox');
+    return existsSync(sandbox) ? sandbox : cwd;
+  }
+  return cwd;
+}
+
 export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   const cfg = loadConfig();
+  const workspace = resolveWorkspace(opts.workspace);
   const provider = new AnthropicProvider(cfg);
 
   let pendingProposal: string | undefined;
@@ -67,8 +98,9 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   const terminals = new TerminalManager({
     cols: 120,
     rows: 30,
+    cwd: workspace,
     onCreate: (s) => policy.attach(s),
-    ...(opts.events ? { eventDir: '.harness/events' } : {}),
+    ...(opts.events ? { eventDir: join(workspace, '.harness', 'events') } : {}),
   });
 
   let current = await terminals.default();
@@ -150,14 +182,14 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     const result = await runAgent({
       provider,
       system: buildSystemPrompt({
-        cwd: process.cwd(),
+        cwd: workspace,
         shell: current.shell.file,
         platform: process.platform,
       }),
       prompt: text,
       messages: history,
       tools: ALL_TOOLS,
-      ctx: { cwd: process.cwd(), terminals, logDir: '.harness/logs' },
+      ctx: { cwd: workspace, terminals, logDir: join(workspace, '.harness', 'logs') },
       maxTurns: opts.maxTurns ?? 24,
       callbacks: {
         onText: (delta) => {
@@ -310,6 +342,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
 
   out.hr();
   out.info(describeConfig(cfg));
+  out.info(`工作区：${workspace}${isHarnessRepo(workspace) ? '  ⚠ 这是项目源码目录，agent 可能改到自己的代码' : ''}`);
   out.info(`终端 ${current.id} · shell=${current.shell.file}`);
   out.info(policy.describe());
   out.info('输入 /help 看命令；Ctrl+T 或 /take 接管终端。');

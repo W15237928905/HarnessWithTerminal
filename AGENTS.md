@@ -102,6 +102,7 @@ cp .env.example .env     # 然后填入真实 key
 | `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
 | `npm run agent -- "<任务>"` | 一次性任务：真实模型 + 共享 PTY | ✅ |
 | `npm run dev` | **交互式 REPL**（`Ctrl+T` 接管、斜杠命令） | ✅ |
+| `npm run sandbox:reset` | 把 `sandbox/` 恢复到初始状态 | ❌ |
 
 ---
 
@@ -155,6 +156,7 @@ src/
     ├── raw.ts             raw mode 进出
     └── print.ts           三类输出块 + 状态行
 
+sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
 test/                      terminal/ · config.test.ts · security/
 docs/                      00–11，见 §14
@@ -212,6 +214,7 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 9 | shell integration 启动慢 ~1s | 定位脚本要 spawn 一次 `code`。已缓存结果；`HARNESS_SI=0` 可关 |
 | 10 | 终端是共享的、有状态的 | 测试/演示别在真实 cwd 里做破坏性操作；`bash` 的 cwd 跨调用保持，不要写 `cd x && y` |
 | 11 | **人 write 会自动抢占控制权** | 人敲一下键盘 `floor.owner` 就变 `human`，此后 agent 的 `submit` 被拦成 `blocked`，直到调用 `floor.handback()`；写测试时记得交还 |
+| 12 | **别在项目根目录直接让 agent 跑** | `npm run dev` 会自动把工作区设成 `./sandbox`；要用别的目录就 `--workspace=<dir>`。指向项目根（`--workspace=.`）会打印警告——agent 可能改到自己的源码 |
 
 ---
 

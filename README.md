@@ -33,7 +33,8 @@ npm test                        # 141 个单元测试（无需模型、无需网
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
-npm run dev                      # 交互式 REPL（Ctrl+T 接管终端）
+npm run dev                      # 交互式 REPL（工作区默认 ./sandbox，Ctrl+T 接管终端）
+npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复
 ```
 
 `npm run term` 会输出 `detectedBy=osc`，说明命令边界与退出码来自 OSC 633 事件
