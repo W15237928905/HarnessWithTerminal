@@ -159,10 +159,15 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   }
 
   async function takeOver(): Promise<void> {
-    out.hr();
-    out.info(`已接管 ${current.id}（HUMAN）· 键入的每个字节都直达终端 · Ctrl+] 交还`);
     closePrompt();
     if (current.floor.owner !== 'human') current.floor.preempt('cli-takeover');
+
+    // 清屏 + 回放当前屏幕，让人一眼看到「接管后从哪继续」
+    process.stdout.write('\x1b[2J\x1b[H');
+    const snap = current.snapshot(40);
+    if (snap.lines.length > 0) process.stdout.write(snap.lines.join('\n') + '\n');
+    out.info(`── 已接管 ${current.id}（HUMAN）· 输入直达终端 · Ctrl+] 交还 ──`);
+
     await new Promise<void>((resolve) => {
       exitResolve = resolve;
       router.enter();

@@ -128,6 +128,16 @@ export class TerminalSession {
     });
   }
 
+  /**
+   * 订阅**原始输出字节**（不经过屏幕模型）。
+   *
+   * 用途：接管（passthrough）时把 PTY 输出原样写到 stdout，让宿主终端去渲染。
+   * 这是「不重写终端」的关键——渲染交给 Windows Terminal / iTerm 自己。
+   */
+  onData(fn: (chunk: string) => void): () => void {
+    return this.proc.onData(fn);
+  }
+
   static async start(shell: ShellSpec = {}, meta: SessionMeta = {}): Promise<TerminalSession> {
     const resolved = resolveShell(shell);
     const s = new TerminalSession(resolved, shell, meta);

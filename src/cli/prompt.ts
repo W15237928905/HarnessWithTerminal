@@ -7,7 +7,7 @@
  * 两种情况对上层是同一套 `ask()` 语义。
  */
 
-import { createInterface, type Interface } from 'node:readline';
+import { createInterface, emitKeypressEvents, type Interface } from 'node:readline';
 
 export interface Key {
   name?: string;
@@ -40,6 +40,7 @@ class ReadlineBackend implements Backend {
   private closedState = false;
   private readonly queue: string[] = [];
   private waiter: ((line: string | null) => void) | undefined;
+  private keyHandler?: (s: string | undefined, k: Key) => void;
 
   constructor(
     private readonly defaultPrompt: string,
@@ -62,7 +63,11 @@ class ReadlineBackend implements Backend {
       w?.(null);
     });
     if (opts.onKeypress) {
-      this.rl.on('keypress', (s: string | undefined, k: Key) => opts.onKeypress?.(s, k));
+      // 注意：'keypress' 是**流**上的事件，不是 Interface 上的事件。
+      // 之前监听 rl.on('keypress') 永远不会触发，导致 Ctrl+T 没反应。
+      emitKeypressEvents(process.stdin);
+      this.keyHandler = (s: string | undefined, k: Key) => opts.onKeypress?.(s, k);
+      process.stdin.on('keypress', this.keyHandler);
     }
     this.rl.on('SIGINT', () => {
       if (opts.onSigint) opts.onSigint();
@@ -89,6 +94,10 @@ class ReadlineBackend implements Backend {
   close(): void {
     if (this.closedState) return;
     this.closedState = true;
+    if (this.keyHandler) {
+      process.stdin.removeListener('keypress', this.keyHandler);
+      this.keyHandler = undefined;
+    }
     this.rl.close();
   }
 }
