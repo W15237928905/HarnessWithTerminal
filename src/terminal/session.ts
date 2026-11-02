@@ -29,6 +29,8 @@ export interface ReadOptions {
   maxWaitMs?: number;
   /** 快照里返回多少尾部行 */
   tailLines?: number;
+  /** 以这个时间点之后的数据算「新输出」（默认本次 read 开始时间） */
+  since?: number;
 }
 
 /** 兼容旧名：会话事件就是事件流里的一条。 */
@@ -199,7 +201,7 @@ export class TerminalSession {
     const maxWaitMs = opts.maxWaitMs ?? 30_000;
     const tailLines = opts.tailLines ?? 200;
     const deadline = Date.now() + maxWaitMs;
-    const startedAt = Date.now();
+    const startedAt = opts.since ?? Date.now();
     const sawNewOutput = (): boolean => this.lastDataAt > startedAt;
 
     for (;;) {
@@ -372,11 +374,26 @@ export class TerminalSession {
     command: string,
     opts: ReadOptions = {},
   ): Promise<{ submit: SubmitResult; snapshot: Snapshot }> {
-    const submit = await this.submit('agent', command);
+    return this.submitAndRead('agent', command, opts);
+  }
+
+  /**
+   * 提交并读取结果。
+   *
+   * 关键：`since` 在 submit **之前**取。否则极快的命令（`echo`）可能在 read 开始前
+   * 就输出完了，`sawNewOutput()` 永远为 false，于是白白等满 maxWaitMs。
+   */
+  async submitAndRead(
+    src: Origin,
+    text: string,
+    opts: ReadOptions = {},
+  ): Promise<{ submit: SubmitResult; snapshot: Snapshot }> {
+    const since = Date.now();
+    const submit = await this.submit(src, text);
     if (submit.status === 'blocked') {
       return { submit, snapshot: this.snapshot(opts.tailLines ?? 60) };
     }
-    return { submit, snapshot: await this.read({ until: 'quiet', ...opts }) };
+    return { submit, snapshot: await this.read({ until: 'quiet', ...opts, since }) };
   }
 
   dispose(): void {

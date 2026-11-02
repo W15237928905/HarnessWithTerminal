@@ -1,0 +1,351 @@
+/**
+ * REPL：把已有的机制、策略、终端资源接上键盘。
+ *
+ * 交互规格见 docs/04。这里的职责只有三件：
+ *   1. 读一行 → 是斜杠命令就执行，否则发给 agent；
+ *   2. `Ctrl+T` / `/take` 进入接管（passthrough），`Ctrl+]` 退出并**交还控制权**；
+ *   3. 把 agent 的流式输出、工具调用、控制权事件按「三类块」打印出来。
+ */
+
+import { loadConfig, describeConfig } from '../config.js';
+import { AnthropicProvider } from '../harness/provider/anthropic.js';
+import { buildSystemPrompt, runAgent } from '../harness/loop.js';
+import { ALL_TOOLS, resolveKeySequence } from '../harness/tools.js';
+import { Policy, MODE_PROFILES, type Mode } from '../harness/policy.js';
+import { TerminalManager } from '../terminal/manager.js';
+import type { TerminalSession } from '../terminal/session.js';
+import type { Message } from '../harness/provider/types.js';
+import * as out from './print.js';
+import { C } from './print.js';
+import { Prompt } from './prompt.js';
+import { InputRouter } from './input-router.js';
+
+const HELP = [
+  '命令：',
+  '  /run <命令>      在默认终端执行一条命令',
+  '  /take           进入接管（等价 Ctrl+T）；Ctrl+] 退出并交还控制权',
+  '  /screen [n]     打印当前终端快照',
+  '  /term [id]      列出终端 / 切换当前终端',
+  '  /mode [name]    查看或切换协作模式（delegate/share/propose/observe）',
+  '  /send <文本>     向当前终端键入文本（不回车）',
+  '  /key <name>     发送特殊键（ctrl+c / enter / tab / up / down …）',
+  '  /abort          向当前终端发 SIGINT（中断正在跑的命令）',
+  '  /help           显示本帮助',
+  '  /quit           退出',
+  '普通文字 = 发给 agent。',
+];
+
+export interface ReplOptions {
+  mode?: Mode;
+  events?: boolean;
+  maxTurns?: number;
+}
+
+type AskResult = { kind: 'line'; value: string } | { kind: 'takeover' } | { kind: 'eof' };
+
+export async function startRepl(opts: ReplOptions = {}): Promise<void> {
+  const cfg = loadConfig();
+  const provider = new AnthropicProvider(cfg);
+
+  let pendingProposal: string | undefined;
+  const policy = new Policy({
+    mode: opts.mode ?? 'share',
+    onPropose: (text) => {
+      pendingProposal = text;
+    },
+    onGuardEvent: (e) => {
+      if (e.action === 'block') out.warn(`已拦截：${e.reason}`);
+    },
+    askHuman: async (r) => {
+      out.warn(`需要你确认：${r.reason}\n    ${C.bold}${r.text}${C.reset}`);
+      if (r.suggested) out.info(`  建议改成：${r.suggested}`);
+      const ans = await askLine(`  [y] 放行 / [Enter] 拒绝 > `);
+      return ans.kind === 'line' && /^y(es)?$/i.test(ans.value.trim()) ? 'allow' : 'block';
+    },
+  });
+
+  const terminals = new TerminalManager({
+    cols: 120,
+    rows: 30,
+    onCreate: (s) => policy.attach(s),
+    ...(opts.events ? { eventDir: '.harness/events' } : {}),
+  });
+
+  let current = await terminals.default();
+  let history: Message[] = [];
+  let exitResolve: (() => void) | undefined;
+
+  const router = new InputRouter({
+    getSession: () => current,
+    onExit: () => exitResolve?.(),
+  });
+
+  // ── 输入 ───────────────────────────────────────────────
+
+  // chat 阶段只有一个长期存活的 Prompt（保证多行粘贴不丢行）；
+  // 进入 passthrough 前必须关掉它（raw mode 与 readline 不能共存）。
+  let prompt: Prompt | null = null;
+  let takeoverRequested = false;
+
+  function ensurePrompt(): Prompt {
+    if (!prompt || prompt.isClosed) {
+      prompt = new Prompt('❯ ', {
+        onKeypress: (_s, k) => {
+          if (k.ctrl && k.name === 't') {
+            takeoverRequested = true;
+            prompt?.close();
+          }
+        },
+        onSigint: () => {
+          current.interrupt();
+          out.info('已向终端发送 SIGINT（Ctrl+C）');
+        },
+      });
+    }
+    return prompt;
+  }
+
+  function closePrompt(): void {
+    const p: Prompt | null = prompt;
+    if (p) p.close();
+    prompt = null;
+  }
+
+  async function askLine(promptText: string, prefill?: string): Promise<AskResult> {
+    takeoverRequested = false;
+    const p = ensurePrompt();
+    const v = await p.ask({
+      promptText,
+      ...(prefill !== undefined ? { prefill } : {}),
+    });
+    if (takeoverRequested) {
+      prompt = null;
+      return { kind: 'takeover' };
+    }
+    if (v === null) return { kind: 'eof' };
+    return { kind: 'line', value: v };
+  }
+
+  async function takeOver(): Promise<void> {
+    out.hr();
+    out.info(`已接管 ${current.id}（HUMAN）· 键入的每个字节都直达终端 · Ctrl+] 交还`);
+    closePrompt();
+    if (current.floor.owner !== 'human') current.floor.preempt('cli-takeover');
+    await new Promise<void>((resolve) => {
+      exitResolve = resolve;
+      router.enter();
+    });
+    out.hr();
+    out.event(`你把控制权交还了（${current.id}）`);
+  }
+
+  // ── 输出 ───────────────────────────────────────────────
+
+  async function runTurn(text: string): Promise<void> {
+    out.assistantStart();
+    let started = false;
+    let lastTool = '';
+    let lastCommand = '';
+
+    const result = await runAgent({
+      provider,
+      system: buildSystemPrompt({
+        cwd: process.cwd(),
+        shell: current.shell.file,
+        platform: process.platform,
+      }),
+      prompt: text,
+      messages: history,
+      tools: ALL_TOOLS,
+      ctx: { cwd: process.cwd(), terminals, logDir: '.harness/logs' },
+      maxTurns: opts.maxTurns ?? 24,
+      callbacks: {
+        onText: (delta) => {
+          if (!started) {
+            process.stdout.write('  ');
+            started = true;
+          }
+          out.assistantDelta(delta);
+        },
+        onToolCall: (name, input) => {
+          lastTool = name;
+          const args = (input ?? {}) as Record<string, unknown>;
+          const brief =
+            name === 'bash'
+              ? `${String(args['command'] ?? '')}${args['terminal'] ? `  [${String(args['terminal'])}]` : ''}`
+              : JSON.stringify(input);
+          if (name === 'bash') lastCommand = String(args['command'] ?? '');
+          out.toolCall(name, brief);
+        },
+        onToolResult: (_name, res) => {
+          if (lastTool === 'bash' && res.text.startsWith('terminal_id=')) {
+            const head = res.text.split('\n')[0] ?? '';
+            const get = (k: string): string | undefined => new RegExp(`${k}=([^ ]+)`).exec(head)?.[1];
+            const exitRaw = get('exit_code');
+            const body = res.text.split('--- output ---')[1]?.trim() ?? '';
+            out.commandBlock({
+              terminalId: get('terminal_id') ?? current.id,
+              command: lastCommand,
+              output: body,
+              ...(exitRaw && exitRaw !== 'null' ? { exitCode: Number(exitRaw) } : {}),
+              ...(get('state') ? { state: get('state')! } : {}),
+            });
+          } else {
+            out.toolResult(res.text, res.isError === true);
+          }
+        },
+      },
+    });
+
+    history = result.messages;
+    process.stdout.write('\n');
+    out.info(
+      `turns=${result.turns} stop=${result.stopReason} tokens=${result.usage.inputTokens}/${result.usage.outputTokens}`,
+    );
+  }
+
+  // ── 命令 ───────────────────────────────────────────────
+
+  async function handle(raw: string): Promise<boolean> {
+    const [cmd, ...rest] = raw.trim().split(/\s+/);
+    const arg = rest.join(' ');
+    switch (cmd) {
+      case '/quit':
+      case '/exit':
+        return false;
+      case '/help':
+        for (const l of HELP) out.info(l);
+        return true;
+      case '/take':
+        await takeOver();
+        return true;
+      case '/mode': {
+        if (!arg) {
+          out.info(policy.describe());
+          out.info(`可选：${Object.keys(MODE_PROFILES).join(' / ')}`);
+          return true;
+        }
+        if (!(arg in MODE_PROFILES)) {
+          out.error(`未知模式：${arg}`);
+          return true;
+        }
+        policy.setMode(arg as Mode);
+        policy.attach(current);
+        out.event(`模式切换为 ${arg}（${MODE_PROFILES[arg as Mode].label}）`);
+        return true;
+      }
+      case '/term': {
+        if (!arg) {
+          const list = terminals.list();
+          if (list.length === 0) out.info('没有终端');
+          for (const t of list) {
+            out.info(`${t.isDefault ? '*' : ' '} ${t.id} ${t.name ?? ''} state=${t.state} ${t.command ?? ''}`);
+          }
+          return true;
+        }
+        const found = terminals.get(arg);
+        if (!found) {
+          out.error(`找不到终端：${arg}`);
+          return true;
+        }
+        current = found;
+        policy.attach(current);
+        out.event(`当前终端切换为 ${current.id}`);
+        return true;
+      }
+      case '/screen': {
+        const n = Number(arg) || 40;
+        const snap = current.snapshot(n);
+        out.info(`[${current.id}] state=${snap.state} exit=${snap.exitCode ?? '-'}`);
+        for (const l of snap.lines) console.log(`  ${l}`);
+        return true;
+      }
+      case '/run': {
+        if (!arg) {
+          out.error('用法：/run <命令>');
+          return true;
+        }
+        // 人主动敲的命令，走 human 提交（绕过策略），与 agent 的 bash 区分开
+        const { submit, snapshot } = await current.submitAndRead('human', arg, { maxWaitMs: 60_000 });
+        if (submit.status === 'blocked') {
+          out.warn(`未执行：${submit.reason}`);
+          return true;
+        }
+        out.commandBlock({
+          terminalId: current.id,
+          command: submit.text,
+          output: snapshot.lines.join('\n'),
+          ...(snapshot.exitCode !== undefined ? { exitCode: snapshot.exitCode } : {}),
+          ...(snapshot.state ? { state: snapshot.state } : {}),
+        });
+        return true;
+      }
+      case '/send': {
+        current.write('human', arg);
+        out.event(`已向终端键入：${arg}`);
+        return true;
+      }
+      case '/key': {
+        const seq = resolveKeySequence(arg);
+        if (seq === null) {
+          out.error(`不认识的键：${arg}`);
+          return true;
+        }
+        current.keys(seq);
+        out.event(`已发送按键 ${arg}`);
+        return true;
+      }
+      case '/abort': {
+        current.interrupt();
+        out.event('已向终端发送 SIGINT');
+        return true;
+      }
+      default:
+        out.error(`未知命令：${cmd}（/help 查看）`);
+        return true;
+    }
+  }
+
+  // ── 主循环 ─────────────────────────────────────────────
+
+  out.hr();
+  out.info(describeConfig(cfg));
+  out.info(`终端 ${current.id} · shell=${current.shell.file}`);
+  out.info(policy.describe());
+  out.info('输入 /help 看命令；Ctrl+T 或 /take 接管终端。');
+  out.hr();
+
+  try {
+    for (;;) {
+      const prefill = pendingProposal;
+      pendingProposal = undefined;
+      const ans = await askLine(prefill !== undefined ? `${C.cyan}❯ ${C.reset}` : '❯ ', prefill);
+
+      if (ans.kind === 'eof') break;
+      if (ans.kind === 'takeover') {
+        await takeOver();
+        continue;
+      }
+
+      const text = ans.value.trim();
+      if (text === '') continue;
+
+      if (text.startsWith('/')) {
+        const keep = await handle(text);
+        if (!keep) break;
+        continue;
+      }
+
+      try {
+        await runTurn(text);
+      } catch (e) {
+        out.error(`这一轮失败：${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  } finally {
+    if (router.currentMode === 'passthrough') router.exit();
+    closePrompt();
+    await terminals.killAll();
+    out.info('已退出。');
+  }
+}

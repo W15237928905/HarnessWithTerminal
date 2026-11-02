@@ -11,7 +11,7 @@
 **写入一个由人与 Agent 共同持有的 PTY 会话**——人可以实时看见、随时接管。
 
 **现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑；
-**还缺 CLI 接管**。见 §2。
+**M1 主体已完成**（终端/机制/策略/CLI 全通），缺集成验证 T9。见 §2。
 
 **立刻验证环境（三条命令）**：
 
@@ -63,7 +63,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 事件流 | `src/terminal/events.ts` | ✅ `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink` 落盘 |
 | 控制权 | `src/terminal/floor.ts` | ✅ `FloorControl`：agent 租约 / 人可强占 / 自动过期 / 事件进流（已接线 T3） |
 | 策略/拦截 | `src/harness/policy.ts` / `guard.ts` | ✅ 四档模式（delegate/share/propose/observe）+ 20 条命令规则 + ask/block/rewrite |
-| CLI | — | ⬜ **未实现**（`src/cli/`） |
+| CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort`、`Ctrl+T` 接管、提案预填 |
 | MCP / Skill / Subagent | — | ⬜ 未实现 |
 
 **最近验证**：`npm test` → 141 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
@@ -100,7 +100,8 @@ cp .env.example .env     # 然后填入真实 key
 | `npx tsc -p tsconfig.json --noEmit` | 类型检查（必须干净） | ❌ |
 | `npm run term` | 终端层 6 个场景演示 | ❌ |
 | `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
-| `npm run agent -- "<任务>"` | 端到端：真实模型 + 共享 PTY | ✅ |
+| `npm run agent -- "<任务>"` | 一次性任务：真实模型 + 共享 PTY | ✅ |
+| `npm run dev` | **交互式 REPL**（`Ctrl+T` 接管、斜杠命令） | ✅ |
 
 ---
 
@@ -147,7 +148,12 @@ src/
 │   ├── guard.ts           危险命令规则（deny / danger / warn + 改写建议）
 │   ├── policy.ts          四档模式 + BeforeSubmit 钩子装配
 │   └── tools.ts           read / write / edit / bash / terminal
-└── cli/                   ⬜ 未实现
+└── cli/                   交互层（唯一读 stdin 的地方）
+    ├── repl.ts            主循环 + 斜杠命令
+    ├── input-router.ts    chat ⇄ passthrough 字节转发
+    ├── prompt.ts          TTY 用 readline / 非 TTY 用行切分器
+    ├── raw.ts             raw mode 进出
+    └── print.ts           三类输出块 + 状态行
 
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
 test/                      terminal/ · config.test.ts · security/
@@ -162,7 +168,7 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 - **ESM + NodeNext**：相对导入**必须带 `.js` 后缀**（`import { x } from './foo.js'`）。
 - **strict TS**，`noUncheckedIndexedAccess` 已开（数组取值要 `!` 或判空）。
 - 注释与提交信息用中文；技术术语保留英文。
-- 产品代码里不要 `console.log`（`scripts/` 例外）。要在 CLI 里输出，走 `cli/print.ts`（待实现）。
+- 产品代码里不要 `console.log`（`scripts/` 例外）。要在 CLI 里输出，走 `cli/print.ts`。
 - 错误处理：底层 `throw new Error(可读消息)`；工具层捕获后转成 `{ text, isError: true }` 回给模型，
   **不要让异常冒泡把 loop 打断**。
 - 尽量不用 `any`。现有例外：`anthropic.ts` 里 SSE 事件体的 `any`（厂商事件无稳定类型）。
@@ -237,7 +243,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | 2 | ~~控制权~~ **✅ 已完成** | `terminal/floor.ts` | `FloorControl`：`request/release/preempt/handback/tick`；租约过期；事件进事件流；16 条单测 |
 | 3 | ~~门面接线~~ **✅ 已完成** | `terminal/session.ts` | submit 前自动 `floor.request`；`BeforeSubmit` 钩子 allow/block/rewrite；人写入自动 preempt；`submit` 改为 async 返回 `SubmitResult` |
 | 4 | ~~策略与拦截~~ **✅ 已完成** | `harness/policy.ts`、`guard.ts` | 四档模式（含 propose 预填回调、observe 全禁）；20 条命令规则；share 询问人、delegate 直接拦；31 条单测 |
-| 5 | CLI | `src/cli/{repl,input-router,raw,print,prompt}.ts` | `Ctrl+T` 进 passthrough、`Ctrl+]` 回；`/run /take /send /key /screen /mode /abort`；propose 模式预填命令可编辑 |
+| 5 | ~~CLI~~ **✅ 已完成** | `src/cli/` | `npm run dev` 可交互；`Ctrl+T`/`/take` 接管、`Ctrl+]` 交还；斜杠命令齐全；propose 预填 |
 | 6 | 集成验证 | `test/e2e/` | docs/04 §7 的五条验收各有一条文本快照测试 |
 
 **捷径提示**：任务 1–3 完全不依赖模型，可以先做完再一起验证；任务 5 是唯一需要真机敲键盘的部分。
@@ -294,7 +300,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. 从 §12 的任务 5（`src/cli/`：`Ctrl+T` 接管、`/run /take /screen /mode`）开始——机制与策略都已就绪，只剩 UI 壳。
+4. 从 §12 的任务 6（`test/e2e/` 三剧本快照 + `test/arch.test.ts` 依赖方向检查）开始。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。

@@ -45,9 +45,9 @@
 | **T3** | 门面接线 | `terminal/session.ts`、`manager.ts` | T1,T2 | `BeforeSubmit` 钩子生效；floor 变化产出事件；manager 事件并入同一事件流 | 1d |
 | **T4** | ~~四档模式策略~~ **✅ 已完成** | `harness/policy.ts` | T3 | 四档模式 + propose 预填回调 + observe 全禁；`attach()` 装配钩子与租约 | 1d |
 | **T5** | ~~命令拦截~~ **✅ 已完成** | `harness/guard.ts` | T4 | 20 条规则（deny/danger/warn）；`git push --force` 自动建议改写；31 条 guard+policy 单测 | 1d |
-| **T6** | CLI 基础 | `cli/print.ts`、`cli/prompt.ts` | — | 三类输出块 + 模式行；提案模式**预填命令可编辑** | 1d |
-| **T7** | CLI 主循环 | `cli/repl.ts` | T6 | `/run /take /send /key /screen /mode /abort /term /quit /help` 全部可用 | 1.5d |
-| **T8** | 接管（关键） | `cli/input-router.ts`、`cli/raw.ts` | T7,T3 | `Ctrl+T` 进 passthrough、`Ctrl+]` 回；`vim` 能操作；`Ctrl+C` 能中断 | 1.5d |
+| **T6** | ~~CLI 基础~~ **✅ 已完成** | `cli/print.ts`、`cli/prompt.ts` | — | 三类输出块；TTY 用 readline、非 TTY 用行切分器；提案预填 | 1d |
+| **T7** | ~~CLI 主循环~~ **✅ 已完成** | `cli/repl.ts` | T6 | 九个斜杠命令全部可用；`npm run dev` 可交互 | 1.5d |
+| **T8** | ~~接管~~ **✅ 已完成** | `cli/input-router.ts`、`cli/raw.ts` | T7,T3 | `Ctrl+T`/`/take` 进、`Ctrl+]` 出；退出自动 handback；字节直传 PTY | 1.5d |
 | **T9** | 集成验证 | `test/e2e/`、`test/arch.test.ts` | T1–T8 | 三个剧本各一条文本快照；架构测试（依赖方向 + PTY 唯一入口） | 1.5d |
 
 **M1 检查点（硬性）**：`AGENTS §12` 的 6 条验收全部通过才算过；不通过就砍 M2 的 MCP 保 M1。

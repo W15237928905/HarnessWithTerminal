@@ -31,6 +31,8 @@ export interface RunAgentOptions {
   tools?: ToolDef[];
   maxTurns?: number;
   callbacks?: AgentCallbacks;
+  /** 既有对话历史（REPL 多轮时传入），返回结果里带完整历史 */
+  messages?: Message[];
 }
 
 export interface RunAgentResult {
@@ -47,7 +49,10 @@ export async function runAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
   const maxTurns = opts.maxTurns ?? 24;
   const cb = opts.callbacks ?? {};
 
-  const messages: Message[] = [{ role: 'user', content: [{ type: 'text', text: opts.prompt }] }];
+  const messages: Message[] = [
+    ...(opts.messages ?? []),
+    { role: 'user', content: [{ type: 'text', text: opts.prompt }] },
+  ];
   let usage = { inputTokens: 0, outputTokens: 0 };
   let turns = 0;
   let stopReason = 'other';
