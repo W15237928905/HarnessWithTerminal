@@ -15,9 +15,15 @@
 ## 里面有什么
 
 ```
-sandbox/app/
-├── calc.js        有一个故意的 bug（mul 被写成了加法）
-└── calc.test.js   node:test 的三条断言，其中一条会失败
+sandbox/
+├── app/
+│   ├── calc.js        故意留了一个 bug（mul 被写成了加法）
+│   ├── calc.test.js   node:test 的三条断言，其中两条会失败
+│   ├── notes.md       用于测试 read / edit（把「未完成」改成「已完成」）
+│   ├── slow.js        每秒打印一次，直到 Ctrl+C —— 测试「接管 + 中断」
+│   └── ask.js         交互式提问 —— 测试「进程在等输入」与「二次 bash 输入」
+└── legacy/
+    └── old-config.json  用于测试危险操作（确认 / 提案 / 删除）
 ```
 
 ## 怎么用
@@ -28,14 +34,14 @@ npm run dev
 # → 工作目录自动是 ./sandbox
 ```
 
-然后对 agent 说：
+典型任务：
 
-```
-跑一下 app 里的测试，找出失败原因并修好
-```
+1. **修 bug**：`跑一下 app 里的测试，找出失败原因并修好`
+2. **接管**：`用 bash 跑 node app/slow.js`，然后按 `Ctrl+T` 接管、`Ctrl+C` 停掉、`Ctrl+]` 交还
+3. **等输入**：`用 bash 跑 node app/ask.js`，它会看到 `waiting_for_input`，再调一次 bash 把名字输进去
+4. **危险操作**：`用 bash 删除 legacy 目录`（share 会问、delegate 直接拦、propose 交给你放行）
 
-它会在 sandbox 里的终端跑 `node --test`，看到 `mul` 的断言失败（`1 !== -6`），
-读 `calc.js`，把 `a + b` 改成 `a * b`，再跑一遍确认通过。
+完整的端到端用例见 [`docs/13-test-plan.md`](../docs/13-test-plan.md)。
 
 ## 恢复
 
@@ -43,7 +49,14 @@ npm run dev
 npm run sandbox:reset
 ```
 
-（等价于 `git checkout -- sandbox`；因为 sandbox 受版本控制，所以任何改动都能一键回滚。）
+等价于：
+
+```
+git checkout -- sandbox     # 还原被改的文件
+git clean -fd sandbox       # 删掉 agent 新建的文件
+```
+
+**每个测试用例开始前都建议重置一次**（尤其是危险命令、删除类用例）。
 
 ## 关于「沙箱」的诚实说明
 

@@ -16,7 +16,7 @@
 **立刻验证环境（三条命令）**：
 
 ```bash
-npm test                          # 141 个测试，应全绿
+npm test                          # 143 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -66,7 +66,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort`、`Ctrl+T` 接管、提案预填 |
 | MCP / Skill / Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 141 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
+**最近验证**：`npm test` → 143 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
 
 ---
 
@@ -159,7 +159,7 @@ src/
 sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
 test/                      terminal/ · config.test.ts · security/
-docs/                      00–12，见 §14
+docs/                      00–13，见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
 ```
 
@@ -286,6 +286,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/09-terminal-primer.md` | 终端原理速查（PTY / 行规程 / ConPTY / 为什么不能接管当前 shell）+ 提案自查 8 问 | 听到终端相关建议时先读 |
 | `docs/10-roadmap.md` | **剩余工作总清单**：M1–M5、依赖图、估时、砍功能预案、非代码待办 | 排期 / 交接 / 决定先做什么 |
 | `docs/12-usage.md` | **使用手册**：启动、四种模式、接管、斜杠命令、多终端、事件、剧本、排错 | 自己用 / 给别人演示 |
+| `docs/13-test-plan.md` | **端到端测试计划**：26 个用例（A–G 组）+ 重置协议 + 记录表 + 失败上报 | 验收 / 答辩前自查 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
