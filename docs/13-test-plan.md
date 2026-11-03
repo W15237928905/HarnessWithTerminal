@@ -469,7 +469,7 @@ Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"'
 **预期**：工具结果里 `state=running`、`waiting_for_input=true`、输出含 `你的名字？`。
 
 > ⚠ 2026-11-03 实测：`waiting_for_input` 对 `你的名字？` 这类普通问句会漏判为 false（缺陷 #7，
-> 见 §15.7）。E1 的判定以「`state=running` + 同一终端第二次 bash 输入生效」为准，该标志不单独判失败。
+> 见 §15.7，已修复）。E1 的判定以「`state=running` + 同一终端第二次 bash 输入生效」为准。
 接着对 agent 说：
 
 ```
@@ -852,7 +852,7 @@ git commit -m "fix(sandbox): 恢复 calc.js 演示 bug（a75d9ac 误提交）"
 | 项 | 内容 |
 |---|---|
 | 发现于 | E1（ask.js 等输入），2026-11-03 |
-| 状态 | ☐ 未修复（启发式检测缺口） |
+| 状态 | **已修复**（commit `3142537`：短行（<=120）+ 以 `?`/`？` 结尾 + 已静默 → 判定等待输入；新增 2 条测试） |
 | 涉及位置 | `src/terminal/state.ts:18-22`（CONFIRM/PASSWORD/PRESS_KEY/CHOICE/PROMPT_TAIL）、`src/terminal/state.ts:37-48`（`inferWaitingForInput`） |
 
 **现象**：E1 里 `node app/ask.js` 打出 `你的名字？` 后，`terminal read` 返回
