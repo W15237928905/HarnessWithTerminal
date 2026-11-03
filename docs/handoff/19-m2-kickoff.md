@@ -420,4 +420,5 @@ npm run sandbox:reset && npm test
 | 日期 | 改了什么 | 谁 |
 |---|---|---|
 | 2026-11-03 | 立项。确定范围（T10–T13）、14 条决策、契约、验收 | 讨论后定稿 |
+| 2026-11-03 | **T10 完成**：`capability/{types,skill}.ts`、系统提示接入、`/skill`、3 个样例（run-tests / fix-bug / csv-summarize）、17 条单测；`npm test` 164→181 | 实现 |
 | | | |

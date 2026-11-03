@@ -132,6 +132,11 @@ export function buildSystemPrompt(info: {
   shell: string;
   platform: NodeJS.Platform;
   mode?: string;
+  /**
+   * 已渲染好的「可用技能」段落（由 `SkillRegistry.promptSection()` 生成）。
+   * 空串 = 没有技能，段落整块不出现——不要让系统提示里留一个空标题。
+   */
+  skillsText?: string;
 }): string {
   return [
     '你是一个终端原生（terminal-native）的编程助手。',
@@ -144,6 +149,9 @@ export function buildSystemPrompt(info: {
     '- edit：精确字符串替换，old 必须唯一匹配。',
     '- bash：在终端里键入一行并回车，等待结果。',
     '- terminal：管理终端（create / list / read / keys / kill）。执行命令用 bash，不要用这个。',
+    ...(info.skillsText !== undefined && info.skillsText.trim() !== ''
+      ? ['', info.skillsText.trim()]
+      : []),
     '',
     '## 关于终端的重要事实',
     '1. 终端是**有状态的资源**：默认终端跨调用保持 cwd 与环境变量，不要写 `cd xxx && ...`。',

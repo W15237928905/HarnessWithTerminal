@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { AnthropicProvider } from '../harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../harness/loop.js';
 import { ALL_TOOLS, resolveKeySequence } from '../harness/tools.js';
+import { SkillRegistry } from '../harness/capability/skill.js';
 import { Policy, MODE_PROFILES, type Mode } from '../harness/policy.js';
 import { TerminalManager } from '../terminal/manager.js';
 import type { TerminalSession } from '../terminal/session.js';
@@ -28,6 +29,7 @@ const HELP = [
   '  /take           进入接管（等价 Ctrl+T）；Ctrl+] 退出并交还控制权',
   '  /screen [n]     打印当前终端快照',
   '  /term [id]      列出终端 / 切换当前终端',
+  '  /skill [name]   列出可用技能；给名字则打印该技能正文',
   '  /mode [name]    查看或切换协作模式（delegate/share/propose/observe）',
   '  /send <文本>     向当前终端键入文本（不回车）',
   '  /key <name>     发送特殊键（ctrl+c / enter / tab / up / down …）',
@@ -77,6 +79,13 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   const cfg = loadConfig();
   const workspace = resolveWorkspace(opts.workspace);
   const provider = new AnthropicProvider(cfg);
+
+  // 技能：只扫描目录、只把「名字 + 一句话 + 路径」塞进系统提示。
+  // 正文与目录里的代码/资源**不进内存**，由模型自己 read / bash —— 这就是「skill 不是工具」。
+  const skills = new SkillRegistry({
+    workspace,
+    onWarn: (m) => out.warn(`skill: ${m}`),
+  });
 
   let pendingProposal: { text: string; reason: string } | undefined;
   const policy = new Policy({
@@ -217,6 +226,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         cwd: workspace,
         shell: current.shell.file,
         platform: process.platform,
+        skillsText: skills.promptSection(),
       }),
       prompt: text,
       messages: history,
@@ -322,6 +332,37 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         current = found;
         policy.attach(current);
         out.event(`当前终端切换为 ${current.id}`);
+        return true;
+      }
+      case '/skill': {
+        // 每次先 refresh：会话期间新写的技能立刻可见（不用重启）
+        const list = skills.refresh();
+        if (!arg) {
+          if (list.length === 0) {
+            out.info('没有技能。放一个 .harness/skills/<name>/SKILL.md 就会出现。');
+            return true;
+          }
+          for (const s of list) {
+            const lines = readFileSync(s.entry, 'utf8').split(/\r?\n/).length;
+            const tools =
+              s.allowedTools !== undefined ? `  allowed-tools=${s.allowedTools.join(',')}` : '';
+            out.info(`${s.name}  (${lines} 行)${tools}`);
+            out.info(`   ${s.description}`);
+            out.info(`   ${s.entry}`);
+            if (s.locals.length > 0) out.info(`   目录内还有：${s.locals.join(', ')}`);
+          }
+          out.info('（正文由模型自己 read；这里只列目录）');
+          return true;
+        }
+        const one = skills.get(arg);
+        if (!one) {
+          out.error(`没有技能：${arg}`);
+          return true;
+        }
+        out.info(`${one.name} → ${one.entry}`);
+        for (const l of readFileSync(one.entry, 'utf8').split(/\r?\n/).slice(0, 80)) {
+          out.info(`  ${l}`);
+        }
         return true;
       }
       case '/screen': {

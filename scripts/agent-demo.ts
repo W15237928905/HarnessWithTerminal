@@ -14,6 +14,7 @@ import { loadConfig, describeConfig } from '../src/config.js';
 import { AnthropicProvider } from '../src/harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../src/harness/loop.js';
 import { ALL_TOOLS } from '../src/harness/tools.js';
+import { SkillRegistry } from '../src/harness/capability/skill.js';
 import { TerminalManager } from '../src/terminal/manager.js';
 import { Policy, type Mode } from '../src/harness/policy.js';
 
@@ -82,11 +83,17 @@ async function main(): Promise<void> {
   console.log(`${DIM}（终端是资源：模型可以自己 create/kill，你可以随时接管）${RESET}\n`);
 
   const provider = new AnthropicProvider(cfg);
+  const skills = new SkillRegistry({ workspace: WORKSPACE });
   const system = buildSystemPrompt({
     cwd: WORKSPACE,
     shell: first.shell.file,
     platform: process.platform,
+    skillsText: skills.promptSection(),
   });
+  const skillNames = skills.scan().map((s) => s.name);
+  if (skillNames.length > 0) {
+    console.log(`${DIM}可用技能：${skillNames.join(', ')}（模型需要时会自己 read 正文）${RESET}`);
+  }
 
   let inTextBlock = false;
 

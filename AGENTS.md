@@ -17,7 +17,7 @@
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 164 个测试，应全绿
+npm test                          # 181 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -64,10 +64,11 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 事件流 | `src/terminal/events.ts` | ✅ `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink` 落盘 |
 | 控制权 | `src/terminal/floor.ts` | ✅ `FloorControl`：agent 租约 / 人可强占 / 自动过期 / 事件进流（已接线 T3） |
 | 策略/拦截 | `src/harness/policy.ts` / `guard.ts` | ✅ 四档模式（delegate/share/propose/observe）+ 20 条命令规则 + ask/block/rewrite |
-| CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort`、`Ctrl+T` 接管、提案预填 |
-| MCP / Skill / Subagent | — | ⬜ 未实现 |
+| CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort /skill`、`Ctrl+T` 接管、提案预填 |
+| Skill | `src/harness/capability/skill.ts` | ✅ **T10**：扫描 `<workspace>/.harness/skills/`（`SKILL.md` 优先、单 `.md` 回退）→ 系统提示只列「名字+描述+路径」；正文/代码/资源由模型用 `read` / `bash` 自己用；`/skill` 可列可看 |
+| MCP / Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 164 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
+**最近验证**：`npm test` → 181 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
 
 ---
 
