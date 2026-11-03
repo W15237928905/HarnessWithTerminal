@@ -190,6 +190,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 - **M3 已验收**（9 用例 + tag `m3-accepted`，修 D1/D2；当时 256 单测）；
 - **M4 交付层**：T18–T20 已完成（`npm run check` / `demo:check` / `metrics` / `eval`，当前 **260 单测 / 25 文件**），
   **T21 attach 已决定不做**，**T22 文档收口进行中，`m4-accepted` 尚未打**；
+- **已知边界**：人类动作语义回流（G2）**未实现**（事件流记录 ≠ 自动注入上下文；agent 靠 `blocked`/`terminal read` 感知）；
+  四档模式只管 `bash`、工具面不受约束——详见 `29 §5`、`28 §6`；
 - 下一步 **M5：论文与答辩**（T23–T26，见 `handoff/10-roadmap.md §6`）。
 
 ---

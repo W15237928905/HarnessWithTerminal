@@ -72,6 +72,8 @@ interface RunResult {
   durationS: number;
   row?: MetricsRow;
   logPath: string;
+  /** 模型侧失败（断网/限流）：进程 exit=0 但该组没跑成，CSV 里排除 */
+  invalid?: boolean;
 }
 
 async function runOne(task: Task, mode: string, runId: string): Promise<RunResult> {
@@ -115,6 +117,9 @@ async function runOne(task: Task, mode: string, runId: string): Promise<RunResul
 
   const logPath = join(runDir, 'run.log');
   writeFileSync(logPath, out, 'utf8');
+  // 模型侧失败（断网/限流）时 REPL 打印「这一轮失败」，但进程仍 exit=0 —— 必须标为无效样本，
+  // 否则会产出「伪 12/12」的质量数据（C1 第一次 run-06 就是这么暴露的）。
+  const invalid = /这一轮失败|fetch failed/.test(out);
 
   // 拷贝本组产物（reset 只清 sandbox 工作文件，不动 sessions/records）
   const sessionFile = newestFile(join(WORKSPACE, '.harness', 'sessions'), started - 5_000);
@@ -141,6 +146,7 @@ async function runOne(task: Task, mode: string, runId: string): Promise<RunResul
     durationS: Math.round((Date.now() - started) / 1000),
     ...(rows[0] !== undefined ? { row: rows[0] } : {}),
     logPath,
+    ...(invalid ? { invalid: true } : {}),
   };
 }
 
@@ -156,7 +162,9 @@ async function main(): Promise<void> {
       try {
         const r = await runOne(task, mode, runId);
         results.push(r);
-        process.stdout.write(`done (${r.durationS}s, exit=${String(r.exitCode)}, turns=${r.row?.turns ?? '?'})\n`);
+        process.stdout.write(
+          `done (${r.durationS}s, exit=${String(r.exitCode)}, turns=${r.row?.turns ?? '?'})${r.invalid === true ? '  ⚠ 无效（模型侧失败，已从 CSV 排除，请重跑）' : ''}\n`,
+        );
       } catch (e) {
         process.stdout.write(`FAILED: ${e instanceof Error ? e.message : String(e)}\n`);
         results.push({ runId, task: task.id, mode, exitCode: null, durationS: 0, logPath: '' });
@@ -164,7 +172,13 @@ async function main(): Promise<void> {
     }
   }
 
-  const csv = toCsv(results.filter((r) => r.row !== undefined).map((r) => r.row!));
+  const csv = toCsv(
+    results.filter((r) => r.row !== undefined && r.invalid !== true).map((r) => r.row!),
+  );
+  const invalidCount = results.filter((r) => r.invalid === true).length;
+  if (invalidCount > 0) {
+    console.log(`\n⚠ 有 ${invalidCount} 组为无效样本（模型侧 fetch 失败），已从 CSV 排除；请重跑该组。`);
+  }
   writeFileSync(join(OUT, 'metrics.csv'), `${csv}\n`, 'utf8');
   writeFileSync(join(OUT, 'runs.json'), JSON.stringify(results, null, 2), 'utf8');
 

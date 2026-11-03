@@ -9,7 +9,7 @@ allowed-tools: [read, bash]
 ## 命令
 
 - 单个文件（推荐，快）：`node --test app/calc.test.js`
-- 全部：`node --test app/`
+- 全部：`node --test app/*.test.js`
 
 ## 失败怎么定位（按顺序，别跳步）
 

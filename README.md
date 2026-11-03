@@ -111,6 +111,9 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 4. `--replay` 只替换模型，**工具仍真执行**（录像里的写/删会真的发生，回放前先 `npm run sandbox:reset`）；
    子代理单层、串行、只回结论。
 5. attach 客户端已砍（T21）；第二视角用 `/screen` + `--events` + `--record` 覆盖。
+6. **人类动作的语义回流（G2）未实现**：接管/交还/人输入都进事件流（带 `seq`、可回放），但**不会自动注入**
+   下一轮模型上下文；agent 靠 `blocked` 原因与 `terminal read` 感知（见 [00 §4.3(b)](docs/overview/00-thesis-architecture.md)、
+   [29 §5](docs/handoff/29-m4-handoff.md)）。
 
 **平台坑**（21 条完整清单与处理方式见 [AGENTS.md](AGENTS.md) §10）：npm 11 拦截 install scripts、
 ConPTY 退出噪音、`@xterm/headless` 只有 CJS 构建、PowerShell 的 OSC 633;D 只报 0/1、

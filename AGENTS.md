@@ -284,6 +284,8 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 **M4（交付层，2026-11-03）**：**T18/T19/T20 已完成**——T18 一键检查（`npm run check` + `npm run demo:check`）、
 T19 离线指标（`npm run metrics`，CSV 口径见 `docs/handoff/26 §4`）、T20 12 组案例走查（`npm run eval`，产出 `docs/eval-cases.md`）；
 **T21 attach 已决定不做**；**T22 文档收口进行中，`m4-accepted` 尚未打**。
+**已知边界（论文「局限」）**：人类动作语义回流（G2）**未实现**——接管/交还/人输入进事件流但不自动注入下一轮上下文，
+agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6`）；四档模式只管 `bash` 提交，工具面不受约束（`28 §6`）。
 契约见 `docs/handoff/26-m4-kickoff.md`，交接见 `docs/handoff/29-m4-handoff.md`，任务表见 `docs/handoff/10-roadmap.md §5`。
 下一步 M5：论文与答辩（T23–T26，见 `docs/handoff/10-roadmap.md §6`）。
 
