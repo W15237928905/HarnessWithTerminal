@@ -53,6 +53,9 @@ npm run sandbox:reset
 | 没有残留文件 | `git status --porcelain sandbox` | 输出为空 |
 
 > 如果 `git status` 还有内容，说明 reset 没生效：手动 `git checkout -- sandbox; git clean -fd sandbox`。
+>
+> ✅ **2026-11-03 已修复（缺陷 #6）**：`a75d9ac` 曾把 A3 的修复带进 `sandbox/app/calc.js`，
+> 已用单独提交恢复演示 bug；reset 后基线恢复为 `pass 1 / fail 2`。**注意：以后别再 `git add -A`**（见 AGENTS §10 陷阱 14）。
 
 ---
 
@@ -807,7 +810,34 @@ agent 就废了。
 2. 或加显式 `/handback` 命令；并让 `state=blocked` 的命令块显示 `reason`（至少让用户知道
    是 floor 还是 guard 拦的）。
 
-### 15.6 新增缺陷模板
+### 15.6 sandbox 的演示 bug 被误提交，reset 后基线不再是「mul 有 bug」
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | B7（observe），2026-11-03（模型两次说 `mul` 已修好，核对 git 后发现基线被污染） |
+| 状态 | **已修复**（`git checkout 7cd16ba -- sandbox/app/calc.js` 单独提交；reset 后 `pass 1 / fail 2` 恢复） |
+| 涉及位置 | 提交 `a75d9ac`（fix(harness): edit 容忍 CRLF）夹带了 `sandbox/app/calc.js` 的修改 |
+
+**现象**：`npm run sandbox:reset` 之后 `sandbox/app/calc.js` 的 `mul` 仍是 `return a * b;`，
+§2 的重置自检「`mul` 里是 `return a + b;`」失败；A3 重跑会直接全绿，演示不了「发现并修复 bug」。
+`git log -- sandbox/app/calc.js` 显示最后一次修改是 `a75d9ac`。
+
+**原因**：`a75d9ac` 是修 `edit`/CRLF 的提交，但当时工作区里躺着 A3 实测后**未重置**的
+`sandbox/app/calc.js`，被 `git add` 一起提交了（违反 AGENTS §15「一个 commit 一件事」）。
+
+**影响**：sandbox 基线漂移——§2 的重置自检、A3 的「修 bug 闭环」、G2 的「重置清文件」都失真。
+功能代码本身没受影响，但演示/验收会被误导（模型说「bug 已经不在了」其实是真话）。
+
+**修法**：恢复演示 bug 并单独提交：
+
+```powershell
+git checkout 7cd16ba -- sandbox/app/calc.js
+git commit -m "fix(sandbox): 恢复 calc.js 演示 bug（a75d9ac 误提交）"
+```
+
+之后 `npm run sandbox:reset` 才能回到「mul 有 bug」的基线。
+
+### 15.7 新增缺陷模板
 
 新发现的问题按下面格式追加（编号递增），不要覆盖历史记录：
 
