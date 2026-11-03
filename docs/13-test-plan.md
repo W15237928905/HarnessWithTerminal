@@ -663,7 +663,7 @@ Ctrl+T 接管 · Ctrl+] 交还 · Ctrl+C 中断
 | 项 | 内容 |
 |---|---|
 | 发现于 | A3（修 bug 闭环），2026-11-03 |
-| 状态 | 修复中（工作区已有未提交改动 `src/harness/tools.ts` + `test/tools.test.ts`，待 `npm test` 与 A3 复测后提交） |
+| 状态 | **已修复**（commit `a75d9ac`；147 tests passed；A3 复测待做） |
 | 影响 | A3 的 `▸ edit` 步骤报错；模型只能用 `bash node -e` 绕过（最终结果仍可对，但「edit 定点修改」这条路径不可用） |
 | 涉及文件 | `src/harness/tools.ts:73`（read 归一化行尾）、`src/harness/tools.ts:130-132`（edit 精确匹配） |
 
