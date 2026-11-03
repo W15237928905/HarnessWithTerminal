@@ -11,7 +11,7 @@
 **写入一个由人与 Agent 共同持有的 PTY 会话**——人可以实时看见、随时接管。
 
 **现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑；
-**M1 主体已完成**（终端/机制/策略/CLI 全通），缺集成验证 T9。见 §2。
+**M1 验收完成**：26 个端到端用例全过（见 `docs/13`、`docs/14`），10 个缺陷已修。
 
 **立刻验证环境（三条命令）**：
 
@@ -159,7 +159,7 @@ src/
 sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
 test/                      terminal/ · config.test.ts · security/
-docs/                      00–13，见 §14
+docs/                      00–14，见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
 ```
 
@@ -249,7 +249,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | 3 | ~~门面接线~~ **✅ 已完成** | `terminal/session.ts` | submit 前自动 `floor.request`；`BeforeSubmit` 钩子 allow/block/rewrite；人写入自动 preempt；`submit` 改为 async 返回 `SubmitResult` |
 | 4 | ~~策略与拦截~~ **✅ 已完成** | `harness/policy.ts`、`guard.ts` | 四档模式（含 propose 预填回调、observe 全禁）；20 条命令规则；share 询问人、delegate 直接拦；31 条单测 |
 | 5 | ~~CLI~~ **✅ 已完成** | `src/cli/` | `npm run dev` 可交互；`Ctrl+T`/`/take` 接管、`Ctrl+]` 交还；斜杠命令齐全；propose 预填 |
-| 6 | 集成验证 | `test/e2e/` | docs/04 §7 的五条验收各有一条文本快照测试 |
+| 6 | 集成验证 | `test/e2e/` | **手工 26 用例已全过**（`docs/13` + `docs/14`）；自动化快照测试与 `test/arch.test.ts` 仍待做（T9） |
 
 **捷径提示**：任务 1–3 完全不依赖模型，可以先做完再一起验证；任务 5 是唯一需要真机敲键盘的部分。
 
