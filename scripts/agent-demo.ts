@@ -137,7 +137,7 @@ async function main(): Promise<void> {
       system,
       prompt: PROMPT,
       tools: registry.list(),
-      ctx: { cwd: WORKSPACE, terminals, logDir: '.harness/logs' },
+      ctx: { cwd: WORKSPACE, terminals, logDir: join(WORKSPACE, '.harness', 'logs') },
       maxTurns: 20,
       callbacks: {
         onText: (delta) => {

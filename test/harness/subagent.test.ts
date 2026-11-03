@@ -1,10 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { SUBAGENT_TOOL_NAMES, makeTaskTool } from '../../src/harness/subagent.js';
 import type { Provider, ProviderEvent, ProviderRequest } from '../../src/harness/provider/types.js';
 import type { ToolContext } from '../../src/harness/tools.js';
 
 const ctx = {} as ToolContext;
+
+// 子代理的 bash 会把 output_log 落盘到 logDir；必须用临时目录，
+// 否则 `npm test` 会把 s_<id>-<ts>.log 漏到仓库根（历史遗留问题，2026-11-03 清过一次）。
+const TMP = mkdtempSync(join(tmpdir(), 'harness-subagent-test-'));
+afterAll(() => rmSync(TMP, { recursive: true, force: true }));
 
 /** 每次 stream() 消费一组预置事件（模拟模型的多轮输出）。 */
 function fake(turns: ProviderEvent[][]): Provider {
@@ -32,7 +40,7 @@ describe('task 工具（子代理）', () => {
   });
 
   it('只返回子代理的最终文本，前缀可识别', async () => {
-    const tool = makeTaskTool({ provider: fake([TEXT_DONE]), workspace: process.cwd(), logDir: process.cwd(), cols: 80, rows: 24 });
+    const tool = makeTaskTool({ provider: fake([TEXT_DONE]), workspace: TMP, logDir: TMP, cols: 80, rows: 24 });
     const res = await tool.run({ description: '算个数', prompt: '算出 6*7' }, ctx);
     expect(res.isError).toBeFalsy();
     expect(res.text).toContain('子代理结果');
@@ -49,8 +57,8 @@ describe('task 工具（子代理）', () => {
         ],
         TEXT_DONE,
       ]),
-      workspace: process.cwd(),
-      logDir: process.cwd(),
+      workspace: TMP,
+      logDir: TMP,
       cols: 80,
       rows: 24,
       attachPolicy,
@@ -62,7 +70,7 @@ describe('task 工具（子代理）', () => {
   }, 30_000);
 
   it('prompt 为空 → 可读错误，不抛异常', async () => {
-    const tool = makeTaskTool({ provider: fake([]), workspace: process.cwd(), logDir: process.cwd(), cols: 80, rows: 24 });
+    const tool = makeTaskTool({ provider: fake([]), workspace: TMP, logDir: TMP, cols: 80, rows: 24 });
     const res = await tool.run({ prompt: '   ' }, ctx);
     expect(res.isError).toBe(true);
     expect(res.text).toContain('prompt');
