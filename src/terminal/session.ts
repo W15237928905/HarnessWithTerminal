@@ -357,6 +357,16 @@ export class TerminalSession {
     this.proc.resize(cols, rows);
   }
 
+  /** 当前终端列数（应等于宿主窗口列数） */
+  get cols(): number {
+    return this.screen.cols;
+  }
+
+  /** 当前终端行数（应等于宿主窗口行数） */
+  get rows(): number {
+    return this.screen.rows;
+  }
+
   interrupt(): void {
     this.proc.interrupt();
   }

@@ -154,6 +154,16 @@ export class TerminalManager {
     return [...this.sessions.values()].map((s) => s.info(this.defaultSession === s));
   }
 
+  /**
+   * 把宿主窗口尺寸同步给所有终端。
+   *
+   * ConPTY 的退格/擦除是按**终端自身列数**发序列的；如果 PTY 固定 120 列而宿主窗口是 90 列，
+   * 就会出现「退格删不干净 / 残影」这类错位。CLI 必须在启动与窗口 resize 时调用它。
+   */
+  resizeAll(cols: number, rows: number): void {
+    for (const s of this.sessions.values()) s.resize(cols, rows);
+  }
+
   get size(): number {
     return this.sessions.size;
   }

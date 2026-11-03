@@ -79,4 +79,22 @@ describe('TerminalManager', () => {
     expect(m.size).toBe(0);
     expect(m.list()).toHaveLength(0);
   }, 40_000);
+
+  it('resizeAll 把宿主尺寸同步到所有终端（缺陷 #8）', async () => {
+    const m = mk();
+    try {
+      const a = await m.create({ name: 'a' });
+      const b = await m.default();
+      expect(a.cols).toBe(100);
+
+      m.resizeAll(90, 25);
+
+      expect(a.cols).toBe(90);
+      expect(a.rows).toBe(25);
+      expect(b.cols).toBe(90);
+      expect(b.rows).toBe(25);
+    } finally {
+      await m.killAll();
+    }
+  }, 40_000);
 });

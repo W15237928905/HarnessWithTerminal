@@ -939,3 +939,24 @@ node --import tsx --input-type=module -e "import { inferWaitingForInput } from '
 stdout；两者先后与是否带 `\r` 由 ConPTY 决定，宿主终端可能把两行合并。渲染时序问题，难稳定复现。
 
 **处置**：不修。若以后想收拾：横幅后补显式换行 + `\x1b[K`，或把横幅移到回放之前打印。
+
+### 16.3 接管态按 Backspace 时渲染错位（PTY 尺寸未同步宿主窗口）
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | E2 之后的自由试用（Ctrl+T 接管里退格），2026-11-03 |
+| 状态 | **已修复**（`TerminalManager.resizeAll()` + REPL 启动/`resize` 事件/接管前同步宿主尺寸；新增 1 条测试） |
+| 涉及位置 | `src/cli/repl.ts:99-100`（`TerminalManager` 固定 `cols:120, rows:30`）、`src/terminal/session.ts:355-357`（已有 `resize()` 但 REPL 从不调用）、`src/cli/input-router.ts`（PTY 字节直写 stdout） |
+
+**现象**：接管态输入错了按 Backspace（0x7f）时，回显/光标位置错乱（字符没删干净、删错位置或残影）；
+正常输入与执行不受影响。
+
+**原因（高置信，待现场确认）**：PTY 被固定创建成 120×30，而宿主 Windows Terminal 的实际列数
+通常不是 120；ConPTY 的回显里带光标相对移动（退格、擦除），按 120 列坐标系发出，在宿主窗口里
+落到不同列 → 视觉错位。`session.resize()` 已存在但没有被调用，也没有监听 `process.stdout` 的
+resize / `SIGWINCH`。
+
+**验证**：把窗口列数调成 120 再试退格；或 `$Host.UI.RawUI.WindowSize.Width` 看实际列数。
+
+**处置**：暂不修。若要做：REPL 启动时用 `process.stdout.columns/rows` 建 TerminalManager，并监听
+resize 调 `current.resize(cols, rows)`（多终端需遍历）。成本小，但不是本轮范围。

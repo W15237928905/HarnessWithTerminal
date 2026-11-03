@@ -95,13 +95,20 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     },
   });
 
+  // 宿主窗口真实尺寸：PTY 必须与之一致，否则 ConPTY 的退格/擦除会按 120 列坐标系错位（缺陷 #8）
+  const hostCols = (): number => process.stdout.columns ?? 120;
+  const hostRows = (): number => process.stdout.rows ?? 30;
+
   const terminals = new TerminalManager({
-    cols: 120,
-    rows: 30,
+    cols: hostCols(),
+    rows: hostRows(),
     cwd: workspace,
     onCreate: (s) => policy.attach(s),
     ...(opts.events ? { eventDir: join(workspace, '.harness', 'events') } : {}),
   });
+
+  const onHostResize = (): void => terminals.resizeAll(hostCols(), hostRows());
+  process.stdout.on('resize', onHostResize);
 
   let current = await terminals.default();
   let history: Message[] = [];
@@ -169,6 +176,8 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   async function takeOver(): Promise<void> {
     closePrompt();
     if (current.floor.owner !== 'human') current.floor.preempt('cli-takeover');
+    // 接管前再同步一次尺寸：窗口可能在会话期间被拖动过
+    terminals.resizeAll(hostCols(), hostRows());
 
     // 清屏 + 回放当前屏幕，让人一眼看到「接管后从哪继续」
     process.stdout.write('\x1b[2J\x1b[H');
@@ -405,6 +414,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     }
   } finally {
     if (router.currentMode === 'passthrough') router.exit();
+    process.stdout.removeListener('resize', onHostResize);
     closePrompt();
     await terminals.killAll();
     out.info('已退出。');
