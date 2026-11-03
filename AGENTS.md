@@ -297,6 +297,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/testing/16-verification.md` | **验证命令说明（测试三条）**：typecheck / 单元测试 / sandbox 基线；预期与失败排查 | 验收 / 改完代码 |
 | `docs/demo/17-runbook.md` | **演示手册**：准备、三个剧本（干活/接管/模式）、成功判据、常见意外 | 演示 / 答辩 |
 | `docs/handoff/18-pre-m1-context.md` | **M1 之前的完整上下文（还原版）**：每个设计决策的原话与出处（L0–L4、四档模式、工具面 4→5、env 四层、§17 约定…） | 写论文「设计依据」/ 疑惑「为什么这样设计」时 |
+| `docs/handoff/19-m2-kickoff.md` | **M2 开工契约**：主线判据与偏离信号、14 条决策（skill 不是工具 / MCP 手写 / trust 默认 false / loop 不改…）、接口契约、T10–T13 验收 | **开工 M2 前必读**；判断某个改动算不算跑偏时 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
