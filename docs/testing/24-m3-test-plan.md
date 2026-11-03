@@ -268,8 +268,8 @@ npm run dev -- --dir=sandbox --subagents     # 开 task 工具
 | G1 | 通过 | `/tools`=11 且无 `task`；模型改用 bash 数出 5 个文件 | 1 次 |
 | G2 | 通过 | `/tools`=12 含 `task`；主轨迹无子代理内部工具行；`/term` 无残留 | 1 次 |
 | H1 | 通过 | `录制：` 横幅；文件 1164 字节；首行 `{"__request":true}`；2 个标记 | 1 次 |
-| H2 | 通过 | `回放：` 横幅；重放 `▸ bash`；`tokens=217/24` 与录制一致；无网络/无 key | 用规避法（不 reset） |
-| H3 | 通过 | 回放时命令块真实 `exit 0`（工具真执行） | 与 H2 同轮 |
+| H2 | 通过 | `回放：` 横幅；重放 `▸ bash`；`tokens=217/24` 与录制一致；无网络/无 key | D2 修复后按标准流程（含 reset）复测通过 |
+| H3 | 通过 | 回放时命令块真实 `exit 0`（工具真执行） | 副作用复测：`note.txt` 在回放时被真实重建 |
 
 **结果取值**：`通过` / `失败` / `跳过（原因）` / `不稳定（第 N 次通过）`。
 
@@ -344,3 +344,16 @@ store.appendTurn(sessionId, history);                    // 落盘 = 全量快�
 
 `git clean` 支持多个 `-e`；加第二个排除后 dry-run 不再列出 `records/`，实际执行后 sessions 与 records 都保留。
 **修复后回归**：`录一段 → reset → replay` 必须能跑通（并把它写进 `docs/harness/23 §5` 的标准流程）。
+
+---
+
+## 13. 验收结论（2026-11-03）
+
+| 项 | 结果 |
+|---|---|
+| 手工用例 | **9 / 9 通过**（0 失败、0 跳过）；E1–G2/H1 在 `bb6aa63` 上跑，H3 复测在 `47fc9a4` 上跑 |
+| 发现缺陷 | **2 个真缺陷，当天修复并复测**：D1 压缩泄漏进落盘历史、D2 reset 删录像 |
+| 自动化 | 254 → **256 passed**（D1 修复带 2 条回归）；`typecheck` 干净；`npm run term` → `detectedBy=osc` |
+| 流程教训 | **手测窗口期必须冻结环境**：并发跑 `sandbox:reset` 会让测试者看到**假阴性**（H3 首次 `Test-Path=False` 是一次并发 reset 造成的）。手测期间不跑 reset/test/写 sandbox，助手先确认静止再开测。 |
+
+**M3 判定通过**，已打 `m3-accepted`。
