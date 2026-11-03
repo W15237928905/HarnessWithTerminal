@@ -881,7 +881,7 @@ node --import tsx --input-type=module -e "import { inferWaitingForInput } from '
 | 项 | 内容 |
 |---|---|
 | 发现于 | D 组之后的自由试用（Ctrl+T 时横幅不显示），2026-11-03 |
-| 状态 | ☐ 未修复（regression，来自 `c1ccd88`） |
+| 状态 | **已修复**（commit `7e2b632`：`resize` 仅在尺寸变化时执行；`takeOver` 变化时先等 120ms 重绘落地；测试断言同尺寸 no-op） |
 | 涉及位置 | `src/cli/repl.ts:176-196`（`takeOver` 先 `resizeAll` 再清屏/回放/打印横幅）、`src/terminal/manager.ts:157-165`（`resizeAll` 无条件 `resize`） |
 
 **现象**：按 Ctrl+T 进入接管后看不到 `── 已接管 s_xxx（HUMAN）· … ──` 横幅，屏幕上只剩
@@ -984,4 +984,4 @@ resize / `SIGWINCH`。
 
 **验证**：把窗口列数调成 120 再试退格；或 `$Host.UI.RawUI.WindowSize.Width` 看实际列数。
 
-**处置**：已按上述修法修复（`c1ccd88`）。注意该修复引入了缺陷 #9（横幅被 resize 重绘擦掉，见 §15.8）。
+**处置**：已按上述修法修复（`c1ccd88`）；该修复引入的缺陷 #9（横幅被 resize 重绘擦掉）已在 `7e2b632` 修复。
