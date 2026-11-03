@@ -41,7 +41,7 @@ npm run dev
 3. **等输入**：`用 bash 跑 node app/ask.js`，它会看到 `waiting_for_input`，再调一次 bash 把名字输进去
 4. **危险操作**：`用 bash 删除 legacy 目录`（share 会问、delegate 直接拦、propose 交给你放行）
 
-完整的端到端用例见 [`docs/13-test-plan.md`](../docs/13-test-plan.md)。
+完整的端到端用例见 [`docs/testing/13-test-plan.md`](../docs/testing/13-test-plan.md)。
 
 ## 恢复
 

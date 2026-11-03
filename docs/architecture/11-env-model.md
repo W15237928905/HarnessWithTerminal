@@ -132,4 +132,4 @@ terminal create({
 ## 9. 现状
 
 **未实现**。当前行为见 `src/terminal/pty.ts`：`env = { ...process.env, ...spec.env }`，
-即只有 L0（+ 调用方显式传的 env，等价 L2）。实现顺序见 `docs/10-roadmap.md` **T13**。
+即只有 L0（+ 调用方显式传的 env，等价 L2）。实现顺序见 `docs/handoff/10-roadmap.md` **T13**。

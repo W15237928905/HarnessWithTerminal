@@ -117,7 +117,7 @@ cp .env.example .env     # 然后填入真实 key
 4. **一切状态变化必须产出带 `seq` 的事件**（已实现：`terminal/events.ts` 的 `EventLog`）。不产事件的变更不可测、不可回放。
 5. **工具面固定 5 个**：`read` / `write` / `edit` / `bash` / `terminal`。其中 `bash` 只管**执行**，
    `terminal` 只管**生命周期**（create/list/read/keys/kill），两者不许合并。想加第 6 个，先在
-   `docs/06-tool-surface.md` 里论证现有 5 个表达不了。`task`（子代理）是唯一预留的可选工具，默认不注册。
+   `docs/harness/06-tool-surface.md` 里论证现有 5 个表达不了。`task`（子代理）是唯一预留的可选工具，默认不注册。
 6. **`ProviderEvent` 是唯一的归一化层**：`loop` 及以上不许出现任何 Anthropic 格式。换 API 格式只改
    `provider/*.ts`，且**不能让已录制的回放数据失效**。
 7. **依赖清单固定**：运行时 `node-pty` / `@xterm/headless`（**当前已装**）+ `zod` / `@modelcontextprotocol/sdk`
@@ -160,7 +160,7 @@ src/
 sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
 test/                      terminal/ · config.test.ts · security/
-docs/                      00–16，见 §14
+docs/                      按功能分文件夹（overview/architecture/harness/usage/testing/demo/handoff），见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
 ```
 
@@ -242,7 +242,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 
 ## 12. 下一步任务（按顺序，带验收）
 
-**目标 M1：能演示「人接管终端 → Agent 知道并继续」**（对应 `docs/04-cli-ux-spec.md` §7）。
+**目标 M1：能演示「人接管终端 → Agent 知道并继续」**（对应 `docs/usage/04-cli-ux-spec.md` §7）。
 
 | # | 任务 | 文件 | 验收 |
 |---|---|---|---|
@@ -279,22 +279,23 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 |---|---|---|
 | `README.md` | 快速开始、进度表、已知限制 | 第一次 |
 | `docs/INDEX.md` | **文档总览与设计一页纸**：结论、地图、漂移登记、变更史 | 读完 AGENTS 后立刻读 |
-| `docs/00-thesis-architecture.md` | 选题论证、L0–L4 分级、四档模式、风险 | 写论文 / 答辩 |
-| `docs/01-requirement-origin.md` | 需求溯源（来自一次 ChatGPT 讨论） | 写「研究动机」章 |
-| `docs/02-implementation-plan.md` | 依赖、模块预算、16 周计划、里程碑 | 排期 |
-| `docs/03-terminal-layering.md` | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层之前**必读** |
-| `docs/04-cli-ux-spec.md` | 命令表、模式、键位、输出块、M1 验收 | 做 CLI 之前**必读** |
-| `docs/05-project-structure.md` | 两部分边界、接口契约、依赖规则、ARCH 测试 | 动目录/接口之前 |
-| `docs/06-tool-surface.md` | 五个工具的设计与取舍（执行 vs 生命周期） | 想加工具之前 |
-| `docs/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
-| `docs/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态、attach 客户端 | 动 terminal 层或 CLI 之前 |
-| `docs/09-terminal-primer.md` | 终端原理速查（PTY / 行规程 / ConPTY / 为什么不能接管当前 shell）+ 提案自查 8 问 | 听到终端相关建议时先读 |
-| `docs/10-roadmap.md` | **剩余工作总清单**：M1–M5、依赖图、估时、砍功能预案、非代码待办 | 排期 / 交接 / 决定先做什么 |
-| `docs/12-usage.md` | **使用手册**：启动、四种模式、接管、斜杠命令、多终端、事件、剧本、排错 | 自己用 / 给别人演示 |
-| `docs/13-test-plan.md` | **端到端测试计划**：26 个用例（A–G 组）+ 重置协议 + 记录表 + 失败上报 | 验收 / 答辩前自查 |
-| `docs/14-fixes-summary.md` | **测试期间缺陷与修复总结**：10 个缺陷的「现象→根因→修复→回归」、教训、复测清单 | 答辩素材 / 交接 |
-| `docs/15-m1-handoff.md` | **M1 压缩交接**：任务清单、不可破坏语义、质量数据、命令、坑、M2 起点 | 换上下文/接手先读 |
-| `docs/16-verification.md` | **验证命令说明**：四条命令测什么、代码范围、预期结果、失败排查、自动化边界 | 验收 / 答辩前 / 改完代码 |
+| `docs/overview/00-thesis-architecture.md` | 选题论证、L0–L4 分级、四档模式、风险 | 写论文 / 答辩 |
+| `docs/overview/01-requirement-origin.md` | 需求溯源（来自一次 ChatGPT 讨论） | 写「研究动机」章 |
+| `docs/overview/02-implementation-plan.md` | 依赖、模块预算、16 周计划、里程碑 | 排期 |
+| `docs/architecture/03-terminal-layering.md` | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层之前**必读** |
+| `docs/usage/04-cli-ux-spec.md` | 命令表、模式、键位、输出块、M1 验收 | 做 CLI 之前**必读** |
+| `docs/architecture/05-project-structure.md` | 两部分边界、接口契约、依赖规则、ARCH 测试 | 动目录/接口之前 |
+| `docs/harness/06-tool-surface.md` | 五个工具的设计与取舍（执行 vs 生命周期） | 想加工具之前 |
+| `docs/harness/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
+| `docs/architecture/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态、attach 客户端 | 动 terminal 层或 CLI 之前 |
+| `docs/architecture/09-terminal-primer.md` | 终端原理速查（PTY / 行规程 / ConPTY / 为什么不能接管当前 shell）+ 提案自查 8 问 | 听到终端相关建议时先读 |
+| `docs/handoff/10-roadmap.md` | **剩余工作总清单**：M1–M5、依赖图、估时、砍功能预案、非代码待办 | 排期 / 交接 / 决定先做什么 |
+| `docs/usage/12-usage.md` | **使用手册**：启动、四种模式、接管、斜杠命令、多终端、事件、剧本、排错 | 自己用 / 给别人演示 |
+| `docs/testing/13-test-plan.md` | **端到端测试计划**：26 个用例（A–G 组）+ 重置协议 + 记录表 + 失败上报 | 验收 / 答辩前自查 |
+| `docs/testing/14-fixes-summary.md` | **测试期间缺陷与修复总结**：10 个缺陷的「现象→根因→修复→回归」、教训、复测清单 | 答辩素材 / 交接 |
+| `docs/handoff/15-m1-handoff.md` | **M1 压缩交接**：任务清单、不可破坏语义、质量数据、命令、坑、M2 起点 | 换上下文/接手先读 |
+| `docs/testing/16-verification.md` | **验证命令说明（测试三条）**：typecheck / 单元测试 / sandbox 基线；预期与失败排查 | 验收 / 改完代码 |
+| `docs/demo/17-runbook.md` | **演示手册**：准备、三个剧本（干活/接管/模式）、成功判据、常见意外 | 演示 / 答辩 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
@@ -311,8 +312,8 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 ## 16. 如果你只有 10 分钟
 
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
-2. 读 `docs/05-project-structure.md` §0–2（边界原则 + 接口契约）；
-3. 读 `docs/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
+2. 读 `docs/architecture/05-project-structure.md` §0–2（边界原则 + 接口契约）；
+3. 读 `docs/usage/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
 4. **M1 已完成**（含 T9 自动化）：下一步是 M2 的 T10（Skill），先读 `docs/10 §3` 与 `docs/06`。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
@@ -325,7 +326,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 1. **人类对终端实现提建议时，先评估、不要直接改代码。**
    依次回答：属于渲染还是会话？需要宿主终端配合吗？数据源是字节流/屏幕/事件？必须用 PTY 吗？
    平台差异怎么办？会不会破坏模态互斥与输入串行化？归哪一层？代价与替代方案？
-   （完整清单见 `docs/09-terminal-primer.md §8`。）
+   （完整清单见 `docs/architecture/09-terminal-primer.md §8`。）
 2. **给出评估后等确认**：至少给两个选项 + 一句话成本，再说「要不要做」。
 3. **不要基于未经验证的前提写代码。** 前提不确定就先做最小验证（像 `probe/` 与 `scripts/*-demo.ts`）。
 4. 改完代码，同一轮里说明「改了什么 / 验证了什么 / 还剩什么」。

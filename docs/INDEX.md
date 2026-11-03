@@ -1,7 +1,7 @@
-# Docs 索引 · 设计总览（v1.2）
+# Docs 索引 · 设计总览（v1.3）
 
 > **如果你只想读一份文档，读这份。**
-> 它把 `docs/00`–`docs/08` 的结论收敛成一页，并标明每份文档「谁说了算」、
+> 它把 `docs/overview` + `docs/architecture` 的结论收敛成一页，并标明每份文档「谁说了算」、
 > 哪些数字已经过期。接手项目请再看 [../AGENTS.md](../AGENTS.md)。
 
 ---
@@ -63,26 +63,42 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 
 ## 5. 文档地图（谁说了算）
 
+> 目录按**功能**分文件夹，文件名保留原始编号：
+>
+> ```
+> docs/
+> ├── INDEX.md                  ← 本页（总索引）
+> ├── overview/                 选题 / 需求 / 计划（00–02）
+> ├── architecture/             终端与工程架构（03·05·08·09·11）
+> ├── harness/                  工具面与 API（06·07）
+> ├── usage/                    CLI 规格与使用手册（04·12）
+> ├── testing/                  测试计划 / 缺陷总结 / 验证命令（13·14·16）
+> ├── demo/                     演示手册（17）
+> ├── handoff/                  路线图与 M1 交接（10·15）
+> └── conversation_export.txt   原始需求讨论（只读）
+> ```
+
 | 文档 | 一句话 | 权威范围 | 状态 |
 |---|---|---|---|
-| [00 选题论证](00-thesis-architecture.md) | 为什么做、L0–L4 可观察性分级、四档协作模式、风险 | 论文 1/2 章、答辩 | ✅ 有效（工具数见 06） |
-| [01 需求溯源](01-requirement-origin.md) | 需求从哪来（一次 ChatGPT 讨论的提炼） | 论文「研究动机」 | ✅ 有效 |
-| [02 实现计划](02-implementation-plan.md) | 依赖清单、模块预算、16 周里程碑 | 排期与工作量口径 | ⚠️ **部分过期**，见 §6 |
-| [03 终端分层](03-terminal-layering.md) | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层前必读 | ✅ 有效 |
-| [04 CLI 交互规格](04-cli-ux-spec.md) | 命令表、两种输入模态、四档模式、M1 验收 | 做 CLI 前必读 | ✅ 有效（多终端命令待补） |
-| [05 项目结构](05-project-structure.md) | 两部分边界、机制/策略分离、接口契约 | 动目录/接口前 | ✅ 有效 |
-| [06 工具面](06-tool-surface.md) | 五个工具的取舍、`bash` 与 `terminal` 为何分开 | 想加工具前 | ✅ 有效 |
-| [07 API 与技术栈](07-api-and-stack.md) | Messages vs Responses、Provider 契约、三层归一 | 动 provider 前 | ✅ 有效 |
-| [08 终端模型](08-terminal-model.md) | 多终端、进程形态、显示模态、attach | 动 terminal/CLI 前 | ✅ 有效 |
+| [00 选题论证](overview/00-thesis-architecture.md) | 为什么做、L0–L4 可观察性分级、四档协作模式、风险 | 论文 1/2 章、答辩 | ✅ 有效（工具数见 06） |
+| [01 需求溯源](overview/01-requirement-origin.md) | 需求从哪来（一次 ChatGPT 讨论的提炼） | 论文「研究动机」 | ✅ 有效 |
+| [02 实现计划](overview/02-implementation-plan.md) | 依赖清单、模块预算、16 周里程碑 | 排期与工作量口径 | ⚠️ **部分过期**，见 §6 |
+| [03 终端分层](architecture/03-terminal-layering.md) | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层前必读 | ✅ 有效 |
+| [04 CLI 交互规格](usage/04-cli-ux-spec.md) | 命令表、两种输入模态、四档模式、M1 验收 | 做 CLI 前必读 | ✅ 有效（多终端命令待补） |
+| [05 项目结构](architecture/05-project-structure.md) | 两部分边界、机制/策略分离、接口契约 | 动目录/接口前 | ✅ 有效 |
+| [06 工具面](harness/06-tool-surface.md) | 五个工具的取舍、`bash` 与 `terminal` 为何分开 | 想加工具前 | ✅ 有效 |
+| [07 API 与技术栈](harness/07-api-and-stack.md) | Messages vs Responses、Provider 契约、三层归一 | 动 provider 前 | ✅ 有效 |
+| [08 终端模型](architecture/08-terminal-model.md) | 多终端、进程形态、显示模态、attach | 动 terminal/CLI 前 | ✅ 有效 |
 | [AGENTS.md](../AGENTS.md) | 接手须知：状态表、陷阱、任务、DoD | 任何接手者第一份 | ✅ 有效 |
-| [09 终端原理速查](09-terminal-primer.md) | PTY/行规程/ConPTY、Ctrl+C 语义、提案自查 8 问 | 听到终端建议时 | ✅ 有效 |
-| [10 剩余工作清单](10-roadmap.md) | **到答辩为止的全部任务**：M1–M5、依赖、估时、砍功能预案 | 排期 / 交接 | ✅ 有效 |
-| [11 环境变量模型](11-env-model.md) | L0–L3、为什么不继承运行时 env、`setup` 重放、安全 | 动 env / 新建终端前 | ✅ 有效 |
-| [12 使用手册](12-usage.md) | 怎么启动/说话/接管/切模式；四模式对比；剧本；排错 | 自己用或给别人演示 | ✅ 有效 |
-| [13 测试计划](13-test-plan.md) | 26 个端到端用例、sandbox 重置协议、记录表、失败上报 | 验收 / 答辩自查 | ✅ 有效 |
-| [14 缺陷与修复总结](14-fixes-summary.md) | 10 个缺陷的根因/修复/回归、过程教训、复测清单、答辩三条线 | 答辩 / 交接 | ✅ 有效 |
-| [15 M1 压缩交接](15-m1-handoff.md) | 任务清单、不变量、质量数据、命令、坑、M2 起点（一页） | 换上下文 / 接手 | ✅ 有效 |
-| [16 验证命令说明](16-verification.md) | 四条命令：typecheck/test/term/sandbox 基线；测什么、代码范围、预期、失败排查 | 验收 / 答辩 / 改动后自查 | ✅ 有效 |
+| [09 终端原理速查](architecture/09-terminal-primer.md) | PTY/行规程/ConPTY、Ctrl+C 语义、提案自查 8 问 | 听到终端建议时 | ✅ 有效 |
+| [10 剩余工作清单](handoff/10-roadmap.md) | **到答辩为止的全部任务**：M1–M5、依赖、估时、砍功能预案 | 排期 / 交接 | ✅ 有效 |
+| [11 环境变量模型](architecture/11-env-model.md) | L0–L3、为什么不继承运行时 env、`setup` 重放、安全 | 动 env / 新建终端前 | ✅ 有效 |
+| [12 使用手册](usage/12-usage.md) | 怎么启动/说话/接管/切模式；四模式对比；剧本；排错 | 自己用或给别人演示 | ✅ 有效 |
+| [13 测试计划](testing/13-test-plan.md) | 26 个端到端用例、sandbox 重置协议、记录表、失败上报 | 验收 / 答辩自查 | ✅ 有效 |
+| [14 缺陷与修复总结](testing/14-fixes-summary.md) | 10 个缺陷的根因/修复/回归、过程教训、复测清单、答辩三条线 | 答辩 / 交接 | ✅ 有效 |
+| [15 M1 压缩交接](handoff/15-m1-handoff.md) | 任务清单、不变量、质量数据、命令、坑、M2 起点（一页） | 换上下文 / 接手 | ✅ 有效 |
+| [16 验证命令说明](testing/16-verification.md) | **测试三条**：typecheck / 单元测试 / sandbox 基线；预期、失败排查 | 验收 / 改动后自查 | ✅ 有效 |
+| [17 演示手册](demo/17-runbook.md) | 演示前准备、三个剧本（干活/接管/模式）、成功判据、常见意外 | 演示 / 答辩 | ✅ 有效 |
 
 **建议阅读顺序**：AGENTS → 本文件 → 05 §0–2（契约）→ 03（终端怎么分层）→ 08（终端怎么建模）→ 04（UI 怎么做）。
 
@@ -119,6 +135,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.2 | 「M1 验收」 | 手工 26 用例全过、10 缺陷修复、3 项回归通过；新增 `docs/12`/`13`/`14` 与 `sandbox/` |
 | v1.2 | 「术语澄清」 | `Ctrl+C` = 给终端发 SIGINT；清输入行用 `Ctrl+U`；接管中按键产生 `write` 事件而非 `submit` |
 | v1.2 | 「T9 自动化收口」 | 架构不变量 8 条 + 三剧本 e2e 4 条进 `npm test`（共 164）；手工只留真 TTY 项 |
+| v1.3 | 「文档按功能分文件夹」 | docs 拆成 overview/architecture/harness/usage/testing/demo/handoff；合并重复的缺陷章节 |
 
 ---
 
@@ -138,8 +155,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 ## 9. 现在到哪了
 
 进度、下一步任务与验收标准，唯一权威在 **[AGENTS.md §2 / §12](../AGENTS.md)**；
-**到答辩为止的完整清单在 [10-roadmap.md](10-roadmap.md)**。
-当前一句话：终端层与 Harness 层跑通，**缺 floor（控制权）、events（事件流）、CLI（接管）**。
+**到答辩为止的完整清单在 [10-roadmap.md](handoff/10-roadmap.md)**。
+当前一句话：**M1 已完成并冻结**（tag `m1-accepted`）——26 手工用例 + 164 单测全过；下一步 M2（Skill / MCP）。
 
 ---
 

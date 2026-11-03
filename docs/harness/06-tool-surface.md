@@ -5,7 +5,7 @@
 >
 > 结论：`read` / `write` / `edit` / `bash` / `terminal`，**一共五个**。
 > 前四个与 pi 完全一致；第五个（`terminal`）是因为「终端是可创建/销毁的资源」而必然出现的，
-> 它只管**生命周期**，`bash` 只管**执行**。详见 [08-terminal-model.md](08-terminal-model.md)。
+> 它只管**生命周期**，`bash` 只管**执行**。详见 [08-terminal-model.md](../architecture/08-terminal-model.md)。
 > 创新不在「多给了模型什么工具」，而在 **`bash` 同名、基底不同**。
 
 ---

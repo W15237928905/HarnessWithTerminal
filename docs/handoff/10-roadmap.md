@@ -53,7 +53,7 @@
 **M1 检查点（硬性）**：`AGENTS §12` 的 6 条验收全部通过才算过；不通过就砍 M2 的 MCP 保 M1。
 
 > **2026-11-03 状态**：M1 已通过手工验收（26/26 用例，10 个缺陷修复，3 项回归复测通过），
-> 详见 [`docs/14-fixes-summary.md`](14-fixes-summary.md)。下一步是 T9 自动化收口，然后进 M2。
+> 详见 [`docs/testing/14-fixes-summary.md`](../testing/14-fixes-summary.md)。下一步是 T9 自动化收口，然后进 M2。
 
 ---
 

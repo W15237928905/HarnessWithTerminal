@@ -328,7 +328,7 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 
 ## 15. 想系统验收？看测试计划
 
-[docs/13-test-plan.md](13-test-plan.md) 是一份可照着执行的端到端测试计划：
+[docs/testing/13-test-plan.md](../testing/13-test-plan.md) 是一份可照着执行的端到端测试计划：
 
 - 26 个用例（A 基础 / B 四种模式 / C 危险命令 / D 接管 / E 交互程序 / F 多终端 / G 收尾）
 - 每个用例都有「步骤 / 预期 / 通过标准 / 失败上报内容」

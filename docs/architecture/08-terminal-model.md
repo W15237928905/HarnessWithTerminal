@@ -233,9 +233,9 @@ terminal({ action: 'kill', id: 't_build' })
 
 | 文档 | 需要改 |
 |---|---|
-| `docs/06-tool-surface.md` | 4 → 5 个工具；`bash` 增加 `terminal` 参数；补 `terminal` 工具一节 |
-| `docs/05-project-structure.md` | 接口契约从 `TerminalSession` 换成 `TerminalManager` + `TerminalSession` |
-| `docs/04-cli-ux-spec.md` | 增加 `/term`、`/attach <id>`、状态行显示终端 id |
+| `docs/harness/06-tool-surface.md` | 4 → 5 个工具；`bash` 增加 `terminal` 参数；补 `terminal` 工具一节 |
+| `docs/architecture/05-project-structure.md` | 接口契约从 `TerminalSession` 换成 `TerminalManager` + `TerminalSession` |
+| `docs/usage/04-cli-ux-spec.md` | 增加 `/term`、`/attach <id>`、状态行显示终端 id |
 | `AGENTS.md` | §5 工具面、§2 状态表、§12 任务顺序 |
 
 ---

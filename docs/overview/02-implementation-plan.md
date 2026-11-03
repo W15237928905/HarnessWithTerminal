@@ -1,9 +1,9 @@
 # 02 · 实现计划（v1.0）
 
 > ⚠️ **本文是 v1.0 的排期基线，不是当前任务清单。**
-> - 当前剩余任务：见 [10-roadmap.md](10-roadmap.md)
-> - 目录与路径：以 [05-project-structure.md](05-project-structure.md) 为准（`src/terminal` / `src/harness` / `src/cli`）
-> - 工具面：以 [06-tool-surface.md](06-tool-surface.md) 为准（5 个工具）
+> - 当前剩余任务：见 [10-roadmap.md](../handoff/10-roadmap.md)
+> - 目录与路径：以 [05-project-structure.md](../architecture/05-project-structure.md) 为准（`src/terminal` / `src/harness` / `src/cli`）
+> - 工具面：以 [06-tool-surface.md](../harness/06-tool-surface.md) 为准（5 个工具）
 > - 文中 `src/broker`、`src/agent`、`src/ui`、TUI 分栏等描述**已过时**，仅作历史参考。
 
 > 前提：不追求首创，目标是**自己写出来的、能跑、能演示、结构清楚的工程项目**。
@@ -53,7 +53,7 @@
 | `tsx` | 开发期直接跑 TS | 免编译等待 |
 
 **总依赖数：5 个运行时依赖 + 2 个开发依赖。**
-> **UI 只用 CLI（见 [04-cli-ux-spec.md](04-cli-ux-spec.md)），因此不需要 `ink` / `react`。** 这本身就是「最小 harness」的证明——答辩时把 `package.json` 投出来比说一百句都强。
+> **UI 只用 CLI（见 [04-cli-ux-spec.md](../usage/04-cli-ux-spec.md)），因此不需要 `ink` / `react`。** 这本身就是「最小 harness」的证明——答辩时把 `package.json` 投出来比说一百句都强。
 
 ### 1.3 明确不引入
 
@@ -99,7 +99,7 @@
 
 ### 2.2 目录与代码量预算
 
-> **v1.1 起目录已按 [05-project-structure.md](05-project-structure.md) 重组为 `src/terminal`（交互终端工具）/ `src/harness`（Agent Harness）/ `src/cli`（胶水）。**
+> **v1.1 起目录已按 [05-project-structure.md](../architecture/05-project-structure.md) 重组为 `src/terminal`（交互终端工具）/ `src/harness`（Agent Harness）/ `src/cli`（胶水）。**
 > 下表的**模块与行数预算仍然有效**，但**路径以 05 文档为准**；本节仅保留作为工作量清单。
 
 ```
@@ -214,7 +214,7 @@ MCP client（stdio，`tools/list` + `tools/call`）、Skill（SKILL.md 两级加
 
 ### 4.1 阶段总览
 
-> **排期以 [05-project-structure.md](05-project-structure.md) §6 的「双轨计划」为准**（终端轨 W1 就启动）。下表是里程碑视角的汇总。
+> **排期以 [05-project-structure.md](../architecture/05-project-structure.md) §6 的「双轨计划」为准**（终端轨 W1 就启动）。下表是里程碑视角的汇总。
 
 | 阶段 | 周 | 交付物 | 累计行数 |
 |---|---|---|---|
@@ -238,14 +238,14 @@ MCP client（stdio，`tools/list` + `tools/call`）、Skill（SKILL.md 两级加
 
 **P1（W3–5）终端原语 —— 最危险，必须先做**
 
-- 任务：`pty.ts`（spawn / write / resize / kill，含 exit 兜底）；`screen.ts`（xterm-headless → 文本快照 + 增量）；**`osc.ts`（解析 OSC 633/133）+ `session-state.ts`（prompt/running/done 状态机）**；`prompt-detect.ts`（进程级启发式，作为无 shell integration 时的兜底）；`events.ts`；`term.*` 四工具；一个「终端尾部 20 行」的 CLI 视图。详见 [03-terminal-layering.md](03-terminal-layering.md)。
+- 任务：`pty.ts`（spawn / write / resize / kill，含 exit 兜底）；`screen.ts`（xterm-headless → 文本快照 + 增量）；**`osc.ts`（解析 OSC 633/133）+ `session-state.ts`（prompt/running/done 状态机）**；`prompt-detect.ts`（进程级启发式，作为无 shell integration 时的兜底）；`events.ts`；`term.*` 四工具；一个「终端尾部 20 行」的 CLI 视图。详见 [03-terminal-layering.md](../architecture/03-terminal-layering.md)。
 - 验收：
   - `vitest` 用**三个真实录制的字节流 fixture** 断言屏幕还原正确（含 ANSI、清屏、换行、中文）。
   - 能识别 `[y/N]`、`Password:`、bash 提示符、`npm test` 结束四种状态。
   - agent 能执行 `npm test` 并读到屏幕尾部；`Ctrl-C` 能中断。
 - 风险：**最高**。ConPTY 的 resize、Unicode、alt-screen。对策：fixture 驱动开发（先录字节流，再写解析），不要对着活终端调。
 
-**P2（W6–8）共享与协作 → M1**（交互规格见 [04-cli-ux-spec.md](04-cli-ux-spec.md)）
+**P2（W6–8）共享与协作 → M1**（交互规格见 [04-cli-ux-spec.md](../usage/04-cli-ux-spec.md)）
 
 - 任务：`repl.ts` 主循环；`input-router.ts`（chat ⇄ passthrough 字节转发，`Ctrl+T` / `Ctrl+]`）；`raw.ts`；`print.ts` 三类输出块 + 模式行；`prompt.ts`（提案模式**预填命令行**）；`floor.ts` 状态机；四档模式参数化；`guard.ts`。
 - 验收（**M1 的 Definition of Done**，与 04 文档 §7 一致）：

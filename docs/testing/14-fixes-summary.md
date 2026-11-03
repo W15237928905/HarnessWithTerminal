@@ -2,7 +2,7 @@
 
 > 这一篇是**结果汇总**，写给三种人看：想快速知道「测了什么、修了什么」的评审；
 > 想复现的后来者；以及写论文时找素材的自己。
-> 测试计划与逐条判定见 [`docs/13-test-plan.md`](13-test-plan.md)。
+> 测试计划与逐条判定见 [`docs/testing/13-test-plan.md`](13-test-plan.md)。
 
 ---
 
@@ -111,7 +111,7 @@
 
 | 资产 | 位置 | 用途 |
 |---|---|---|
-| 26 个端到端用例 | `docs/13-test-plan.md` | 照着做就能复现本次验收 |
+| 26 个端到端用例 | `docs/testing/13-test-plan.md` | 照着做就能复现本次验收 |
 | 测试工作区 | `sandbox/`（`npm run sandbox:reset`） | 带 bug 的计算器、慢进程、交互程序、危险目录 |
 | 单测 152 条 | `npm test` | 覆盖机制层（屏幕/OSC/状态机/控制权/事件/模式/规则） |
 | 缺陷证据 | 各 commit message + `docs/13 §15` | 答辩时可直接引用「现象 → 根因 → 修复 → 回归」 |
@@ -159,7 +159,7 @@
   `manager` +1（resize/cursor）、`ondata` +2（接管输出通道）、**T9：`arch` 8（架构不变量）+ `e2e` 4（三剧本）**；
 - 新增 `sandbox/`：`calc.js`（带 bug）、`calc.test.js`、`slow.js`（Ctrl+C 场景）、`ask.js`（等待输入）、
   `notes.md`、`legacy/old-config.json`；
-- 新增 `docs/13-test-plan.md`（26 用例）与本文 `docs/14`；
+- 新增 `docs/testing/13-test-plan.md`（26 用例）与本文 `docs/14`；
 - 文档口径修正：D1 判定（窗口标题）、D6 判定（`write` 事件而非 `submit`）、G4 清行（Ctrl+U）、
   A4（不渲染 `cwd=`）、`/term` 列语义、`Ctrl+C` 语义。
 
