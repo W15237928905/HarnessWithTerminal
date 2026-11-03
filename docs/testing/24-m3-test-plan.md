@@ -309,3 +309,26 @@ npm run term               # 应仍 detectedBy=osc
 ```
 
 填完 §8 记录表，按 §9 格式贴失败项。通过标准：**9 条里 0 失败**；允许 1 条「跳过」但要有记录。
+
+---
+
+## 12. 测试期间发现的缺陷（**先记录、9 条跑完再修**，遵守 §2.2 冻结约定）
+
+| # | 发现于 | 现象 | 根因 | 影响 | 状态 |
+|---|---|---|---|---|---|
+| **D1** | F1 | 长会话后**落盘的 messages 是被压缩过的**：`turn16=64 条` → `turn17=42 条`（首条是「已省略 24 条较早的对话」），之后每轮都在这个被截断的基底上追加；`--resume` 会丢早期轮次 | `repl.ts runTurn`：`history = result.messages` 与 `store.appendTurn(sessionId, result.messages)` 用的都是「以压缩数组为基底」的结果（`loop.ts` 在 `opts.messages` 后追加），违反 D9「落盘永远是完整历史」 | **medium**：不影响 F1 判定口径（只看「不炸」），但 `--resume` 在长会话后丢历史；且注入提示语「完整历史保存在 .harness/sessions/ 里」在 resume 路径下不成立 | 待修（9 条跑完后） |
+
+**修法（diff 级，约 3 行，`runTurn` 内）**
+
+```ts
+const forModel = compactMessages(history).messages;   // 喂模型用压缩版（原逻辑不变）
+// … runAgent({ messages: forModel, … })
+const appended = result.messages.slice(forModel.length); // 只取本轮新增
+history = [...history, ...appended];                     // history 永远是全量
+store.appendTurn(sessionId, history);                    // 落盘 = 全量快照
+```
+
+无压缩时 `forModel === history`（同一引用），`slice` 取增量 → 行为不变；压缩时 `history` 保留全量、落盘完整。
+**修复后要补一条单测**：REPL 层「压缩后 appendTurn 仍是完整快照」（现有 `context.test.ts` 只测纯函数，254 全绿没拦住）。
+
+> 另一个非缺陷：F1 中途出现过一次 `fetch failed`，属 DeepSeek 网关网络抖动（REPL 打印「这一轮失败」后继续可用），与压缩无关。
