@@ -158,6 +158,14 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     return { kind: 'line', value: v };
   }
 
+  /** 人以自己身份操作完之后，把控制权还给 agent（human 的 floor 没有租约，不 handback 会永久占着）。 */
+  function handbackToAgent(reason: string): void {
+    if (current.floor.owner === 'human') {
+      current.floor.handback(reason);
+      out.info('（控制权已交还 agent）');
+    }
+  }
+
   async function takeOver(): Promise<void> {
     closePrompt();
     if (current.floor.owner !== 'human') current.floor.preempt('cli-takeover');
@@ -226,6 +234,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
               output: body,
               ...(exitRaw && exitRaw !== 'null' ? { exitCode: Number(exitRaw) } : {}),
               ...(get('state') ? { state: get('state')! } : {}),
+              ...(get('reason') ? { reason: get('reason')! } : {}),
             });
           } else {
             out.toolResult(res.text, res.isError === true);
@@ -315,11 +324,15 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           ...(snapshot.exitCode !== undefined ? { exitCode: snapshot.exitCode } : {}),
           ...(snapshot.state ? { state: snapshot.state } : {}),
         });
+        // 人自己跑完后必须交还控制权：human 的 floor 没有租约、不会过期，
+        // 忘了 handback 会让 agent 之后每一步都被 floor:human-owns 拦住（缺陷 #5）。
+        handbackToAgent('cli-run');
         return true;
       }
       case '/send': {
         current.write('human', arg);
         out.event(`已向终端键入：${arg}`);
+        handbackToAgent('cli-send');
         return true;
       }
       case '/key': {
@@ -330,6 +343,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         }
         current.keys(seq);
         out.event(`已发送按键 ${arg}`);
+        handbackToAgent('cli-key');
         return true;
       }
       case '/abort': {

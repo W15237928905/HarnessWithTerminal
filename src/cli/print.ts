@@ -72,6 +72,8 @@ export function commandBlock(info: {
   exitCode?: number;
   durationMs?: number;
   state?: string;
+  /** 被拦截时的原因（`guard:danger.rm-rf` / `floor:human-owns` / `mode:propose`） */
+  reason?: string;
 }): void {
   const name = info.terminalId.slice(0, 12);
   console.log(`\n${C.dim}┌─[${name}]${'─'.repeat(Math.max(0, W - name.length - 6))}${C.reset}`);
@@ -82,6 +84,7 @@ export function commandBlock(info: {
   for (const l of shown) console.log(` ${l}`);
   const meta = [
     info.exitCode !== undefined ? `exit ${info.exitCode}` : `state=${info.state ?? '?'}`,
+    info.reason ? `reason=${info.reason}` : '',
     info.durationMs !== undefined ? `${(info.durationMs / 1000).toFixed(1)}s` : '',
   ]
     .filter(Boolean)

@@ -778,7 +778,36 @@ npm run dev
 `onToolCall` 入队 `{name, input}`，`onToolResult` 出队取对应的命令/类型，而不是共用 `lastTool`/
 `lastCommand`。若回调能带 tool_use id 则用 Map 更稳。
 
-### 15.5 新增缺陷模板
+### 15.5 `/run`（及 `/send` `/key`、propose 回车放行）之后没有 handback，agent 永久 blocked
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | B6（延续 B5 会话时），2026-11-03；B5 回车放行后下一轮即触发 |
+| 状态 | ☐ 未修复（CLI/会话层） |
+| 涉及位置 | `src/terminal/session.ts:273-277`（human 分支只 `preempt` 不 `handback`）、`src/cli/repl.ts:300-318`（`/run`）、`src/cli/repl.ts:320-334`（`/send` `/key`）、`src/cli/print.ts:83-89`（命令块不显示 `reason`） |
+
+**现象**：B5 用回车放行 `/run Get-ChildItem …` 成功后，同一会话做 B6 再让 agent 删 `legacy`，
+agent 的所有 bash 都变成 `└─ state=blocked`，模型自述「终端控制权现在在你手上（`floor:human-owns`）」
+——一条也执行不了。命令块只显示 `state=blocked`，**不显示 reason**（guard 拦截会打 `⚠ 已拦截`，
+floor 拦截不打），用户看不出为什么。
+
+**原因**：`submit('human')` 与 `write('human')` 都会 `floor.preempt()`，把 owner 置为
+`human` 且**无租约**（`floor.ts:196-213`）；而唯一 handback 的地方是接管退出
+（`InputRouter.exit()`，Ctrl+]）。`/run` 的一次性命令不是接管，执行完却没人把控制权还回去，
+于是 agent 之后所有提交都卡在 floor。propose 的「回车放行」走同一个 `/run` 路径，批准一条后
+agent 就废了。
+
+**影响**：只要用户用过一次 `/run`、`/send`、`/key` 或批准过提案，本会话 agent 就不可用，除非
+用户自己知道要 `/take` → `Ctrl+]` 交还。与 B5/B6 的预期流程冲突，也违反 docs/12
+「`/run` = 以你的身份执行一条命令」的直觉（它不应该是接管）。
+
+**修法**（未实施）：
+
+1. `/run`、`/send`、`/key` 执行完、以及提案放行执行完后，调用 `floor.handback('cli-one-shot')`；
+2. 或加显式 `/handback` 命令；并让 `state=blocked` 的命令块显示 `reason`（至少让用户知道
+   是 floor 还是 guard 拦的）。
+
+### 15.6 新增缺陷模板
 
 新发现的问题按下面格式追加（编号递增），不要覆盖历史记录：
 
