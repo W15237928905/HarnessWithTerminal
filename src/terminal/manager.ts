@@ -16,6 +16,7 @@
 
 import { TerminalSession } from './session.js';
 import { EventLog, dirSink, type TermEvent } from './events.js';
+import { baseEnvSnapshot, composeEnv, loadEnvFile } from './env.js';
 import type { SessionStateKind, ShellSpec } from './types.js';
 
 export interface TerminalInfo {
@@ -27,6 +28,8 @@ export interface TerminalInfo {
   createdAt: number;
   isDefault: boolean;
   detectedBy: 'osc' | 'heuristic';
+  /** L0–L2 合并后的环境指纹（8 位十六进制；只反映 PATH 与关键变量存在性，不含任何值） */
+  envFingerprint?: string;
 }
 
 export type ManagerEventType = 'session_created' | 'session_closed';
@@ -39,6 +42,12 @@ export interface CreateOptions {
   shell?: string;
   /** 是否注入 shell integration（默认继承管理器设置） */
   shellIntegration?: boolean;
+  /** L2：这个终端专属的变量（覆盖 L0/L1） */
+  env?: Record<string, string>;
+  /** L1：`.harness/env.json` 里声明的命名 profile */
+  profile?: string;
+  /** 创建后用人的身份重放一次（`source .venv/bin/activate` / `nvm use 20`） */
+  setup?: string;
 }
 
 export interface ManagerOptions {
@@ -46,6 +55,10 @@ export interface ManagerOptions {
   rows?: number;
   cwd?: string;
   shellIntegration?: boolean;
+  /** 允许把「名字像密钥」的进程变量继承进终端（默认 false，见 docs/11 §7） */
+  allowSecret?: boolean;
+  /** 非致命警告（env profile 找不到、setup 失败等） */
+  onWarn?: (message: string) => void;
   /**
    * 事件落盘目录：每个流写一个 `<stream>.jsonl`（`__manager__` 也写）。
    * 主要是为了让 `npm run term -- --events` 能 dump 出可回放的事件流。
@@ -66,9 +79,14 @@ export class TerminalManager {
   private defaultSession: TerminalSession | null = null;
   private readonly watchers = new Set<(e: TermEvent) => void>();
   private readonly opts: ManagerOptions;
+  /** L0：构造时对 `process.env` 取一次快照（排除密钥类变量） */
+  private readonly l0Env: Record<string, string>;
+  /** id → 环境指纹（只给人看，给模型的是指纹不是值） */
+  private readonly envFingerprints = new Map<string, string>();
 
   constructor(opts: ManagerOptions = {}) {
     this.opts = opts;
+    this.l0Env = baseEnvSnapshot(process.env, { allowSecret: opts.allowSecret === true });
     this.events = new EventLog({
       stream: '__manager__',
       ...(opts.eventDir !== undefined ? { sinks: [dirSink(opts.eventDir)] } : {}),
@@ -85,12 +103,26 @@ export class TerminalManager {
       }
     }
 
+    // env 是「启动参数」，不是「运行状态」：L0 快照 ← L1(defaultEnv) ← L1(profile) ← L2(显式)。
+    // 每次 create 都重读 `.harness/env.json`，这样改完 profile 不用重启（成本只有一次小文件读）。
+    const workspace = this.opts.cwd ?? process.cwd();
+    const envFile = loadEnvFile(workspace);
+    for (const w of envFile.warnings) this.opts.onWarn?.(`env: ${w}`);
+    const composed = composeEnv({
+      base: this.l0Env,
+      file: envFile.data,
+      ...(o.profile !== undefined ? { profile: o.profile } : {}),
+      ...(o.env !== undefined ? { overrides: o.env } : {}),
+    });
+    for (const w of composed.warnings) this.opts.onWarn?.(`env: ${w}`);
+
     const cols = o.cols ?? this.opts.cols ?? 120;
     const rows = o.rows ?? this.opts.rows ?? 30;
-    const cwd = o.cwd ?? this.opts.cwd;
+    // cwd 默认**继承默认终端当前目录**（docs/11 §3）：agent 先 `cd app` 再 create，新终端就该在 app。
+    const cwd = o.cwd ?? this.defaultSession?.status().cwd ?? this.opts.cwd;
     const si = o.shellIntegration ?? this.opts.shellIntegration;
 
-    const spec: ShellSpec = { cols, rows };
+    const spec: ShellSpec = { cols, rows, env: composed.env };
     if (cwd !== undefined) spec.cwd = cwd;
     if (o.shell !== undefined) spec.file = o.shell;
     if (si !== undefined) spec.shellIntegration = si;
@@ -103,6 +135,7 @@ export class TerminalManager {
 
     this.sessions.set(session.id, session);
     if (o.name) this.nameToId.set(o.name, session.id);
+    this.envFingerprints.set(session.id, composed.fingerprint);
 
     // 让 harness 给这个会话装配策略（所有会话都要，不能只在默认会话上装）
     try {
@@ -121,13 +154,36 @@ export class TerminalManager {
       const wasTracked = this.sessions.get(session.id) === session;
       if (!wasTracked) return;
       this.sessions.delete(session.id);
+      this.envFingerprints.delete(session.id);
       if (this.defaultSession === session) this.defaultSession = null;
       if (o.name && this.nameToId.get(o.name) === session.id) this.nameToId.delete(o.name);
       this.emit('session_closed', { id: session.id, ...(o.name ? { name: o.name } : {}) });
     });
 
+    // setup：以**人的身份**重放（它来自配置，不是 agent 的动作，不该被 policy 拦），
+    // 跑完把控制权交还 agent，否则这个终端从创建起就归 human 了。
+    if (composed.setup !== undefined) await this.runSetup(session, composed.setup);
+
     this.emit('session_created', { id: session.id, ...(o.name ? { name: o.name } : {}) });
     return session;
+  }
+
+  /** 创建后重放一次 setup 命令；失败不抛（终端仍可用），但一定让人看见。 */
+  private async runSetup(session: TerminalSession, setup: string): Promise<void> {
+    try {
+      const res = await session.submitAndRead('human', setup, { maxWaitMs: 30_000 });
+      session.floor.handback('setup');
+      if (res.submit.status !== 'submitted') {
+        this.opts.onWarn?.(`setup 未能提交（${setup}）：${res.submit.reason}`);
+        return;
+      }
+      const exit = res.snapshot.exitCode;
+      if (exit !== undefined && exit !== 0) {
+        this.opts.onWarn?.(`setup 执行失败（${setup}）：exit=${exit}`);
+      }
+    } catch (e) {
+      this.opts.onWarn?.(`setup 出错（${setup}）：${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   /** 默认会话：懒创建，跨调用保持。 */
@@ -151,7 +207,11 @@ export class TerminalManager {
   }
 
   list(): TerminalInfo[] {
-    return [...this.sessions.values()].map((s) => s.info(this.defaultSession === s));
+    return [...this.sessions.values()].map((s) => {
+      const info = s.info(this.defaultSession === s);
+      const fingerprint = this.envFingerprints.get(s.id);
+      return fingerprint !== undefined ? { ...info, envFingerprint: fingerprint } : info;
+    });
   }
 
   /**
@@ -182,6 +242,7 @@ export class TerminalManager {
     const s = this.get(id);
     if (!s) return false;
     this.sessions.delete(s.id);
+    this.envFingerprints.delete(s.id);
     if (this.defaultSession === s) this.defaultSession = null;
     for (const [name, sid] of this.nameToId) if (sid === s.id) this.nameToId.delete(name);
     await s.disposeAsync();
@@ -193,6 +254,7 @@ export class TerminalManager {
     for (const id of [...this.sessions.keys()]) await this.kill(id);
     this.sessions.clear();
     this.nameToId.clear();
+    this.envFingerprints.clear();
     this.defaultSession = null;
   }
 

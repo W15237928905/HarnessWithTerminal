@@ -315,7 +315,8 @@ const terminalTool: ToolDef = {
   name: 'terminal',
   description:
     '管理终端会话（只管生命周期，执行命令请用 bash）。' +
-    'action=create 新建（可给 name/cwd）；list 列出所有终端；read 读取某个终端的屏幕快照；' +
+    'action=create 新建（可给 name/cwd；也可给 profile/setup/env 换环境）；list 列出所有终端；' +
+    'read 读取某个终端的屏幕快照；' +
     'keys 发送特殊键（ctrl+c / enter / tab / up / down / esc 等）；kill 销毁。' +
     '终端名或 id 都可以用来指定；省略 id 时作用于默认终端。',
   schema: {
@@ -324,7 +325,19 @@ const terminalTool: ToolDef = {
       action: { type: 'string', enum: ['create', 'list', 'read', 'keys', 'kill'] },
       id: { type: 'string', description: '终端 id 或 name；省略时用默认终端（list/create 除外）' },
       name: { type: 'string', description: 'create 时给终端起个短名字，如 build / server' },
-      cwd: { type: 'string', description: 'create 时的初始目录' },
+      cwd: { type: 'string', description: 'create 时的初始目录（省略则继承默认终端当前目录）' },
+      profile: {
+        type: 'string',
+        description: 'create 时使用 .harness/env.json 里声明的命名环境（如 py / node20）',
+      },
+      setup: {
+        type: 'string',
+        description: 'create 后重放一次的命令（如 "source .venv/bin/activate"）；失败会在返回值里说明',
+      },
+      env: {
+        type: 'object',
+        description: 'create 时覆盖的环境变量（键值都是字符串），只对这一台终端生效',
+      },
       lines: { type: 'number', description: 'read 时返回多少行，默认 60' },
       keys: { type: 'string', description: 'keys 时发送哪个键，如 ctrl+c' },
     },
@@ -347,13 +360,37 @@ const terminalTool: ToolDef = {
       case 'create': {
         const name = typeof input['name'] === 'string' ? String(input['name']) : undefined;
         const cwd = typeof input['cwd'] === 'string' ? String(input['cwd']) : undefined;
+        const profile =
+          typeof input['profile'] === 'string' && input['profile'] !== ''
+            ? String(input['profile'])
+            : undefined;
+        const setup =
+          typeof input['setup'] === 'string' && input['setup'] !== '' ? String(input['setup']) : undefined;
+        const envRaw = input['env'];
+        const env =
+          envRaw !== null && typeof envRaw === 'object' && !Array.isArray(envRaw)
+            ? Object.fromEntries(
+                Object.entries(envRaw as Record<string, unknown>).map(([k, v]) => [k, String(v)]),
+              )
+            : undefined;
+
         const created = await ctx.terminals.create({
           ...(name !== undefined ? { name } : {}),
           ...(cwd !== undefined ? { cwd } : {}),
+          ...(profile !== undefined ? { profile } : {}),
+          ...(setup !== undefined ? { setup } : {}),
+          ...(env !== undefined ? { env } : {}),
         });
-        return {
-          text: `已创建终端 id=${created.id}${name ? ` name=${name}` : ''} shell=${created.shell.file}`,
-        };
+        const info = ctx.terminals.list().find((t) => t.id === created.id);
+        const bits = [
+          `已创建终端 id=${created.id}`,
+          name !== undefined ? `name=${name}` : '',
+          `shell=${created.shell.file}`,
+          profile !== undefined ? `profile=${profile}` : '',
+          `env_fingerprint=${info?.envFingerprint ?? '?'}`,
+          created.status().cwd !== undefined ? `cwd=${created.status().cwd}` : '',
+        ].filter(Boolean);
+        return { text: bits.join('  ') };
       }
       case 'list': {
         const items = ctx.terminals.list();

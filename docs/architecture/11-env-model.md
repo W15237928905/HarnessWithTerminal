@@ -115,7 +115,7 @@ terminal create --name node --setup "nvm use 20"
 
 ---
 
-## 8. 接口形状（属任务 T13，尚未实现）
+## 8. 接口形状（T13 已实现）
 
 ```ts
 terminal create({
@@ -127,9 +127,36 @@ terminal create({
 }) → { id, env_fingerprint, inherited: { cwd, profile } }
 ```
 
+实际落地：
+
+- `src/terminal/env.ts`：`baseEnvSnapshot` / `mergeEnv` / `envFingerprint` / `loadEnvFile` / `composeEnv`（纯函数，可单测）；
+- `TerminalManager` 构造时对 `process.env` **取一次 L0 快照**（剔除密钥类变量），每次 `create()` 重读 `.harness/env.json`；
+- `terminal` 工具（模型的入口）在 `action=create` 上暴露 `profile` / `setup` / `env`，返回值带 `env_fingerprint`；
+- `setup` 以**人的身份**提交（配置不是 agent 的动作，不该被 policy 拦），跑完立刻 `handback`。
+
 ---
 
-## 9. 现状
+## 9. 现状（T13 已完成）
 
-**未实现**。当前行为见 `src/terminal/pty.ts`：`env = { ...process.env, ...spec.env }`，
-即只有 L0（+ 调用方显式传的 env，等价 L2）。实现顺序见 `docs/handoff/10-roadmap.md` **T13**。
+已实现：L0 快照（默认剔除名字像密钥的变量）、L1 `defaultEnv` + 命名 profile、L2 覆盖、
+`setup` 重放、`env_fingerprint`、**cwd 默认继承默认终端**。
+
+`.harness/env.json` 形状：
+
+```json
+{
+  "defaultEnv": { "SHARED_FLAG": "1" },
+  "profiles": {
+    "demo": { "env": { "HARNESS_DEMO_PROFILE": "demo" }, "setup": "echo env-profile-ready" }
+  }
+}
+```
+
+`env_fingerprint` 算法：`sha1(PATH | 关键变量存在性)` 取前 8 位十六进制。
+关键变量 = `VIRTUAL_ENV` / `CONDA_PREFIX` / `NODE_OPTIONS` / `PYTHONPATH` / `JAVA_HOME` /
+`GOPATH` / `RUSTUP_HOME` / `TERM_PROGRAM`。**只看存在性、只看 PATH 的值，从不回显任何变量值。**
+
+未实现（M3/M4，如实写进「局限」）：
+
+- `terminal env --capture --from <id>` 的侧信道同步（§5）——隐式继承的风险大于收益，暂不做；
+- L3 的可复现性：会话里 `export` / `activate` 出来的东西**不由我们追踪**，也就无法回放。

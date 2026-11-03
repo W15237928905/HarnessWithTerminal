@@ -131,8 +131,11 @@ export class PtyProcess {
   private exited = false;
 
   constructor(shell: ResolvedShell, spec: ShellSpec = {}) {
+    // `spec.env` 是**完整**环境（由 Manager 按 L0–L2 合并好）；没给才退回进程 env。
+    // 注意：不要再写 `{...process.env, ...spec.env}` —— 那会把进程里的密钥变量又混回来。
+    const source = spec.env ?? process.env;
     const env: Record<string, string> = {};
-    for (const [k, v] of Object.entries({ ...process.env, ...(spec.env ?? {}) })) {
+    for (const [k, v] of Object.entries(source)) {
       if (typeof v === 'string') env[k] = v;
     }
     env['TERM'] = env['TERM'] ?? 'xterm-256color';

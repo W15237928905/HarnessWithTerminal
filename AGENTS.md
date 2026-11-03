@@ -17,7 +17,7 @@
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 216 个测试，应全绿
+npm test                          # 236 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -57,6 +57,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 状态机 | `src/terminal/state.ts` | ✅ 两级「是否在等输入」 |
 | 会话门面 | `src/terminal/session.ts` | ✅ **T3 已接线**：submit 自动申请 floor、`BeforeSubmit` 钩子（allow/block/rewrite）、人写入自动抢占 |
 | 终端管理 | `src/terminal/manager.ts` | ✅ `TerminalManager`：create / list / get / kill / killAll、命名、default 懒创建、优雅关闭 |
+| Env 模型 | `src/terminal/env.ts` + `manager.ts` | ✅ **T13**：L0 快照（默认剔除名字像密钥的变量）← L1 `.harness/env.json` profile ← L2 显式覆盖；`setup` 重放；`env_fingerprint`；**cwd 默认继承默认终端** |
 | 配置 | `src/config.ts` | ✅ `.env` 解析 + key 脱敏 |
 | Provider | `src/harness/provider/anthropic.ts` | ✅ 手写 fetch + SSE，流式 tool_use |
 | AgentLoop | `src/harness/loop.ts` | ✅ 多轮工具调用 + 系统提示 |
@@ -70,7 +71,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 能力注册表 | `src/harness/capability/registry.ts` | ✅ **T12**：工具面的**唯一组装点**（内置 + MCP）与**唯一裁决点**（`ask` 名单走 `policy.confirmTool`，fail-closed）；权限靠包装 `ToolDef` 实现，**`loop.ts` 一行未改**；`/tools` 可看来源 |
 | Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 216 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（多终端 / skill / MCP 工具 / MCP ask 拦截）。
+**最近验证**：`npm test` → 236 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（多终端 / skill / MCP 工具与拦截 / env profile + setup + 指纹）。
 
 ---
 

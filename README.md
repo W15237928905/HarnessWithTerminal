@@ -77,11 +77,12 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 216 个（含架构不变量 11 条 + 三剧本 e2e 4 条 + skill 17 + mcp 21 + registry 11） | ✅ |
+| 单元测试 236 个（含架构不变量 11 条 + 三剧本 e2e 4 条 + skill 17 + mcp 21 + registry 11 + env 20） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
 | `terminal/manager` — 多终端生命周期（create/list/kill/命名） | ✅ |
+| **env 模型**：L0 快照（剔除密钥）← profile ← 覆盖、`setup` 重放、`env_fingerprint`、cwd 继承 | ✅ |
 | `harness/tools` — read / write / edit / bash / **terminal** | ✅ |
 | **事件流** — 带 seq 的事件、JSONL 落盘、可用 `--events` 导出 | ✅ |
 | **端到端：模型通过 bash 在共享 PTY 里干活** | ✅ |

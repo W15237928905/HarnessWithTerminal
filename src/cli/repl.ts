@@ -137,6 +137,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     rows: hostRows(),
     cwd: workspace,
     onCreate: (s) => policy.attach(s),
+    onWarn: (m) => out.warn(m),
     ...(opts.events ? { eventDir: join(workspace, '.harness', 'events') } : {}),
   });
 

@@ -24,6 +24,18 @@ export { ScreenModel } from './screen.js';
 export { SessionStateMachine, inferWaitingForInput, lastNonEmptyLine } from './state.js';
 export { PtyProcess, resolveShell, findOnPath, findShellIntegration, type ResolvedShell } from './pty.js';
 export {
+  baseEnvSnapshot,
+  composeEnv,
+  envFingerprint,
+  isSecretEnvName,
+  loadEnvFile,
+  mergeEnv,
+  type ComposedEnv,
+  type ComposeEnvOptions,
+  type EnvFile,
+  type EnvProfile,
+} from './env.js';
+export {
   TerminalSession,
   type ReadOptions,
   type SessionEvent,
