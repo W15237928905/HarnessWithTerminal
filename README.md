@@ -29,7 +29,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 147 个单元测试（无需模型、无需网络）
+npm test                        # 149 个单元测试（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
