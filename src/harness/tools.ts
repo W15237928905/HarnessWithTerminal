@@ -250,9 +250,12 @@ const bashTool: ToolDef = {
       const hint = reason.startsWith('guard:')
         ? '（命令未执行：被安全策略拦截。**不要用等价改写绕过**——拆分命令、换用别的命令或脚本、改路径写法来达成同一效果都不允许。' +
           '如确需执行，请让用户接管终端（Ctrl+T / 人自己运行）或切换协作模式。）'
-        : reason.startsWith('mode:')
-          ? '（命令未执行：当前模式不允许 agent 提交命令（提案/观察）。可以继续用 read / terminal 工具查看现状，或把动作交给用户。）'
-          : '（命令未执行：终端控制权不在 agent 手上。等用户交还，或用 terminal read 查看终端现状。）';
+        : reason === 'mode:propose'
+          ? '（命令未执行：已作为**提案**交给用户——它会出现在用户的输入行里，等待用户确认或修改后执行。' +
+            '不要重试同一条命令，也不要改用等价命令；本轮可以先结束，等用户处理。）'
+          : reason.startsWith('mode:')
+            ? '（命令未执行：当前模式不允许 agent 提交命令（观察模式）。可以继续用 read / terminal 工具查看现状，或把动作交给用户。）'
+            : '（命令未执行：终端控制权不在 agent 手上。等用户交还，或用 terminal read 查看终端现状。）';
       return {
         text: `terminal_id=${session.id}  state=blocked  reason=${reason}\n${hint}`,
         isError: true,
