@@ -61,9 +61,9 @@
 ╰─────────────────────────────────────────────────────
 ```
 
-| 进入 | 退出 | 进入时打印 |
+| 进入 | 退出 | 进入时的提示（窗口标题，不占屏幕行） |
 |---|---|---|
-| `/take` 或 `Ctrl+T` | `Ctrl+]` 或 连按两次 `Esc` | `── 已接管（当前持有者：HUMAN）──  Ctrl+] 交回` |
+| `/take` 或 `Ctrl+T` | `Ctrl+]` | 窗口标题显示 `已接管 <id> · Ctrl+] 交还`；屏幕清屏并回放终端当前内容 |
 | 前置条件 | 终端有活动子进程；无子进程时 `/take` 直接进 shell 交互 | |
 
 退出后打印 `── 已交回（当前持有者：AGENT）──`，并生成一条 `human_handback` 事件。
@@ -78,7 +78,7 @@
 | `/key <name>` | 发送特殊键：`ctrl+c` `ctrl+d` `enter` `tab` `up` `down` `esc` | 用于脚本化与测试 |
 | `/screen [n]` | 打印当前屏幕快照（默认尾部 40 行） | 等价于 `term.snapshot` |
 | `/mode <name>` | 切换协作模式：`delegate` `share` `propose` `observe` | 见 §3.4 |
-| `/abort` | 中断当前 Agent 回合 + 向子进程发 SIGINT | 也支持 `Ctrl+C` |
+| `/abort` | 向终端子进程发 SIGINT（只影响终端里的命令，不中断模型流） | 接管态可直接按 `Ctrl+C` |
 | `/quit` | 退出 | 也支持 `Ctrl+D` |
 | `/help` | 列出以上 | |
 
@@ -105,14 +105,15 @@
 | 键 | 行为 |
 |---|---|
 | `Enter` | 提交当前行 |
-| `Ctrl+C` | chat 模式：中断 Agent 回合 + 向子进程发 `\x03`；passthrough 模式：原样转发 |
-| `Ctrl+T` | 切换 chat / passthrough |
-| `Ctrl+]` | 从 passthrough 退出 |
+| `Ctrl+C` | 向终端发 `\x03`（中断正在跑的命令）；**不清当前输入行**（清行走 `Ctrl+U`） |
+| `Ctrl+T` | 切换 chat / passthrough（仅在 `❯` 提示符处生效） |
+| `Ctrl+]` | 从 passthrough 退出并 handback |
 | `Ctrl+D` | 空行时退出程序 |
+| `Ctrl+U` | 清空当前输入行（提案模式下取消提案） |
 | `Ctrl+L` | 清屏 |
 | `Esc` ×2 | 从 passthrough 退出 |
 
-> 注意：`readline` 会吞掉 `Ctrl+C`，必须挂 `SIGINT` 或在 `keypress` 事件里拦截。
+> 注意：`readline` 会吞掉 `Ctrl+C`，实现里挂了 `SIGINT`；本实现的 `Ctrl+C` 语义是「给终端发 SIGINT」，**不是**「清行」——清行用 `Ctrl+U`。
 
 ### 3.4 四档协作模式（运行时参数化）
 
@@ -162,7 +163,7 @@ Agent 想执行 `rm -rf ./build`，在 `propose` 模式下：
 ```
 ⚠ 待执行命令（propose 模式，需你确认）
   ❯ rm -rf ./build
-    [Enter] 执行   [直接编辑后 Enter] 改完执行   [Ctrl+C] 取消
+    [Enter] 执行   [直接编辑后 Enter] 改完执行   [Ctrl+U] 清行取消
 ```
 
 实现方式：`readline.question({ default: 'rm -rf ./build' })`——**用户按左右键就能改**。回车后：
@@ -229,10 +230,12 @@ src/ui/
 ## 7. M1 验收（CLI 版 Definition of Done）
 
 1. `/run "npm test"` 能在共享 PTY 里执行，输出块带 `exit code` 与耗时；
-2. `Ctrl+T` 接管后能操作 `vim`，`Ctrl+]` 交回，Agent 收到 `human_takeover` 事件；
+2. `Ctrl+T` 接管后能操作 `vim`，`Ctrl+]` 交回，事件流记录 `floor:preempted`（人接管）与 `floor:handback`；
 3. `propose` 模式下危险命令被预填、可编辑、回车放行，事件含 diff；
 4. `--mode observe` 下 Agent 无法 `submit`，尝试时被拦并记 `guard_block`；
 5. 上述 1–4 各有一条 e2e 文本快照测试。
+
+> 实现现状（M1 已验收）：1–4 已由**手工 26 用例**覆盖（`docs/13`），文本快照测试属 T9，尚未自动化（见 `docs/14`）。
 
 ---
 
@@ -253,11 +256,11 @@ Harness · mode=share · shell=pwsh · session=s_20261030_1201
 ● 有两个失败，我看看 src/auth.test.ts 的断言。
 
 > /take
-── 已接管（HUMAN）· Ctrl+] 交回 ──
+（清屏并回放终端内容；窗口标题变为「已接管 … · Ctrl+] 交还」）
 > npm test -- --runInBand        ← 你直接在同一个 shell 里敲
 ...
 > (Ctrl+])
-── 已交回（AGENT）──
+（窗口标题恢复；⚡ 你把控制权交还了）
 ⚡ 你在 12:03:41 接管并执行了 `npm test -- --runInBand`（exit 0）
 ● 你改成串行跑就过了，说明有测试相互污染。我把这个结论记下来了。
 ```

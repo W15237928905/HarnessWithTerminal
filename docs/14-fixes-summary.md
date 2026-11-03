@@ -14,6 +14,7 @@
 | 手工验收发现缺陷 | **10 个**，全部修复（其中 #2 为缓解，#9 是 #8 引入的回归） |
 | 单测 | **152 passed**（14 个文件），`tsc --noEmit` 0 错误 |
 | 已知风险（记录不修） | 1 条：`bash` 可读工作区外路径（§16.1，设计边界） |
+| 回归复测 | **3 / 3 通过**（A3 edit 直接成功、B4 拦后不绕、E1 `waiting_for_input=true`） |
 | 结论 | M1（「人接管终端 → Agent 知道并继续」）**可演示、可复现** |
 
 一句话：**这套测试不是走过场**——十个缺陷里有一半是「只靠单测永远发现不了」的行为层问题（终端字节流、控制权交接、模型反馈文案）。
@@ -124,3 +125,44 @@
    接管不是 UI 效果，而是有 seq 的可回放事实。
 3. **「失败模式是真实的」**：#2（字面规则可绕过）、#8/#10（PTY 坐标系）、#9（修一个带出另一个）
    ——这些比「全部通过」更能说明这套东西不是玩具。
+
+
+---
+
+## 8. 测试期间的全部改动（不止「修缺陷」）
+
+这一节按**类别**汇总，方便答辩时回答「测试周期里到底改了什么」。
+
+### 8.1 代码修复（10 条）
+
+见 §2 总表（`a75d9ac` → `72843fe`）。
+
+### 8.2 新增能力 / 行为调整（非缺陷驱动）
+
+| 改动 | 位置 | 原因 |
+|---|---|---|
+| 默认工作区 `sandbox/`、`--workspace=<dir>` | `src/index.ts`、`src/cli/repl.ts` | 防止 agent 改到自己的源码（自举风险） |
+| `npm run sandbox:reset`（`checkout + clean -fdx`） | `package.json` | 每个用例前可复现地回到基线 |
+| 接管提示改**窗口标题** + 光标对齐 | `src/cli/repl.ts`、`src/terminal/session.ts` | PTY 用绝对行号重绘，提示占行会导致退格错位（#10） |
+| `TerminalManager.resizeAll()`、`session.cols/rows/cursor()` | `terminal/manager.ts`、`terminal/session.ts` | PTY 尺寸跟随宿主窗口（#8），并提供接管对齐所需光标 |
+| 命令块显示 `reason=` | `src/cli/print.ts`、`src/cli/repl.ts` | 被拦时能直接看出 `guard:` / `floor:` / `mode:` 原因（#5） |
+| `/run` `/send` `/key` 后自动 handback | `src/cli/repl.ts` | 人操作完不交还，agent 会永久 blocked（#5） |
+| `/term` 列表：`*`=当前、`[default]`=默认、`last:`=上次命令 | `src/cli/repl.ts` | 避免把 id / 名字 / 标记互相误读 |
+| `onToolResult` 增加 `input` 参数 | `src/harness/loop.ts` | 一轮多工具调用时命令块要按调用配对（#4） |
+| propose/observe/guard 三类 block 文案分开 | `src/harness/tools.ts` | 让模型知道「被拦之后该干什么」（#2/#3） |
+| `waiting_for_input` 识别普通问句 | `src/terminal/state.ts` | `ask.js` 的 `你的名字？` 之前漏判（#7） |
+
+### 8.3 测试与测试资产
+
+- 单测 **141 → 152**（+11）：`tools` +4（CRLF）、`loop` +2（回调配对）、`state` +2（问句）、
+  `manager` +1（resize/cursor）、`ondata` +2（接管输出通道）；
+- 新增 `sandbox/`：`calc.js`（带 bug）、`calc.test.js`、`slow.js`（Ctrl+C 场景）、`ask.js`（等待输入）、
+  `notes.md`、`legacy/old-config.json`；
+- 新增 `docs/13-test-plan.md`（26 用例）与本文 `docs/14`；
+- 文档口径修正：D1 判定（窗口标题）、D6 判定（`write` 事件而非 `submit`）、G4 清行（Ctrl+U）、
+  A4（不渲染 `cwd=`）、`/term` 列语义、`Ctrl+C` 语义。
+
+### 8.4 仓库操作
+
+- 测试期间两次 `/term` 标记实验性提交（`9c15583`、`92779bf`）按最终选择移除，`master` 保留
+  `18b77a5`（`▶`=当前、`*`=默认），后续文档提交在其之上。

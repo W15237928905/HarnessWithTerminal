@@ -77,7 +77,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 68 个（含 4 条密钥安全回归） | ✅ |
+| 单元测试 152 个（含 4 条密钥安全回归） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -86,12 +86,14 @@ probe/
 | **事件流** — 带 seq 的事件、JSONL 落盘、可用 `--events` 导出 | ✅ |
 | **端到端：模型通过 bash 在共享 PTY 里干活** | ✅ |
 | **端到端：模型自己 create 终端 → 在里面跑 → kill 掉** | ✅ |
-| CLI 层（repl / input-router / 接管） | ⬜ |
+| CLI 层（repl / input-router / 接管 / 提案预填） | ✅ |
 | 控制权机制（floor）：租约 / 人强占 / 自动过期 / 事件进流 | ✅ |
 | **门面接线**：submit 自动申请控制权 + `BeforeSubmit` 钩子 + 人写入自动抢占 | ✅ |
 | 四档协作模式（delegate/share/propose/observe）| ✅ |
 | 危险命令规则（CommandGuard，20 条 + 改写建议） | ✅ |
 | CLI：REPL + `Ctrl+T` 接管 + 斜杠命令 + 提案预填 | ✅ |
+| **M1 验收：26 个端到端用例全过**（`docs/13` / `docs/14`） | ✅ |
+| 自动化 e2e 快照 + 架构测试（T9） | ⬜ |
 | MCP / Skill / Subagent | ⬜ |
 
 ## 已知平台坑

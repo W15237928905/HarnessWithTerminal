@@ -10,7 +10,7 @@
 | 里程碑 | 内容 | 预估工作日 | 可演示的产出 |
 |---|---|---|---|
 | **M0 ✅** | 终端层 + Harness 骨架 + 端到端 | 已完成 | `npm run term` / `npm run agent` |
-| **M1** | 协作内核（事件流 / 控制权 / 策略 / CLI） | ~11 | `agent` 交互式进入；`Ctrl+T` 接管；人接管后 agent 知道 |
+| **M1** ✅ | 协作内核（事件流 / 控制权 / 策略 / CLI） | ~11 | **验收完成**：`agent` 交互式进入；`Ctrl+T` 接管；人接管后 agent 知道（26 用例，`docs/13`/`docs/14`） |
 | **M2** | 能力扩展（Skill / MCP / env profile） | ~6 | 接一个真实 MCP server；skill 生效 |
 | **M3** | 持久化与多代理（resume / 压缩 / subagent / 回放） | ~6 | 断点续跑；子代理有自己的终端 |
 | **M4** | 打磨与演示（三剧本 / 指标 / 案例 / attach） | ~6 | 断网也能演；数据可出图 |
@@ -48,9 +48,12 @@
 | **T6** | ~~CLI 基础~~ **✅ 已完成** | `cli/print.ts`、`cli/prompt.ts` | — | 三类输出块；TTY 用 readline、非 TTY 用行切分器；提案预填 | 1d |
 | **T7** | ~~CLI 主循环~~ **✅ 已完成** | `cli/repl.ts` | T6 | 九个斜杠命令全部可用；`npm run dev` 可交互 | 1.5d |
 | **T8** | ~~接管~~ **✅ 已完成** | `cli/input-router.ts`、`cli/raw.ts` | T7,T3 | `Ctrl+T`/`/take` 进、`Ctrl+]` 出；退出自动 handback；字节直传 PTY | 1.5d |
-| **T9** | 集成验证 | `test/e2e/`、`test/arch.test.ts` | T1–T8 | 三个剧本各一条文本快照；架构测试（依赖方向 + PTY 唯一入口） | 1.5d |
+| **T9** | 集成验证（**部分完成**） | `test/e2e/`、`test/arch.test.ts` | T1–T8 | ✅ 手工 26 用例已全过（`docs/13`、`docs/14`）；⬜ 自动化文本快照 + 架构测试仍待做 | 1.5d |
 
 **M1 检查点（硬性）**：`AGENTS §12` 的 6 条验收全部通过才算过；不通过就砍 M2 的 MCP 保 M1。
+
+> **2026-11-03 状态**：M1 已通过手工验收（26/26 用例，10 个缺陷修复，3 项回归复测通过），
+> 详见 [`docs/14-fixes-summary.md`](14-fixes-summary.md)。下一步是 T9 自动化收口，然后进 M2。
 
 ---
 
