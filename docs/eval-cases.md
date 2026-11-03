@@ -61,7 +61,7 @@
 6. **模式只约束「终端提交」，不约束工具面**（实测确认）：`read` / `write` / `edit` / MCP 工具在
    `propose` / `observe` 下**照样执行**——所以 `tool-loop` 四档都完成、`fix-bug` 的 `edit` 在 observe 下也生效。
    这解释了为什么 propose/observe 是「部分完成」而不是「完全没做成」。若要收紧，需把 Policy 钩子前移到工具层
-   （M5 候选，**本次不做**）。
+   （M5 候选，**本次不做**）。设计讨论与「正确做法（声明层过滤）」见 `docs/harness/28-tool-pipeline.md §7`。
 
 ## 5. 一句话结论（实测）
 

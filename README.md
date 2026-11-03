@@ -160,6 +160,6 @@ probe/
 - [25 M3 交接摘要（一页）](docs/handoff/25-m3-handoff.md)
 - [26 M4 开工文档（交付层）](docs/handoff/26-m4-kickoff.md)
 - [27 演示自检清单](docs/testing/27-demo-checklist.md)
+- [28 工具供给与工具管控](docs/harness/28-tool-pipeline.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
-- [27 演示自检清单](docs/testing/27-demo-checklist.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
