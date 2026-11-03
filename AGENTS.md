@@ -17,7 +17,7 @@
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 202 个测试，应全绿
+npm test                          # 216 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -67,9 +67,10 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort /skill`、`Ctrl+T` 接管、提案预填 |
 | Skill | `src/harness/capability/skill.ts` | ✅ **T10**：扫描 `<workspace>/.harness/skills/`（`SKILL.md` 优先、单 `.md` 回退）→ 系统提示只列「名字+描述+路径」；正文/代码/资源由模型用 `read` / `bash` 自己用；`/skill` 可列可看 |
 | MCP | `src/harness/capability/mcp.ts` | ✅ **T11**：手写 stdio JSON-RPC client（initialize → tools/list → tools/call、分页、超时、崩溃摘除、大结果落盘）；工具名 `mcp__<server>__<tool>` 动态并入工具面；`/mcp` 可看状态 / 重连 / 看 stderr；fixture server 兼作演示与测试 |
+| 能力注册表 | `src/harness/capability/registry.ts` | ✅ **T12**：工具面的**唯一组装点**（内置 + MCP）与**唯一裁决点**（`ask` 名单走 `policy.confirmTool`，fail-closed）；权限靠包装 `ToolDef` 实现，**`loop.ts` 一行未改**；`/tools` 可看来源 |
 | Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 202 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill、skill、MCP 工具）。
+**最近验证**：`npm test` → 216 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（多终端 / skill / MCP 工具 / MCP ask 拦截）。
 
 ---
 

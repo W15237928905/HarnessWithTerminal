@@ -16,6 +16,7 @@ import { buildSystemPrompt, runAgent } from '../src/harness/loop.js';
 import { ALL_TOOLS } from '../src/harness/tools.js';
 import { SkillRegistry } from '../src/harness/capability/skill.js';
 import { McpManager, loadMcpConfig } from '../src/harness/capability/mcp.js';
+import { CapabilityRegistry } from '../src/harness/capability/registry.js';
 import { TerminalManager } from '../src/terminal/manager.js';
 import { Policy, type Mode } from '../src/harness/policy.js';
 
@@ -91,7 +92,15 @@ async function main(): Promise<void> {
     workspace: WORKSPACE,
     logDir: join(WORKSPACE, '.harness', 'logs'),
   });
-  const mcpStatuses = await mcp.init();
+  // 一次性 demo 没有交互通道：MCP 的 ask 名单一律按拒绝处理（与 CLI 的 delegate 语义一致）
+  const registry = new CapabilityRegistry({
+    builtin: ALL_TOOLS,
+    skills,
+    mcp,
+    askHuman: () => 'block' as const,
+    onGuard: (info) => console.log(`${RED}⚠ 已拦下工具调用 ${info.tool}${RESET} ${DIM}${info.reason}${RESET}`),
+  });
+  const mcpStatuses = await registry.init();
   const system = buildSystemPrompt({
     cwd: WORKSPACE,
     shell: first.shell.file,
@@ -116,7 +125,7 @@ async function main(): Promise<void> {
       provider,
       system,
       prompt: PROMPT,
-      tools: [...ALL_TOOLS, ...mcp.tools()],
+      tools: registry.list(),
       ctx: { cwd: WORKSPACE, terminals, logDir: '.harness/logs' },
       maxTurns: 20,
       callbacks: {
@@ -158,7 +167,7 @@ async function main(): Promise<void> {
     console.log(`${DIM}管理器事件：${terminals.events.lastSeq} 条${RESET}`);
     if (WANT_EVENTS) console.log(`${DIM}事件已落盘：${EVENT_DIR}/*.jsonl${RESET}`);
   } finally {
-    await mcp.close().catch(() => {});
+    await registry.close().catch(() => {});
     await terminals.killAll();
   }
 }

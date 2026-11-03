@@ -29,6 +29,8 @@ export type CapabilitySource = 'builtin' | `mcp:${string}`;
 /** 注册表对外暴露的工具：内置的 + MCP 的，都带来源标记。 */
 export interface CapabilityTool extends ToolDef {
   source: CapabilitySource;
+  /** MCP 工具：原始 server / tool 名（权限判断与调试用；内置工具没有这个字段） */
+  mcp?: { server: string; tool: string };
 }
 
 // ───────────────────────── MCP ─────────────────────────

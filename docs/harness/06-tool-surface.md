@@ -225,7 +225,7 @@ Skill 的本质是「一段在特定场景该被读到的说明」，不是「�
 
 MCP 进来的工具按 `server__tool` 命名动态注册，不占「我们的 4 个工具」名额。
 
-关键是**权限与提示要统一**：MCP 工具和内置工具走同一个注册中心、同一套策略。答辩时可以说：「我的工具面是 4 个，但可扩展——MCP 工具会动态进入同一个注册中心，受同一套权限管辖」。
+关键是**权限与提示要统一**：MCP 工具和内置工具走同一个注册中心、同一套策略。答辩时可以说：「我的工具面是 5 个，但可扩展——MCP 工具会动态进入同一个注册中心，受同一套权限管辖」。
 
 ### 6.1 实现要点（T11）
 
@@ -237,6 +237,7 @@ MCP 进来的工具按 `server__tool` 命名动态注册，不占「我们的 4 
 | 最小协议集 | `initialize` → `notifications/initialized` → `tools/list`（跟 `nextCursor`，≤10 页）→ `tools/call`；`notifications/tools/list_changed` 时重列 |
 | 明确不做 | resources / prompts / sampling / roots / elicitation / HTTP 传输 / OAuth / cancellation / progress；server 反向请求一律回 `-32601` |
 | 工具命名 | `mcp__<server>__<tool>`，清洗到 `[A-Za-z0-9_-]`、≤64 字符；**前缀保证绝不与内置 5 个撞名** |
+| 权限 | 工具面由 `capability/registry.ts` **单一组装**；`ask` 名单里的工具在外面包一层确认（`policy.confirmTool`）：`share` 问人、`delegate`/`propose`/`observe` 直接拦、**没有交互通道一律拒绝**（fail-closed）。权限是装饰器，所以 `loop.ts` 一行不用改 |
 | 信任模型 | `trust` 默认 **false**（fail-closed）：没声明信任的 server 连都不连 |
 | 结果 | text 块拼接；**图片/音频只留占位**（base64 不进上下文）；超 8KB 落 `.harness/logs/`，返回值给路径，模型用 `read` 回看 |
 | 子进程 env | **最小白名单 + 配置 `env`**，绝不 `{...process.env}`（否则可能把 API key 交给第三方 server） |

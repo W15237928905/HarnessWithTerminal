@@ -660,6 +660,11 @@ export class McpManager {
     return [...client.stderrTail(), ...client.noiseTail()];
   }
 
+  /** 某个 server 里「需要人确认」的工具名（原始名，来自配置的 `ask` 名单）。 */
+  askList(server: string): string[] {
+    return [...(this.opts.servers[server]?.ask ?? [])];
+  }
+
   /** server 声明的 `instructions`，拼成系统提示里的一段（没有则空串）。 */
   instructionsText(): string {
     const lines: string[] = [];
@@ -750,6 +755,7 @@ export class McpManager {
               ? (tool.inputSchema as Record<string, unknown>)
               : { type: 'object' },
           source: `mcp:${name}`,
+          mcp: { server: name, tool: tool.name },
           run: async (input, _ctx) => {
             const args =
               input !== null && typeof input === 'object' ? (input as Record<string, unknown>) : {};

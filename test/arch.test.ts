@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { ALL_TOOLS } from '../src/harness/tools.js';
+import { makeToolName } from '../src/harness/capability/mcp.js';
 
 /**
  * 架构护栏（T9）——把 `AGENTS.md §5` 的不变量变成可执行的断言。
@@ -122,5 +123,31 @@ describe('架构不变量（AGENTS §5）', () => {
 
   it('工具面固定为 5 个且顺序稳定（加第 6 个需先改 docs/06）', () => {
     expect(ALL_TOOLS.map((t) => t.name)).toEqual(['read', 'write', 'edit', 'bash', 'terminal']);
+  });
+
+  // ── M2 / T12：能力面的三条护栏 ──────────────────────
+
+  it('MCP 工具只由 capability/registry.ts 组装进工具面', () => {
+    const offenders = FILES.filter((f) => f.rel !== 'src/harness/capability/registry.ts')
+      .filter((f) => /mcp\.tools\(/.test(sourceOf(f.abs)))
+      .map((f) => f.rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it('内置工具不使用保留前缀 mcp__；MCP 工具名统一由 makeToolName 生成', () => {
+    expect(ALL_TOOLS.filter((t) => t.name.startsWith('mcp__'))).toEqual([]);
+    const name = makeToolName('demo', 'write_file');
+    expect(name.startsWith('mcp__')).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(64);
+    // `mcp__` 这个前缀的字面量只允许出现在 mcp.ts（命名单一来源）
+    const offenders = filesMatching(/['"`]mcp__/).filter((f) => f !== 'src/harness/capability/mcp.ts');
+    expect(offenders).toEqual([]);
+  });
+
+  it('capability 层不依赖 cli，也不碰 PTY 实现', () => {
+    const bad = FILES.filter((f) => f.rel.startsWith('src/harness/capability/'))
+      .filter((f) => f.imports.some((i) => /\/cli\/|\/terminal\/pty/.test(resolveSpec(f.abs, i))))
+      .map((f) => f.rel);
+    expect(bad).toEqual([]);
   });
 });

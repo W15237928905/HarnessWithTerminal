@@ -15,6 +15,7 @@ import { buildSystemPrompt, runAgent } from '../harness/loop.js';
 import { ALL_TOOLS, resolveKeySequence } from '../harness/tools.js';
 import { SkillRegistry } from '../harness/capability/skill.js';
 import { McpManager, loadMcpConfig } from '../harness/capability/mcp.js';
+import { CapabilityRegistry } from '../harness/capability/registry.js';
 import { Policy, MODE_PROFILES, type Mode } from '../harness/policy.js';
 import { TerminalManager } from '../terminal/manager.js';
 import type { TerminalSession } from '../terminal/session.js';
@@ -32,6 +33,7 @@ const HELP = [
   '  /term [id]      列出终端 / 切换当前终端',
   '  /skill [name]   列出可用技能；给名字则打印该技能正文',
   '  /mcp [restart|stderr <name>]  查看 MCP server 状态 / 重连 / 看它的 stderr',
+  '  /tools          列出当前生效的工具面（内置 / mcp 来源）',
   '  /mode [name]    查看或切换协作模式（delegate/share/propose/observe）',
   '  /send <文本>     向当前终端键入文本（不回车）',
   '  /key <name>     发送特殊键（ctrl+c / enter / tab / up / down …）',
@@ -89,7 +91,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     onWarn: (m) => out.warn(`skill: ${m}`),
   });
 
-  // MCP：client 在这里连上（每个 server 一个子进程），工具动态并入工具面（T12 会接上权限通道）。
+  // MCP：client 在这里连上（每个 server 一个子进程）；工具由 registry 统一组装（见下）。
   const mcpCfg = loadMcpConfig(workspace);
   for (const w of mcpCfg.warnings) out.warn(`mcp: ${w}`);
   const mcp = new McpManager({
@@ -98,7 +100,6 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     logDir: join(workspace, '.harness', 'logs'),
     onWarn: (m) => out.warn(`mcp: ${m}`),
   });
-  const mcpStatuses = await mcp.init();
 
   let pendingProposal: { text: string; reason: string } | undefined;
   const policy = new Policy({
@@ -116,6 +117,16 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
       return ans.kind === 'line' && /^y(es)?$/i.test(ans.value.trim()) ? 'allow' : 'block';
     },
   });
+
+  // 工具面的**唯一组装点**：内置 5 个 + MCP 动态工具，且 MCP 的 `ask` 名单走 policy（同一套确认通道）。
+  const registry = new CapabilityRegistry({
+    builtin: ALL_TOOLS,
+    skills,
+    mcp,
+    askHuman: (r) => policy.confirmTool({ tool: r.tool, reason: r.reason }),
+    onGuard: (info) => out.warn(`已拦截工具调用：${info.tool}（${info.reason}）`),
+  });
+  const mcpStatuses = await registry.init();
 
   // 宿主窗口真实尺寸：PTY 必须与之一致，否则 ConPTY 的退格/擦除会按 120 列坐标系错位（缺陷 #8）
   const hostCols = (): number => process.stdout.columns ?? 120;
@@ -244,7 +255,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
       }),
       prompt: text,
       messages: history,
-      tools: [...ALL_TOOLS, ...mcp.tools()],
+      tools: registry.list(),
       ctx: { cwd: workspace, terminals, logDir: join(workspace, '.harness', 'logs') },
       maxTurns: opts.maxTurns ?? 24,
       callbacks: {
@@ -408,6 +419,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           }
           try {
             const st = await mcp.restart(name);
+            registry.refresh();
             if (st.state === 'connected') out.event(`mcp ${name} 已重连，${st.tools} 个工具`);
             else out.warn(`mcp ${name} 仍不可用：${st.error}`);
           } catch (e) {
@@ -427,6 +439,24 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           return true;
         }
         out.error(`未知子命令：${sub}`);
+        return true;
+      }
+      case '/tools': {
+        const st = registry.status();
+        out.info(`当前工具面：${st.tools.length} 个`);
+        for (const t of st.tools) out.info(`  ${t.source === 'builtin' ? '内置 ' : 'mcp  '} ${t.name}`);
+        if (st.mcp.length > 0) {
+          out.info('MCP server：');
+          for (const s of st.mcp) {
+            out.info(
+              s.state === 'connected'
+                ? `  ${s.name}: connected · ${s.tools} 个工具`
+                : `  ${s.name}: ${s.state} · ${s.error}`,
+            );
+          }
+        }
+        if (st.skills.length > 0) out.info(`技能（不占工具面）：${st.skills.join(', ')}`);
+        out.info('MCP 的 ask 名单里的工具，在 share 模式会先问你；delegate/observe 直接拦。');
         return true;
       }
       case '/screen': {
@@ -542,7 +572,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     if (router.currentMode === 'passthrough') router.exit();
     process.stdout.removeListener('resize', onHostResize);
     closePrompt();
-    await mcp.close();
+    await registry.close();
     await terminals.killAll();
     out.info('已退出。');
   }

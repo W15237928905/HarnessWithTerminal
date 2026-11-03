@@ -77,7 +77,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 202 个（含架构不变量 8 条 + 三剧本 e2e 4 条 + skill 17 + mcp 21） | ✅ |
+| 单元测试 216 个（含架构不变量 11 条 + 三剧本 e2e 4 条 + skill 17 + mcp 21 + registry 11） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -96,6 +96,7 @@ probe/
 | 自动化 e2e + 架构测试（T9） | ✅ |
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
+| **能力注册表**（内置 + MCP 单一组装；MCP `ask` 名单走同一确认通道；`/tools` 看来源） | ✅ |
 | Subagent | ⬜ |
 
 ## 已知平台坑

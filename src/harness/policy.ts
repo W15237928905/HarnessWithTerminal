@@ -171,4 +171,37 @@ export class Policy {
     this.onGuardEvent?.({ action: 'rewrite', reason: '用户改写', text: req.text });
     return { action: 'rewrite', text: verdict.rewrite };
   }
+
+  /**
+   * 非终端工具的确认通道（M2 / T12：MCP 的 `ask` 名单走这里）。
+   *
+   * 语义与终端 danger 保持一致，**fail-closed**：
+   *  - `share`（dangerPolicy=ask）→ 问人；
+   *  - 其它模式（delegate / propose / observe）→ 直接拦，不打扰人；
+   *  - 没有 askHuman（非交互环境）→ 拦。
+   *
+   * 工具调用没有「改写」这一档，`{rewrite}` 一律按 block 处理。
+   */
+  async confirmTool(req: { tool: string; reason?: string }): Promise<'allow' | 'block'> {
+    const profile = this.profile;
+    const reason = req.reason ?? `工具调用需要确认（${req.tool}）`;
+
+    if (profile.dangerPolicy !== 'ask') {
+      this.onGuardEvent?.({ action: 'block', reason: `mode:${this.currentMode}（当前模式不询问工具调用）`, text: req.tool });
+      return 'block';
+    }
+    if (!this.askHuman) {
+      this.onGuardEvent?.({ action: 'block', reason: '无人可询问，按拒绝处理', text: req.tool });
+      return 'block';
+    }
+    try {
+      const verdict = await this.askHuman({ text: req.tool, reason });
+      if (verdict === 'allow') return 'allow';
+      this.onGuardEvent?.({ action: 'block', reason: '用户拒绝', text: req.tool });
+      return 'block';
+    } catch {
+      this.onGuardEvent?.({ action: 'block', reason: '询问失败，按拒绝处理', text: req.tool });
+      return 'block';
+    }
+  }
 }
