@@ -15,7 +15,7 @@
 **M2 验收完成**：14 个手工用例全过（见 `docs/testing/20-m2-test-plan.md`），产品缺陷 0。
 **M3 验收完成**：9 个手工用例全过（见 `docs/testing/24-m3-test-plan.md`），修 2 个集成缺陷（D1 压缩泄漏、D2 reset 删录像）；当时 256 单测。
 **M4（交付层）已完成 T18/T19/T20**：`npm run check` / `demo:check` / `metrics` / `eval`，**当前 261 单测 / 25 个测试文件**；
-**T21 attach 已砍**；**T22 文档收口进行中，`m4-accepted` 尚未打**（交接见 `docs/handoff/29-m4-handoff.md`）。
+**T21 attach 已砍**；**M4 验收完成（tag `m4-accepted`；D1 五剧本×3 跳过）**（交接见 `docs/handoff/29-m4-handoff.md`）。
 
 **立刻验证环境（四条命令；更省事的一条 `npm run check` 见 §4，但不含真实模型；怎么读见 `docs/16`）**：
 
@@ -283,7 +283,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 
 **M4（交付层，2026-11-03）**：**T18/T19/T20 已完成**——T18 一键检查（`npm run check` + `npm run demo:check`）、
 T19 离线指标（`npm run metrics`，CSV 口径见 `docs/handoff/26 §4`）、T20 12 组案例走查（`npm run eval`，产出 `docs/eval-cases.md`）；
-**T21 attach 已决定不做**；**T22 文档收口进行中，`m4-accepted` 尚未打**。
+**T21 attach 已决定不做**；**T22 已完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
 **已知边界（论文「局限」）**：人类动作语义回流（G2）**未实现**——接管/交还/人输入进事件流但不自动注入下一轮上下文，
 agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6`）；四档模式只管 `bash` 提交，工具面不受约束（`28 §6`）。
 契约见 `docs/handoff/26-m4-kickoff.md`，交接见 `docs/handoff/29-m4-handoff.md`，任务表见 `docs/handoff/10-roadmap.md §5`。
@@ -368,7 +368,7 @@ agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/architecture/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/usage/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. **M4 交付层 T18–T20 已完成**（T21 砍、T22 收口中）；下一步 M5（论文与答辩），先读 `docs/handoff/29-m4-handoff.md` 与 `docs/handoff/10-roadmap.md §6`。
+4. **M4 已验收**（T18–T20 交付、T21 砍、T22 完成；tag `m4-accepted`；D1 跳过）；下一步 M5（论文与答辩），先读 `docs/handoff/29-m4-handoff.md` 与 `docs/handoff/10-roadmap.md §6`。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。

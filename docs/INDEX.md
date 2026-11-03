@@ -110,7 +110,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [23 录制回放详解](harness/23-record-replay.md) | **T17 详解**：目的、数据格式、代码逐段读法、CLI 用法、设计取舍、限制、答辩 30 秒讲法 | 要改录制回放 / 答辩被问「断网怎么办」 | ✅ 有效 |
 | [24 M3 测试计划](testing/24-m3-test-plan.md) | **M3 手工验收**：9 个用例（记忆跨进程/跨 reset / 长会话 / 子代理隔离 / 录制回放）、判定口径与失败上报、D1/D2 缺陷与验收结论 | M3 验收 / 答辩前自查 | ✅ 有效 |
 | [25 M3 交接摘要](handoff/25-m3-handoff.md) | **M3 压缩交接（一页）**：交付 T14–T17、6 条不可破坏语义、4 个新坑、质量数据、M4 起点 | 换上下文 / 开 M4 前 | ✅ 有效 |
-| [26 M4 开工文档](handoff/26-m4-kickoff.md) | **M4 交付层契约**：T18 一键检查 / T19 离线指标 / T20 案例走查 / T21 砍 / T22 收口；指标口径固定 | 动 M4 之前 | ✅ 有效（T18–T20 已完成，T22 收口中） |
+| [26 M4 开工文档](handoff/26-m4-kickoff.md) | **M4 交付层契约**：T18 一键检查 / T19 离线指标 / T20 案例走查 / T21 砍 / T22 收口；指标口径固定 | 动 M4 之前 | ✅ 有效（M4 已验收，`m4-accepted`） |
 | [27 演示自检清单](testing/27-demo-checklist.md) | **演示路径自检**：`npm run demo:check` 5 marker + 人工五剧本 ×3 记录表 | 答辩前 / 改完代码 | ✅ 有效 |
 | [案例走查](eval-cases.md) | **T20**：3 任务 × 4 模式 = 12 组协议、结果表、已知偏差 | 写论文评估章 | ✅ 有效 |
 | [28 工具供给与管控](harness/28-tool-pipeline.md) | **工具全链路（带行号）**：ToolDef → registry → specs → loop → run；模式只管 bash；工具级权限的设计方向（声明层过滤）+ 现状矩阵 | 答辩「工具怎么给」「observe 为何能改文件」 | ✅ 有效 |
@@ -163,6 +163,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.7 | 「M4 交付层」 | T18 `npm run check` / `npm run demo:check`（5 marker）；T19 离线指标 `npm run metrics` + CSV；T20 `npm run eval` 12 组；T21 attach 砍；单测 256→260 |
 | v1.8 | 「T22 文档收口」 | 三份入口文档去重 + 删过期：AGENTS 补 11 号 env 与 29 号交接、入口基线统一 260/25；README 目录树与平台坑改为指针、补 M4 状态；本页接 29、修 attach 残留承诺、漂移表与变更史登记；三处 16 号标签同步为「一键 + 三条基础」 |
 | v1.9 | 「M4 验收发现」 | 修复 E3 边界：`terminal create` 的 `cwd` 越界从「可执行」改为**拒绝**（+1 回归，单测 260→261）；eval 识别无效样本；run-tests 技能命令修正；G2 边界写入三处入口文档 |
+| v1.10 | 「M4 验收完成」 | 30 号 9 条验收：A1/A2/B1/C1/E1/F1/F2 通过、D1 跳过（用户选择）、E3 修复后回归；单测 261；tag m4-accepted |
 
 ---
 
@@ -190,7 +191,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 - **M2 已验收**（14 用例 + tag `m2-accepted`）；
 - **M3 已验收**（9 用例 + tag `m3-accepted`，修 D1/D2；当时 256 单测）；
 - **M4 交付层**：T18–T20 已完成（`npm run check` / `demo:check` / `metrics` / `eval`，当前 **261 单测 / 25 文件**），
-  **T21 attach 已决定不做**，**T22 文档收口进行中，`m4-accepted` 尚未打**；
+  **T21 attach 已决定不做**，**T22 完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**；
 - **已知边界**：人类动作语义回流（G2）**未实现**（事件流记录 ≠ 自动注入上下文；agent 靠 `blocked`/`terminal read` 感知）；
   四档模式只管 `bash`、工具面不受约束——详见 `29 §5`、`28 §6`；
 - 下一步 **M5：论文与答辩**（T23–T26，见 `handoff/10-roadmap.md §6`）。

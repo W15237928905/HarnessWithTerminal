@@ -17,7 +17,7 @@
 ```
 
 **当前基线**：M1 已冻结、M2–M3 已验收（tag `m1-accepted` / `m2-accepted` / `m3-accepted`）；M4 交付层 T18–T20 已完成
-（261 单测 / 25 文件），T21 attach 已砍，T22 文档收口中，**`m4-accepted` 尚未打**。
+（261 单测 / 25 文件），T21 attach 已砍，**T22 完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
 详见 [AGENTS.md](AGENTS.md) §12 与 [docs/handoff/29-m4-handoff.md](docs/handoff/29-m4-handoff.md)。
 
 ## 快速开始
@@ -91,7 +91,7 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 | **M3 验收：9 个手工用例全过**（过程中修 2 个集成缺陷 D1/D2，`docs/testing/24`） | ✅ |
 | **M4 T18/T19/T20**：一键检查 `npm run check`、离线指标 CSV（`npm run metrics`）、12 组案例走查（`npm run eval`） | ✅ |
 | **M4 T21**：attach 客户端 | ❌ 已决定不做（成本高且破坏「一个 TTY 一个 stdin」的可验证性） |
-| **M4 T22**：文档收口 | 🔄 进行中；`m4-accepted` 尚未打 |
+| **M4 T22**：文档收口 | ✅ 完成；**M4 验收完成（`m4-accepted`；D1 跳过）** |
 | 自动化 e2e + 架构测试（T9） | ✅ |
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
@@ -105,7 +105,8 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 1. **四档模式只约束终端提交**（`session.submit`），不约束 `read/write/edit/terminal/MCP` 工具面——
    `observe` 模式下仍可用工具改文件。工具级权限 M4 明确不做；若将来做，方向是**声明层过滤工具列表**
    （模型看不到 = 访问不到），见 [28 工具供给 §7](docs/harness/28-tool-pipeline.md)。
-2. `terminal create` 的 `cwd` 已在工作区内校验（越界拒绝）；`bash` 本身仍不是 OS 沙箱（`cd ..` 只受 guard 询问）；`resolveInside` 是字符串校验，
+2. `terminal create` 的 `cwd` 已在工作区内校验（越界拒绝）；但 `bash` 本身**不是 OS 沙箱**——
+   `cd ..` / `Set-Location C:\` 不在 guard 规则内（只有「输出重定向到工作区外」会被拦/问）；`resolveInside` 是字符串校验，
    不解析 symlink / junction。
 3. 记忆按**工作区**隔离（换 `--dir=` 就换一份记忆）；压缩只影响喂给模型的那份，对屏幕不可见。
 4. `--replay` 只替换模型，**工具仍真执行**（录像里的写/删会真的发生，回放前先 `npm run sandbox:reset`）；

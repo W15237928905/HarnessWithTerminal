@@ -51,10 +51,12 @@ npm run dev
 
 - 默认工作区是 `sandbox/`：一个带 bug 的小项目，随便折腾，坏了 `npm run sandbox:reset`。
 - `read / write / edit` **只能**在工作区内读写（越界直接拒绝）。
-- shell 的 cwd 也在工作区；但 **bash 不是 OS 级沙箱**，理论上仍能访问外面——`guard` 会对 `cd ..`、绝对路径重定向做询问，但拦不住刻意为之。
+- shell 的 cwd 初始在工作区；但 **bash 不是 OS 级沙箱**——没有 `cd` 规则，写全路径就能访问工作区外
+  （`guard` 只会拦「把输出重定向到工作区外的绝对/上级路径」这类明显动作，拦不住刻意为之）。
 - 想换工作区：`npm run dev -- --dir=E:\my-project`。
 - 把工作区指到项目根（`--dir=.`）会打印警告：agent 可能改到自己的源码。
-- 已知边界：`terminal create` 的 `cwd` 没有做工作区校验（可以在工作区外起 shell，但 agent 提交命令仍受策略/模式管）；
+- 已知边界：`terminal create` 的 `cwd` 已做工作区校验（M4/E3 修复，越界拒绝）；但 `bash` 仍可用
+  `Set-Location C:\` 之类离开工作区——见上一条「bash 不是沙箱」。
   另外四档模式**只约束终端提交**，不约束 `read/write/edit`/MCP 工具面（矩阵见 `docs/harness/28 §6`）。
 - **记忆与工作区绑定**：换 `--dir` = 换一份会话记忆；`sandbox:reset` 不会删记忆与录像。
 
