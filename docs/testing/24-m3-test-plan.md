@@ -317,6 +317,7 @@ npm run term               # 应仍 detectedBy=osc
 | # | 发现于 | 现象 | 根因 | 影响 | 状态 |
 |---|---|---|---|---|---|
 | **D1** | F1 | 长会话后**落盘的 messages 是被压缩过的**：`turn16=64 条` → `turn17=42 条`（首条是「已省略 24 条较早的对话」），之后每轮都在这个被截断的基底上追加；`--resume` 会丢早期轮次 | `repl.ts runTurn`：`history = result.messages` 与 `store.appendTurn(sessionId, result.messages)` 用的都是「以压缩数组为基底」的结果（`loop.ts` 在 `opts.messages` 后追加），违反 D9「落盘永远是完整历史」 | **medium**：不影响 F1 判定口径（只看「不炸」），但 `--resume` 在长会话后丢历史；且注入提示语「完整历史保存在 .harness/sessions/ 里」在 resume 路径下不成立 | 待修（9 条跑完后） |
+| **D2** | H2/H3 | `sandbox:reset` 把 `sandbox/.harness/records/` 一起删了 → **「录一次 → reset 现场 → 回放」的标准流程跑不通**，`--replay` 报「找不到录像文件」 | `package.json` 的 `sandbox:reset` 只排除 `sessions`，没排除 `records` | **medium**：答辩断网演示的标准流程失效；H3 的「reset 后回放验证副作用」无法按文档步骤执行 | 待修（9 条跑完后，加第二个 `-e`） |
 
 **修法（diff 级，约 3 行，`runTurn` 内）**
 
@@ -332,3 +333,13 @@ store.appendTurn(sessionId, history);                    // 落盘 = 全量快�
 **修复后要补一条单测**：REPL 层「压缩后 appendTurn 仍是完整快照」（现有 `context.test.ts` 只测纯函数，254 全绿没拦住）。
 
 > 另一个非缺陷：F1 中途出现过一次 `fetch failed`，属 DeepSeek 网关网络抖动（REPL 打印「这一轮失败」后继续可用），与压缩无关。
+
+**D2 的修法（已在小 git 仓库验证）**
+
+```jsonc
+// package.json
+"sandbox:reset": "git checkout -- sandbox && git clean -fdx sandbox -e sandbox/.harness/sessions -e sandbox/.harness/records"
+```
+
+`git clean` 支持多个 `-e`；加第二个排除后 dry-run 不再列出 `records/`，实际执行后 sessions 与 records 都保留。
+**修复后回归**：`录一段 → reset → replay` 必须能跑通（并把它写进 `docs/harness/23 §5` 的标准流程）。
