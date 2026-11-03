@@ -30,3 +30,30 @@ export type CapabilitySource = 'builtin' | `mcp:${string}`;
 export interface CapabilityTool extends ToolDef {
   source: CapabilitySource;
 }
+
+// ───────────────────────── MCP ─────────────────────────
+
+/**
+ * `.harness/mcp.json` 里一个 server 的声明。
+ * **人写的配置就是授权书**：没写 `trust: true` 的一律不注册（fail-closed，决策 D7）。
+ */
+export interface McpServerConfig {
+  /** `"node"` 视为 `process.execPath`（避免 Windows 上 PATH/`.cmd` 问题） */
+  command: string;
+  args?: string[];
+  /** 子进程 cwd，默认 = workspace */
+  cwd?: string;
+  /** 追加/覆盖到最小白名单 env 之上 */
+  env?: Record<string, string>;
+  /** 默认 false：不信任的 server 连都不连 */
+  trust?: boolean;
+  /** 需要人确认的工具名（原始名，不含 `mcp__` 前缀），由 registry 走 policy */
+  ask?: string[];
+  /** tools/call 超时，默认 30000 */
+  timeoutMs?: number;
+}
+
+export type McpStatus =
+  | { name: string; state: 'connected'; tools: number; serverInfo?: string }
+  | { name: string; state: 'failed' | 'dead'; error: string };
+

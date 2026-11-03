@@ -137,6 +137,11 @@ export function buildSystemPrompt(info: {
    * 空串 = 没有技能，段落整块不出现——不要让系统提示里留一个空标题。
    */
   skillsText?: string;
+  /**
+   * 已渲染好的「外部工具服务器（MCP）说明」段落；空串 = 不出现。
+   * 内容来自 server 自己在 initialize 里声明的 `instructions`。
+   */
+  mcpText?: string;
 }): string {
   return [
     '你是一个终端原生（terminal-native）的编程助手。',
@@ -152,6 +157,7 @@ export function buildSystemPrompt(info: {
     ...(info.skillsText !== undefined && info.skillsText.trim() !== ''
       ? ['', info.skillsText.trim()]
       : []),
+    ...(info.mcpText !== undefined && info.mcpText.trim() !== '' ? ['', info.mcpText.trim()] : []),
     '',
     '## 关于终端的重要事实',
     '1. 终端是**有状态的资源**：默认终端跨调用保持 cwd 与环境变量，不要写 `cd xxx && ...`。',

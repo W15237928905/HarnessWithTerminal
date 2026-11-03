@@ -227,6 +227,24 @@ MCP 进来的工具按 `server__tool` 命名动态注册，不占「我们的 4 
 
 关键是**权限与提示要统一**：MCP 工具和内置工具走同一个注册中心、同一套策略。答辩时可以说：「我的工具面是 4 个，但可扩展——MCP 工具会动态进入同一个注册中心，受同一套权限管辖」。
 
+### 6.1 实现要点（T11）
+
+三个角色别混：**host**（我们的 harness 进程，M1 已有）/ **client**（`capability/mcp.ts`，每个 server 一条 1:1 的 stdio 连接）/ **server**（外部进程，我们只写演示用的 fixture）。
+
+| 项 | 约定 |
+|---|---|
+| 传输 | **stdio + 换行分隔的 JSON-RPC 2.0**（不是 LSP 的 `Content-Length`） |
+| 最小协议集 | `initialize` → `notifications/initialized` → `tools/list`（跟 `nextCursor`，≤10 页）→ `tools/call`；`notifications/tools/list_changed` 时重列 |
+| 明确不做 | resources / prompts / sampling / roots / elicitation / HTTP 传输 / OAuth / cancellation / progress；server 反向请求一律回 `-32601` |
+| 工具命名 | `mcp__<server>__<tool>`，清洗到 `[A-Za-z0-9_-]`、≤64 字符；**前缀保证绝不与内置 5 个撞名** |
+| 信任模型 | `trust` 默认 **false**（fail-closed）：没声明信任的 server 连都不连 |
+| 结果 | text 块拼接；**图片/音频只留占位**（base64 不进上下文）；超 8KB 落 `.harness/logs/`，返回值给路径，模型用 `read` 回看 |
+| 子进程 env | **最小白名单 + 配置 `env`**，绝不 `{...process.env}`（否则可能把 API key 交给第三方 server） |
+| Windows | `command:"node"` → `process.execPath`；`.cmd`/`.bat` 走 `cmd.exe /d /s /c`（Node ≥18.20 不能直接 spawn）；`args` 里相对路径按启动目录解析 |
+| 失败 | 超时只失败该次调用；server 退出 → 工具从工具面摘除、状态 dead、`/mcp restart` 可重连 |
+
+**演示与测试共用一个 server**：`scripts/mcp-demo-server.mjs`（6 个工具，含 `sleep` 测超时、`crash` 测崩溃恢复、`big_output` 测截断）。现场断网也能演——这正是「不把验收押在第三方 server 上」的原因。
+
 ---
 
 ## 7. `task`：唯一的第 5 个工具

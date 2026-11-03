@@ -14,6 +14,7 @@ import { AnthropicProvider } from '../harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../harness/loop.js';
 import { ALL_TOOLS, resolveKeySequence } from '../harness/tools.js';
 import { SkillRegistry } from '../harness/capability/skill.js';
+import { McpManager, loadMcpConfig } from '../harness/capability/mcp.js';
 import { Policy, MODE_PROFILES, type Mode } from '../harness/policy.js';
 import { TerminalManager } from '../terminal/manager.js';
 import type { TerminalSession } from '../terminal/session.js';
@@ -30,6 +31,7 @@ const HELP = [
   '  /screen [n]     打印当前终端快照',
   '  /term [id]      列出终端 / 切换当前终端',
   '  /skill [name]   列出可用技能；给名字则打印该技能正文',
+  '  /mcp [restart|stderr <name>]  查看 MCP server 状态 / 重连 / 看它的 stderr',
   '  /mode [name]    查看或切换协作模式（delegate/share/propose/observe）',
   '  /send <文本>     向当前终端键入文本（不回车）',
   '  /key <name>     发送特殊键（ctrl+c / enter / tab / up / down …）',
@@ -86,6 +88,17 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     workspace,
     onWarn: (m) => out.warn(`skill: ${m}`),
   });
+
+  // MCP：client 在这里连上（每个 server 一个子进程），工具动态并入工具面（T12 会接上权限通道）。
+  const mcpCfg = loadMcpConfig(workspace);
+  for (const w of mcpCfg.warnings) out.warn(`mcp: ${w}`);
+  const mcp = new McpManager({
+    servers: mcpCfg.servers,
+    workspace,
+    logDir: join(workspace, '.harness', 'logs'),
+    onWarn: (m) => out.warn(`mcp: ${m}`),
+  });
+  const mcpStatuses = await mcp.init();
 
   let pendingProposal: { text: string; reason: string } | undefined;
   const policy = new Policy({
@@ -227,10 +240,11 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         shell: current.shell.file,
         platform: process.platform,
         skillsText: skills.promptSection(),
+        mcpText: mcp.instructionsText(),
       }),
       prompt: text,
       messages: history,
-      tools: ALL_TOOLS,
+      tools: [...ALL_TOOLS, ...mcp.tools()],
       ctx: { cwd: workspace, terminals, logDir: join(workspace, '.harness', 'logs') },
       maxTurns: opts.maxTurns ?? 24,
       callbacks: {
@@ -365,6 +379,56 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         }
         return true;
       }
+      case '/mcp': {
+        const parts = arg.split(/\s+/).filter((s) => s !== '');
+        const sub = parts[0] ?? '';
+        if (sub === '') {
+          const list = mcp.status();
+          if (list.length === 0) {
+            out.info('没有 MCP server。可在 .harness/mcp.json 里声明（见 docs/handoff/19 §4.3）。');
+            return true;
+          }
+          for (const s of list) {
+            if (s.state === 'connected') {
+              out.info(
+                `${s.name}: connected  tools=${s.tools}${s.serverInfo !== undefined ? `  ${s.serverInfo}` : ''}`,
+              );
+            } else {
+              out.info(`${s.name}: ${s.state}  ${s.error}`);
+            }
+          }
+          out.info('命令：/mcp restart <name>   /mcp stderr <name>');
+          return true;
+        }
+        if (sub === 'restart') {
+          const name = parts[1];
+          if (name === undefined) {
+            out.error('用法：/mcp restart <name>');
+            return true;
+          }
+          try {
+            const st = await mcp.restart(name);
+            if (st.state === 'connected') out.event(`mcp ${name} 已重连，${st.tools} 个工具`);
+            else out.warn(`mcp ${name} 仍不可用：${st.error}`);
+          } catch (e) {
+            out.error(e instanceof Error ? e.message : String(e));
+          }
+          return true;
+        }
+        if (sub === 'stderr') {
+          const name = parts[1];
+          if (name === undefined) {
+            out.error('用法：/mcp stderr <name>');
+            return true;
+          }
+          const lines = mcp.stderrTail(name);
+          if (lines.length === 0) out.info(`（${name} 没有 stderr 输出）`);
+          for (const l of lines) out.info(`  ${l}`);
+          return true;
+        }
+        out.error(`未知子命令：${sub}`);
+        return true;
+      }
       case '/screen': {
         const n = Number(arg) || 40;
         const snap = current.snapshot(n);
@@ -430,6 +494,13 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   out.info(`工作区：${workspace}${isHarnessRepo(workspace) ? '  ⚠ 这是项目源码目录，agent 可能改到自己的代码' : ''}`);
   out.info(`终端 ${current.id} · shell=${current.shell.file}`);
   out.info(policy.describe());
+  for (const s of mcpStatuses) {
+    out.info(
+      s.state === 'connected'
+        ? `mcp ${s.name}: connected · ${s.tools} 个工具${s.serverInfo !== undefined ? ` · ${s.serverInfo}` : ''}`
+        : `mcp ${s.name}: ${s.state} · ${s.error}`,
+    );
+  }
   out.info('输入 /help 看命令；Ctrl+T 或 /take 接管终端。');
   out.hr();
 
@@ -471,6 +542,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     if (router.currentMode === 'passthrough') router.exit();
     process.stdout.removeListener('resize', onHostResize);
     closePrompt();
+    await mcp.close();
     await terminals.killAll();
     out.info('已退出。');
   }

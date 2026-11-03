@@ -421,4 +421,5 @@ npm run sandbox:reset && npm test
 |---|---|---|
 | 2026-11-03 | 立项。确定范围（T10–T13）、14 条决策、契约、验收 | 讨论后定稿 |
 | 2026-11-03 | **T10 完成**：`capability/{types,skill}.ts`、系统提示接入、`/skill`、3 个样例（run-tests / fix-bug / csv-summarize）、17 条单测；`npm test` 164→181 | 实现 |
+| 2026-11-03 | **T11 完成**：`capability/mcp.ts`（手写 stdio JSON-RPC）、`scripts/mcp-demo-server.mjs`（fixture，兼测试件）、`sandbox/.harness/mcp.json`、`/mcp` 命令；工具动态并入工具面（权限通道留给 T12）；21 条单测；`npm test` 181→202。顺带修 Windows 上 e2e 清理 EPERM 与套件并发导致的 PTY 误判（`maxWorkers: 3`） | 实现 |
 | | | |

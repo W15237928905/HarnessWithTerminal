@@ -40,6 +40,18 @@ function tempWorkspace(): string {
   return dir;
 }
 
+/**
+ * Windows 上 `killAll()` 返回时 shell 进程的句柄可能还没完全释放，立刻 `rmSync` 会 EPERM。
+ * 清理失败不该让断言结果变红，所以重试几次后放弃（临时目录交给系统回收）。
+ */
+function removeDir(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  } catch {
+    /* 见上 */
+  }
+}
+
 describe('S1 · Agent 用 read/edit/bash 完成一次「改文件」任务', () => {
   it('四个回合后文件被改、bash 看到新内容、最终文本正确', async () => {
     const dir = tempWorkspace();
@@ -87,7 +99,7 @@ describe('S1 · Agent 用 read/edit/bash 完成一次「改文件」任务', () 
       expect(results[2]?.content).toContain('state=prompt');
     } finally {
       await m.killAll();
-      rmSync(dir, { recursive: true, force: true });
+      removeDir(dir);
     }
   }, 60_000);
 });
@@ -131,7 +143,7 @@ describe('S2 · 人接管 → agent 被拦 → handback 后恢复（控制权闭
       expect(writes).toContain('human');
     } finally {
       await m.killAll();
-      rmSync(dir, { recursive: true, force: true });
+      removeDir(dir);
     }
   }, 60_000);
 });
@@ -162,7 +174,7 @@ describe('S3 · 策略：propose 转提案、delegate 直接拦、人的提交�
       expect(s.snapshot(20).lines.join('\n')).toContain('HUMAN_RUN');
     } finally {
       await m.killAll();
-      rmSync(dir, { recursive: true, force: true });
+      removeDir(dir);
     }
   }, 60_000);
 
@@ -188,7 +200,7 @@ describe('S3 · 策略：propose 转提案、delegate 直接拦、人的提交�
       expect(asked).toBe(0); // delegate 的语义：不打扰人
     } finally {
       await m.killAll();
-      rmSync(dir, { recursive: true, force: true });
+      removeDir(dir);
     }
   }, 60_000);
 });

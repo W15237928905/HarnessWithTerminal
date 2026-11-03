@@ -65,7 +65,7 @@
 | # | 任务 | 产出 | 依赖 | 验收 | 估时 |
 |---|---|---|---|---|---|
 | **T10** | ~~Skill~~ **✅ 已完成** | `harness/capability/skill.ts` + `sandbox/.harness/skills/` 样例（run-tests / fix-bug / csv-summarize） | M1 | 系统提示列目录、模型用 `read` 加载正文；`/skill` 可列可看；`allowed-tools` **仅展示不强制**（决策 D5） | 1.5d |
-| **T11** | MCP client | `harness/capability/mcp.ts` + `zod` 依赖 | M1 | stdio `initialize → tools/list → tools/call`；工具名带 server 前缀；断连可恢复 | 2d |
+| **T11** | ~~MCP client~~ **✅ 已完成** | `harness/capability/mcp.ts` + `scripts/mcp-demo-server.mjs`（fixture）+ `sandbox/.harness/mcp.json` | M1 | 手写 stdio JSON-RPC：`initialize → tools/list → tools/call`、分页、超时、崩溃摘除、大结果落盘；工具名 `mcp__server__tool`；`/mcp` 可看状态/重连/stderr；21 条单测（含真子进程集成） | 2d |
 | **T12** | 能力统一注册 | `harness/capability/registry.ts` | T10,T11 | tool / skill / mcp 走同一注册表与同一权限层 | 1d |
 | **T13** | 环境变量模型落地 | `terminal/manager.ts`（env/profile/setup）+ `docs/08` 补节 | M1 | L0–L2 合并、`setup` 重放、`env_fingerprint`；**不隐式继承运行时 env** | 1.5d |
 

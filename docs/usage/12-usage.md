@@ -172,6 +172,7 @@ agent 跑命令的那个 shell，你随时可以抢过来用。
 | `/screen [n]` | 打印当前终端的快照（默认 40 行） | `/screen 80` |
 | `/term` | 列出所有终端；`/term <id\|name>` 切换当前终端 | `/term t_build` |
 | `/skill [name]` | 列出可用技能（名字/描述/入口/行数/目录内资源）；给名字则打印该技能正文 | `/skill run-tests` |
+| `/mcp` | 列出 MCP server 的状态与工具数；`/mcp restart <name>` 重连；`/mcp stderr <name>` 看它的错误输出 | `/mcp restart demo` |
 | `/mode [name]` | 查看/切换协作模式 | `/mode propose` |
 | `/send <文本>` | 向终端键入文本（不回车），适合回答 `y` | `/send y` |
 | `/key <name>` | 发特殊键：`ctrl+c` `ctrl+d` `enter` `tab` `up` `down` `esc` | `/key ctrl+c` |

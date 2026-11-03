@@ -15,6 +15,7 @@ import { AnthropicProvider } from '../src/harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../src/harness/loop.js';
 import { ALL_TOOLS } from '../src/harness/tools.js';
 import { SkillRegistry } from '../src/harness/capability/skill.js';
+import { McpManager, loadMcpConfig } from '../src/harness/capability/mcp.js';
 import { TerminalManager } from '../src/terminal/manager.js';
 import { Policy, type Mode } from '../src/harness/policy.js';
 
@@ -84,15 +85,28 @@ async function main(): Promise<void> {
 
   const provider = new AnthropicProvider(cfg);
   const skills = new SkillRegistry({ workspace: WORKSPACE });
+  const mcpCfg = loadMcpConfig(WORKSPACE);
+  const mcp = new McpManager({
+    servers: mcpCfg.servers,
+    workspace: WORKSPACE,
+    logDir: join(WORKSPACE, '.harness', 'logs'),
+  });
+  const mcpStatuses = await mcp.init();
   const system = buildSystemPrompt({
     cwd: WORKSPACE,
     shell: first.shell.file,
     platform: process.platform,
     skillsText: skills.promptSection(),
+    mcpText: mcp.instructionsText(),
   });
   const skillNames = skills.scan().map((s) => s.name);
   if (skillNames.length > 0) {
     console.log(`${DIM}可用技能：${skillNames.join(', ')}（模型需要时会自己 read 正文）${RESET}`);
+  }
+  for (const s of mcpStatuses) {
+    console.log(
+      `${DIM}mcp ${s.name}: ${s.state}${s.state === 'connected' ? ` · ${s.tools} 个工具` : ` · ${s.error}`}${RESET}`,
+    );
   }
 
   let inTextBlock = false;
@@ -102,7 +116,7 @@ async function main(): Promise<void> {
       provider,
       system,
       prompt: PROMPT,
-      tools: ALL_TOOLS,
+      tools: [...ALL_TOOLS, ...mcp.tools()],
       ctx: { cwd: WORKSPACE, terminals, logDir: '.harness/logs' },
       maxTurns: 20,
       callbacks: {
@@ -144,6 +158,7 @@ async function main(): Promise<void> {
     console.log(`${DIM}管理器事件：${terminals.events.lastSeq} 条${RESET}`);
     if (WANT_EVENTS) console.log(`${DIM}事件已落盘：${EVENT_DIR}/*.jsonl${RESET}`);
   } finally {
+    await mcp.close().catch(() => {});
     await terminals.killAll();
   }
 }

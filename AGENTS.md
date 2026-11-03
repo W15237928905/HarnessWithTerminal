@@ -17,7 +17,7 @@
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 181 个测试，应全绿
+npm test                          # 202 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -66,9 +66,10 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 策略/拦截 | `src/harness/policy.ts` / `guard.ts` | ✅ 四档模式（delegate/share/propose/observe）+ 20 条命令规则 + ask/block/rewrite |
 | CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort /skill`、`Ctrl+T` 接管、提案预填 |
 | Skill | `src/harness/capability/skill.ts` | ✅ **T10**：扫描 `<workspace>/.harness/skills/`（`SKILL.md` 优先、单 `.md` 回退）→ 系统提示只列「名字+描述+路径」；正文/代码/资源由模型用 `read` / `bash` 自己用；`/skill` 可列可看 |
-| MCP / Subagent | — | ⬜ 未实现 |
+| MCP | `src/harness/capability/mcp.ts` | ✅ **T11**：手写 stdio JSON-RPC client（initialize → tools/list → tools/call、分页、超时、崩溃摘除、大结果落盘）；工具名 `mcp__<server>__<tool>` 动态并入工具面；`/mcp` 可看状态 / 重连 / 看 stderr；fixture server 兼作演示与测试 |
+| Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 181 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
+**最近验证**：`npm test` → 202 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill、skill、MCP 工具）。
 
 ---
 
