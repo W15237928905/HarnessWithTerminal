@@ -876,7 +876,33 @@ node --import tsx --input-type=module -e "import { inferWaitingForInput } from '
 且 idle ≥700ms → 视为等待输入（如 `const QUESTION_TAIL = /[?？]\s*$/;`，与 CONFIRM 并列）。
 风险是日志里偶然以问号结尾的行会被误判，可用长度与空闲时间约束降低。
 
-### 15.8 新增缺陷模板
+### 15.8 接管横幅被 ConPTY 的 resize 重绘擦掉（缺陷 #8 的回归）
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | D 组之后的自由试用（Ctrl+T 时横幅不显示），2026-11-03 |
+| 状态 | ☐ 未修复（regression，来自 `c1ccd88`） |
+| 涉及位置 | `src/cli/repl.ts:176-196`（`takeOver` 先 `resizeAll` 再清屏/回放/打印横幅）、`src/terminal/manager.ts:157-165`（`resizeAll` 无条件 `resize`） |
+
+**现象**：按 Ctrl+T 进入接管后看不到 `── 已接管 s_xxx（HUMAN）· … ──` 横幅，屏幕上只剩
+`PS E:\...\sandbox>`；接管本身正常（能输入、能 Ctrl+] 交还）。
+
+**原因（已验证）**：`c1ccd88` 在 `takeOver()` 开头无条件下发 `resizeAll(hostCols(), hostRows())`。
+实测 **即使尺寸没变**，ConPTY 收到 resize 也会重绘一次，输出 `\x1b[H`（光标回 home）+ 重画提示符
+（探针：same-size resize 输出 246 字节，含 `\x1b[H` 与 `PS …`）。该重绘字节异步到达，在横幅打印
+**之后**才被 `input-router` 转发到 stdout；`\x1b[H` 回到第 1 行，把横幅覆盖掉——所以只丢横幅、
+其它正常。
+
+**影响**：接管入口的提示丢失（用户不知道当前是否在接管态、该按 Ctrl+]），D1 的「提示行出现」
+判定因此失败。功能不受影响。
+
+**修法**（未实施）：
+
+1. `resizeAll` 只在尺寸真的变化时才 `session.resize`（session 已暴露 cols/rows getter，成本最低）；
+2. 接管流程改成「resize → 等重绘落地（30–50ms 或 drain）→ 清屏 + 回放 + 横幅」，避免异步重绘
+   排在横幅之后。
+
+### 15.9 新增缺陷模板
 
 新发现的问题按下面格式追加（编号递增），不要覆盖历史记录：
 
@@ -958,5 +984,4 @@ resize / `SIGWINCH`。
 
 **验证**：把窗口列数调成 120 再试退格；或 `$Host.UI.RawUI.WindowSize.Width` 看实际列数。
 
-**处置**：暂不修。若要做：REPL 启动时用 `process.stdout.columns/rows` 建 TerminalManager，并监听
-resize 调 `current.resize(cols, rows)`（多终端需遍历）。成本小，但不是本轮范围。
+**处置**：已按上述修法修复（`c1ccd88`）。注意该修复引入了缺陷 #9（横幅被 resize 重绘擦掉，见 §15.8）。

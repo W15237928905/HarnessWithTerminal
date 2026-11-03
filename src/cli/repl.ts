@@ -107,7 +107,9 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     ...(opts.events ? { eventDir: join(workspace, '.harness', 'events') } : {}),
   });
 
-  const onHostResize = (): void => terminals.resizeAll(hostCols(), hostRows());
+  const onHostResize = (): void => {
+    terminals.resizeAll(hostCols(), hostRows());
+  };
   process.stdout.on('resize', onHostResize);
 
   let current = await terminals.default();
@@ -176,8 +178,13 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   async function takeOver(): Promise<void> {
     closePrompt();
     if (current.floor.owner !== 'human') current.floor.preempt('cli-takeover');
-    // 接管前再同步一次尺寸：窗口可能在会话期间被拖动过
-    terminals.resizeAll(hostCols(), hostRows());
+    // 接管前同步尺寸：窗口可能在会话期间被拖动过。
+    // 注意 ConPTY 的 resize 会触发**整屏重绘**（ESC[H），所以：
+    //   1) 只在尺寸真的变化时才 resize（resizeAll 内部判断）；
+    //   2) 真变化了就先等重绘落地，再清屏+回放+横幅，避免横幅被重绘覆盖（缺陷 #9）。
+    if (terminals.resizeAll(hostCols(), hostRows())) {
+      await new Promise((r) => setTimeout(r, 120));
+    }
 
     // 清屏 + 回放当前屏幕，让人一眼看到「接管后从哪继续」
     process.stdout.write('\x1b[2J\x1b[H');

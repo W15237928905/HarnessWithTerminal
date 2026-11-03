@@ -159,9 +159,19 @@ export class TerminalManager {
    *
    * ConPTY 的退格/擦除是按**终端自身列数**发序列的；如果 PTY 固定 120 列而宿主窗口是 90 列，
    * 就会出现「退格删不干净 / 残影」这类错位。CLI 必须在启动与窗口 resize 时调用它。
+   *
+   * ⚠️ ConPTY 即使 resize 到**相同尺寸也会整屏重绘**（输出 `ESC[H` + 提示符），
+   * 这段重绘会覆盖我们刚打印的横幅（缺陷 #9）。所以这里只在尺寸真的变化时才 resize，
+   * 并返回「是否发生了变化」供调用方决定要不要等重绘落地。
    */
-  resizeAll(cols: number, rows: number): void {
-    for (const s of this.sessions.values()) s.resize(cols, rows);
+  resizeAll(cols: number, rows: number): boolean {
+    let changed = false;
+    for (const s of this.sessions.values()) {
+      if (s.cols === cols && s.rows === rows) continue;
+      s.resize(cols, rows);
+      changed = true;
+    }
+    return changed;
   }
 
   get size(): number {

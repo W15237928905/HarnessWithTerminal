@@ -80,19 +80,22 @@ describe('TerminalManager', () => {
     expect(m.list()).toHaveLength(0);
   }, 40_000);
 
-  it('resizeAll 把宿主尺寸同步到所有终端（缺陷 #8）', async () => {
+  it('resizeAll 把宿主尺寸同步到所有终端（缺陷 #8 / 回归 #9）', async () => {
     const m = mk();
     try {
       const a = await m.create({ name: 'a' });
       const b = await m.default();
       expect(a.cols).toBe(100);
 
-      m.resizeAll(90, 25);
+      expect(m.resizeAll(90, 25)).toBe(true);
 
       expect(a.cols).toBe(90);
       expect(a.rows).toBe(25);
       expect(b.cols).toBe(90);
       expect(b.rows).toBe(25);
+
+      // 相同尺寸必须 no-op：ConPTY 相同尺寸也会整屏重绘，会覆盖 CLI 横幅
+      expect(m.resizeAll(90, 25)).toBe(false);
     } finally {
       await m.killAll();
     }

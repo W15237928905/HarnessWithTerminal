@@ -353,6 +353,8 @@ export class TerminalSession {
   }
 
   resize(cols: number, rows: number): void {
+    // 尺寸没变就不碰 PTY：ConPTY 相同尺寸也会整屏重绘，会覆盖 CLI 刚打印的横幅（缺陷 #9）
+    if (this.screen.cols === cols && this.screen.rows === rows) return;
     this.screen.resize(cols, rows);
     this.proc.resize(cols, rows);
   }
