@@ -513,6 +513,11 @@ Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"'
 
 **预期**：列表、切换、快照都正确。
 
+> 2026-11-03 `/term` 列语义（`18b77a5`，用户最终采用）：`▶` = 当前终端、`*` = 默认终端，末尾有图例。
+> 每行格式 `<▶/空格><*/空格> <id> [default] <name> state=<状态> <上一次命令>`；`state` 是会话状态机
+> （starting/prompt/running/done），最后的文本是**上一次提交的命令**（完成后不清空），不是「正在跑」。
+> 中间曾改成 `*` = 当前、`default` = 默认，用户比较后决定回退到本版。
+
 ---
 
 ### F3 `/screen` 看另一个终端
