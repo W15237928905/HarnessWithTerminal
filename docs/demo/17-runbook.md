@@ -137,6 +137,7 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 |---|---|
 | `npm run term` | 终端层 6 场景演示（无模型，最稳的兜底演示） |
 | `npm run agent -- "<任务>"` | 一次性任务（不进 REPL，适合"跑完就看结果"） |
+| `npm run agent -- --workspace=<dir> "<任务>"` | 一次性任务，但在**别的目录**里干活（工作区外的目录也支持） |
 | `npm run dev -- --events` | 交互 REPL + 事件流落盘 |
 | `npm run dev -- --workspace=<dir>` | 换工作区（默认 `./sandbox`） |
 

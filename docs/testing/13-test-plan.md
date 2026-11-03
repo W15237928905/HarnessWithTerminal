@@ -42,7 +42,8 @@ npm run dev -- --events                  # 记录事件流（D6/G 用）
 npm run sandbox:reset
 ```
 
-它做两件事：`git checkout -- sandbox`（还原被改的文件）+ `git clean -fdx sandbox`（删掉 agent 新建的文件与 `.harness` 日志）。
+它做两件事：`git checkout -- sandbox`（还原被改的文件）+ `git clean -fdx sandbox -e sandbox/.harness/sessions`
+（删掉 agent 新建的文件与 `.harness` 日志，但**保留 `.harness/sessions/` 里的会话记忆**）。
 
 **重置后自检**（三条都应成立）：
 

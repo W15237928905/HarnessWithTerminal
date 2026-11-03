@@ -91,7 +91,7 @@ npm run sandbox:reset
 
 | # | 任务 | 说明 |
 |---|---|---|
-| T14 | 会话持久化 + `--resume` | append-only JSONL；事件流一并落盘；这是 M3 的地基 |
+| T14 | 会话持久化 + `--resume` | append-only JSONL；事件流一并落盘；这是 M3 的地基。**已定**：记忆存 `<workspace>/.harness/sessions/`（工作区级 → 不同工作区是不同会话），`sandbox:reset` 已排除该目录 |
 | T15 | 上下文分层压缩 | 截断 → 落盘 → 摘要 → 熔断 |
 | T16 | 子代理 + `task` 工具（默认关闭） | 独立 context + 独立 PTY；不递归 |
 | T17 | 录制回放 | 录 `ProviderEvent` JSONL，答辩断网兜底 |

@@ -2,8 +2,10 @@ node_modules/
 dist/
 # 根目录的 .harness/ 是运行期产物（事件流、agent 输出日志），不提交
 /.harness/
-# sandbox 里的 .harness/ 是**演示用**的 skill / mcp 配置，要提交；只忽略它的日志
+# sandbox 里的 .harness/ 是**演示用**的 skill / mcp / env 配置，要提交；只忽略运行期产物
 sandbox/.harness/logs/
+# 会话记忆（M3 T14）：属于工作区状态，不进仓库；sandbox:reset 也**不**删它
+sandbox/.harness/sessions/
 *.log
 .vitest/
 

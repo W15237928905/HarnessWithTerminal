@@ -66,7 +66,8 @@ npm run sandbox:reset
 ```
 
 **注意 reset 只还原 tracked 文件**：`.harness/skills/`、`.harness/mcp.json`、`.harness/env.json`
-是本轮**要测的夹具**，已提交，不会被删；被删的只是 agent 新建的文件与 `.harness/logs/`。
+是本轮**要测的夹具**，已提交，不会被删；被删的只是 agent 新建的文件与 `.harness/logs/`；
+`.harness/sessions/`（M3 起的会话记忆）**有意保留**。
 
 重置后自检：
 

@@ -8,7 +8,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { loadConfig, describeConfig } from '../src/config.js';
 import { AnthropicProvider } from '../src/harness/provider/anthropic.js';
@@ -24,8 +24,10 @@ const ARGV = process.argv.slice(2);
 const WANT_EVENTS = ARGV.includes('--events');
 const EVENT_DIR = '.harness/events';
 
-/** 默认不让一次性 demo 在项目源码里乱动：在项目根目录跑时落到 ./sandbox。 */
+/** `--workspace=<dir>` 显式指定工作区（相对路径按当前目录解析）；否则按老规则推导。 */
 const WORKSPACE = (() => {
+  const explicit = ARGV.find((a) => a.startsWith('--workspace='))?.slice('--workspace='.length);
+  if (explicit !== undefined && explicit !== '') return resolve(explicit);
   const cwd = process.cwd();
   const sandbox = join(cwd, 'sandbox');
   try {
