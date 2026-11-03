@@ -29,7 +29,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 256 个单元测试（无需模型、无需网络）
+npm test                        # 260 个单元测试（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
@@ -83,7 +83,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 256 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 19 + 其它） | ✅ |
+| 单元测试 260 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 19 + M4 4 + 其它） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -103,6 +103,7 @@ probe/
 | **M2 验收：14 个手工用例全过**（Skill / MCP / 权限组合 / env，`docs/testing/20`） | ✅ |
 | **M3（最小版）**：会话记忆 `--resume`、上下文压缩、`task` 子代理、录制回放 `--record/--replay` | ✅ |
 | **M3 验收：9 个手工用例全过**（过程中修 2 个集成缺陷 D1/D2，`docs/testing/24`） | ✅ |
+| **M4 T18/T19/T20**：一键检查 `npm run check`、离线指标 CSV（`npm run metrics`）、12 组案例走查（`npm run eval`） | ✅ |
 | 自动化 e2e + 架构测试（T9） | ✅ |
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
@@ -157,3 +158,8 @@ probe/
 - [23 录制回放详解](docs/harness/23-record-replay.md)
 - [24 M3 测试计划（9 个手工用例）](docs/testing/24-m3-test-plan.md)
 - [25 M3 交接摘要（一页）](docs/handoff/25-m3-handoff.md)
+- [26 M4 开工文档（交付层）](docs/handoff/26-m4-kickoff.md)
+- [27 演示自检清单](docs/testing/27-demo-checklist.md)
+- [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
+- [27 演示自检清单](docs/testing/27-demo-checklist.md)
+- [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)

@@ -91,11 +91,11 @@
 
 | # | 任务 | 产出 | 依赖 | 验收 | 估时 |
 |---|---|---|---|---|---|
-| **T18** | 三剧本稳定化 | `scripts/demo-*.ts` | M3 | S1/S2/S3 连续三次不翻车 | 2d |
-| **T19** | 指标导出 | `scripts/metrics.ts` | T1 | 干预次数、交接延迟、事件数、token 数导出 CSV | 1d |
-| **T20** | 案例走查 | `docs/eval-cases.md` | T18 | 3 个任务 × 4 档模式的定性对照（**不做受控实验**） | 1d |
+| **T18** | ~~三剧本稳定化~~ **✅ 已落地** | `scripts/demo-check.ts` + `scripts/check-all.ts` | M3 | `npm run check` 一键全检；`npm run demo:check` 5/5 PASS；人工五剧本 ×3 见 `docs/testing/27` | 2d |
+| **T19** | ~~指标导出~~ **✅ 已落地** | `harness/metrics.ts` + `scripts/metrics.ts` | T1 | 离线解析 `.harness/` 出 CSV（双口径交接延迟 + 三列干预 + token 可选）；不改运行时 | 1d |
+| **T20** | ~~案例走查~~ **✅ 已落地** | `docs/eval-cases.md` + `scripts/eval-run.ts` | T18 | 3 任务 × 4 模式 = 12 组脚本化走查；结果表 + 指标 CSV | 1d |
 | **T21** | ~~attach 客户端~~ **❌ 已决定不做**（2026-11-03） | — | — | 成本高且会破坏「一个 TTY 一个 stdin」的可验证性；用 `/screen` + `--events` + `--record` 覆盖第二视角演示，论文写「未来工作」 | — |
-| **T22** | 文档收口 | README/AGENTS/INDEX 更新 | 全部 | 新接手者按文档能跑通 | 0.5d |
+| **T22** | 文档收口 | README/AGENTS/INDEX 更新 | 全部 | 新接手者按文档能跑通（M4 增量；存量已在 `2adc081` 扫过） | 0.5d |
 
 ---
 

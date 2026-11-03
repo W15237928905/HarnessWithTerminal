@@ -74,7 +74,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 > ├── usage/                    CLI 规格与使用手册（04·12）
 > ├── testing/                  测试计划 / 缺陷总结 / 验证命令（13·14·16·20·24）
 > ├── demo/                     演示手册（17）
-> ├── handoff/                  路线图、M1/M2/M3 交接与开工文档（10·15·18·19·21·22·25）
+> ├── handoff/                  路线图、M1/M2/M3/M4 交接与开工文档（10·15·18·19·21·22·25·26）
 > └── conversation_export.txt   原始需求讨论（只读）
 > ```
 
@@ -107,6 +107,9 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [23 录制回放详解](harness/23-record-replay.md) | **T17 详解**：目的、数据格式、代码逐段读法、CLI 用法、设计取舍、限制、答辩 30 秒讲法 | 要改录制回放 / 答辩被问「断网怎么办」 | ✅ 有效 |
 | [24 M3 测试计划](testing/24-m3-test-plan.md) | **M3 手工验收**：9 个用例（记忆跨进程/跨 reset / 长会话 / 子代理隔离 / 录制回放）、判定口径与失败上报、D1/D2 缺陷与验收结论 | M3 验收 / 答辩前自查 | ✅ 有效 |
 | [25 M3 交接摘要](handoff/25-m3-handoff.md) | **M3 压缩交接（一页）**：交付 T14–T17、6 条不可破坏语义、4 个新坑、质量数据、M4 起点 | 换上下文 / 开 M4 前 | ✅ 有效 |
+| [26 M4 开工文档](handoff/26-m4-kickoff.md) | **M4 交付层契约**：T18 一键检查 / T19 离线指标 / T20 案例走查 / T21 砍 / T22 收口；指标口径固定 | 动 M4 之前 | ✅ 进行中 |
+| [27 演示自检清单](testing/27-demo-checklist.md) | **演示路径自检**：`npm run demo:check` 5 marker + 人工五剧本 ×3 记录表 | 答辩前 / 改完代码 | ✅ 有效 |
+| [案例走查](eval-cases.md) | **T20**：3 任务 × 4 模式 = 12 组协议、结果表、已知偏差 | 写论文评估章 | ✅ 有效 |
 
 **建议阅读顺序**：AGENTS → 本文件 → 05 §0–2（契约）→ 03（终端怎么分层）→ 08（终端怎么建模）→ 04（UI 怎么做）。
 
@@ -123,7 +126,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `05 §2` 契约 | 只有 `TerminalSession` | **`05 §2.2`**：`TerminalManager` + `TerminalSession` |
 | 环境变量 | 各处未系统说明 | **`11-env-model.md`**（L0–L3、不继承运行时 env、`setup` 重放） |
 | 多终端命令 | `04` 命令表只覆盖单终端 | **`04 §3.2b`**：`/term`、`/attach`、`/popout`(P5) |
-| `13/14/15/20/21` | 143 / 164 / 236 / 237 条等旧数字 | 各阶段快照；**当前 256**，以 `AGENTS §2` / `16` 为准 |
+| `13/14/15/20/21` | 143 / 164 / 236 / 237 条等旧数字 | 各阶段快照；**当前 260**，以 `AGENTS §2` / `16` 为准 |
 
 > 处理原则：**新增结论写进对应文档，并在本表登记**；不要四处复制同一段话。
 
@@ -151,6 +154,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.5 | 「M3 最小版」 | 持久化/压缩/子代理/录制回放四项最小实现（+4 文件、+4 CLI 开关、+17 单测，共 254）；新增「npm 11 不转发自定义 flag」等 4 个坑 |
 | v1.6 | 「M3 手工验收」 | 9/9 通过（`docs/testing/24`）；挖出并修复 2 个集成缺陷：D1 压缩泄漏进落盘（`mergeTurnDelta`）、D2 reset 删录像（双 `-e`）；单测 254→256；tag `m3-accepted` |
 | v1.6 | 「命令行参数坑」 | npm 11 吞自定义 flag（读 `npm_config_*` 兜底）；`--workspace` 是 npm 配置名 → 统一 `--dir`；手测窗口期要冻结环境（并发出 reset 会造假阴性） |
+| v1.7 | 「M4 交付层」 | T18 `npm run check` / `npm run demo:check`（5 marker）；T19 离线指标 `npm run metrics` + CSV；T20 `npm run eval` 12 组；T21 attach 砍；单测 256→260 |
 
 ---
 
@@ -163,7 +167,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | VS Code 的 `shellIntegration.ps1` 可脱离 VS Code 使用 | `npm run term` → `detectedBy=osc`、`exit_code` 有值 |
 | DeepSeek 的 `/anthropic/v1/messages` 四项齐全 | `probe` 4/4：连通/流式/tool_use/回填 |
 | 端到端：模型在共享 PTY 里执行、可多终端 | `npm run agent` 实测（含 create/list/kill、skill、MCP 工具与拦截） |
-| 单测 256 个全绿 | `npm test`（24 个测试文件） |
+| 单测 260 个全绿 | `npm test`（25 个测试文件） |
 
 ---
 
@@ -172,7 +176,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 进度、下一步任务与验收标准，唯一权威在 **[AGENTS.md §2 / §12](../AGENTS.md)**；
 **到答辩为止的完整清单在 [10-roadmap.md](handoff/10-roadmap.md)**。
 当前一句话：**M1 已完成并冻结**（tag `m1-accepted`，26 手工用例；当时 164 单测）；
-**M2 已验收**（14 用例 + tag `m2-accepted`）；**M3 已验收**（9 用例 + tag `m3-accepted`，256 单测，修 D1/D2）；
+**M2 已验收**（14 用例 + tag `m2-accepted`）；**M3 已验收**（9 用例 + tag `m3-accepted`，修 D1/D2）；
 下一步 **M4（三剧本稳定化 / 指标导出 / 案例走查 / 文档收口）**。
 
 ---

@@ -15,6 +15,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "agent": "tsx scripts/agent-demo.ts",
     "dev": "tsx src/index.ts",
+    "check": "tsx scripts/check-all.ts",
+    "demo:check": "tsx scripts/demo-check.ts",
+    "metrics": "tsx scripts/metrics.ts",
+    "eval": "tsx scripts/eval-run.ts",
     "sandbox:reset": "git checkout -- sandbox && git clean -fdx sandbox -e sandbox/.harness/sessions -e sandbox/.harness/records"
   },
   "dependencies": {

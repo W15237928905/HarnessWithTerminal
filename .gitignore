@@ -8,6 +8,8 @@ sandbox/.harness/logs/
 sandbox/.harness/sessions/
 # 录制回放（M3 T17）：同样是本机运行期产物；sandbox:reset 也**不**删它
 sandbox/.harness/records/
+# 事件流（--events 落盘）：同样是运行期产物
+sandbox/.harness/events/
 *.log
 .vitest/
 

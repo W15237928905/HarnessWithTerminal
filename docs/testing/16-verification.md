@@ -13,10 +13,11 @@
 | # | 命令 | 验证什么 | 需要模型？ | 耗时 | 通过标准 |
 |---|---|---|---|---|---|
 | 1 | `npm run typecheck` | 类型系统一致性 | ❌ | ~5s | **无输出**（0 错误） |
-| 2 | `npm test` | 行为正确性（256 条） | ❌ | ~35s | `Tests 256 passed` |
+| 2 | `npm test` | 行为正确性（260 条） | ❌ | ~35s | `Tests 260 passed` |
 | 3 | `npm run sandbox:reset` → `cd sandbox; node --test` | 演示工作区基线 | ❌ | ~2s | **pass 1 / fail 2** |
 
 > `npm run typecheck` 等价 `tsc -p tsconfig.json --noEmit`。
+> 图省事：`npm run check` = typecheck + 单测 + 终端演示 + 演示自检（`scripts/check-all.ts`）。
 > 一口气跑完：
 
 ```powershell
@@ -44,7 +45,7 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 
 ---
 
-## 2. `npm test` —— 自动化测试（256 条 / 24 文件）
+## 2. `npm test` —— 自动化测试（260 条 / 25 文件）
 
 ### 2.1 三种测法
 
@@ -54,7 +55,7 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 | **真 PTY 集成** | 真 spawn `pwsh`，写命令读屏幕 | 秒级、依赖本机 PowerShell、跑完自动 kill |
 | **静态扫描** | 读源码解析 import | 毫秒级，把架构规则变成断言 |
 
-### 2.2 文件清单（256 条怎么分）
+### 2.2 文件清单（260 条怎么分）
 
 | 文件 | 条数 | 管什么 |
 |---|---|---|
@@ -82,12 +83,13 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 | `test/harness/context.test.ts` | 6 | **M3**：确定性截断、边界不拆 tool 对、`mergeTurnDelta`（D1 回归） |
 | `test/harness/subagent.test.ts` | 4 | **M3**：工具面裁剪、独立终端、策略钩子、不可递归 |
 | `test/harness/recorder.test.ts` | 3 | **M3**：录制落盘、按轮回放、文件缺失 |
+| `test/harness/metrics.test.ts` | 4 | **M4**：事件计数/交接延迟/会话汇总/CSV |
 
 ### 2.3 预期输出
 
 ```
-Test Files  24 passed (24)
-     Tests  256 passed (256)
+Test Files  25 passed (25)
+     Tests  260 passed (260)
   Duration  ~35s
 ```
 
@@ -165,7 +167,7 @@ node --test          # 期望：pass 1 / fail 2
 cd E:\HarnessWithTerminal
 
 npm run typecheck                      # 1) 无输出 = 通过
-npm test                               # 2) 256 passed
+npm test                               # 2) 260 passed
 npm run sandbox:reset                  # 3a) 重置工作区
 cd sandbox; node --test; cd ..         # 3b) 应 pass 1 / fail 2
 

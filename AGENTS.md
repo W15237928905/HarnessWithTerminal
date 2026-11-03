@@ -19,7 +19,7 @@
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 256 个测试，应全绿
+npm test                          # 260 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -76,7 +76,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 子代理 | `src/harness/subagent.ts` | ✅ **T16**：`task` 工具，**默认不注册**（`--subagents` 才开）；独立 messages + 独立 TerminalManager；工具面 `read/write/edit/bash`（不可递归）；复用同一个 Policy |
 | 录制回放 | `src/harness/provider/recorder.ts` | ✅ **T17**：录 `ProviderEvent` 到 `.harness/records/<name>.jsonl`；`--replay` 不联网不需要 key，**工具仍真执行**（详解见 `docs/harness/23`） |
 
-**最近验证**：`npm test` → 256 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`、`M3 手工验收 9/9`（`docs/testing/20`、`24`）；
+**最近验证**：`npm test` → 260 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`、`M3 手工验收 9/9`（`docs/testing/20`、`24`）；
 `--record` → `reset` → `--replay` → `--resume` 全链路实测通过；`npm run agent` 端到端可跑（多终端 / skill / MCP / env）。
 
 ---
@@ -115,6 +115,8 @@ cp .env.example .env     # 然后填入真实 key
 | `npm run dev` | **交互式 REPL**（`Ctrl+T` 接管、斜杠命令） | ✅ |
 | `npm run dev -- --resume` / `--record=x` / `--replay=x` / `--subagents` | M3：续对话 / 录制 / 回放 / 子代理（工具面 +task）；工作区统一 `--dir=<path>` | 部分 ❌ |
 | `npm run sandbox:reset` | 把 `sandbox/` 恢复到初始状态（保留 `sessions/`、`records/`） | ❌ |
+| `npm run check` | **一键全检**：typecheck + 单测 + 终端演示 + 演示路径自检 | ❌ |
+| `npm run demo:check` / `metrics` / `eval` | 演示自检（5 marker）/ 离线指标 CSV / 12 组案例走查 | 部分 ✅ |
 
 ---
 
@@ -163,6 +165,7 @@ src/
 │   ├── store.ts           会话记忆（M3/T14：SessionStore，工作区级 JSONL）
 │   ├── context.ts         上下文压缩（M3/T15：compactMessages / mergeTurnDelta）
 │   ├── subagent.ts        task 子代理（M3/T16：默认不注册，独立 messages + 独立 PTY）
+│   ├── metrics.ts         指标（M4/T19：离线解析 events + sessions，纯函数）
 │   ├── guard.ts           危险命令规则（deny / danger / warn + 改写建议）
 │   ├── policy.ts          四档模式 + BeforeSubmit 钩子装配
 │   └── tools.ts           read / write / edit / bash / terminal
@@ -174,7 +177,7 @@ src/
     └── print.ts           三类输出块 + 状态行
 
 sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
-scripts/                   term-demo.ts / agent-demo.ts / mcp-demo-server.mjs（演示 + 测试夹具，允许 console）
+scripts/                   term-demo.ts / agent-demo.ts / mcp-demo-server.mjs / check-all.ts / demo-check.ts / metrics.ts / eval-run.ts（演示、检查、指标、走查；允许 console）
 test/                      terminal/ · harness/ · capability/ · e2e/ · config.test.ts · tools.test.ts · security/
 docs/                      按功能分文件夹（overview/architecture/harness/usage/testing/demo/handoff），见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
@@ -271,8 +274,9 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 **M3（工程收口，已验收 tag `m3-accepted`）**：会话记忆（T14）/ 确定性压缩（T15）/ `task` 子代理（T16）/
 录制回放（T17）；9 条手工用例见 `docs/testing/24`，契约见 `docs/handoff/22`、`docs/handoff/25`。
 
-**下一步 M4**（三剧本稳定化 T18 / 指标导出 T19 / 案例走查 T20 / attach 客户端 T21 可选 / 文档收口 T22）：
-详细任务表见 `docs/handoff/10-roadmap.md §5`。**M4 尚未开工，先定架构再动手。**
+**M4（已开工 2026-11-03，交付层）**：T18 一键检查（`npm run check` + `npm run demo:check`）/ T19 离线指标（`npm run metrics`）/
+T20 12 组案例走查（`npm run eval`，产出 `docs/eval-cases.md`）；**T21 attach 已决定不做**；T22 文档收口最后做。
+契约见 `docs/handoff/26-m4-kickoff.md`，任务表见 `docs/handoff/10-roadmap.md §5`。
 
 ---
 
