@@ -151,4 +151,5 @@ shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自�
 - [27 演示自检清单](docs/testing/27-demo-checklist.md)
 - [28 工具供给与工具管控](docs/harness/28-tool-pipeline.md)
 - [29 M4 交接摘要（一页）](docs/handoff/29-m4-handoff.md)
+- [30 M4 验收测试计划（9 条）](docs/testing/30-m4-test-plan.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
