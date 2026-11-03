@@ -146,3 +146,4 @@ probe/
 - [21 M2 交接摘要（一页）](docs/handoff/21-m2-handoff.md)
 - [22 M3 开工文档（持久化/压缩/子代理/录制回放）](docs/handoff/22-m3-kickoff.md)
 - [23 录制回放详解](docs/harness/23-record-replay.md)
+- [24 M3 测试计划（9 个手工用例）](docs/testing/24-m3-test-plan.md)

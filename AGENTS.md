@@ -317,6 +317,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/handoff/21-m2-handoff.md` | **M2 压缩交接（一页）**：交付 T10–T13、不可破坏语义、质量数据、M2 新增的 7 个坑、M3 起点 | 换上下文 / 开 M3 前先读 |
 | `docs/handoff/22-m3-kickoff.md` | **M3 开工契约（最小版）**：14 条决策、T14–T17 契约与验收、12 条不可破坏语义 | 动持久化/压缩/子代理/回放之前 |
 | `docs/harness/23-record-replay.md` | **录制回放详解**：目的、数据格式、代码逐段读法、CLI、取舍、限制、答辩 30 秒讲法 | 要改 recorder / 被问「断网怎么办」 |
+| `docs/testing/24-m3-test-plan.md` | **M3 手工验收计划**：9 个用例（跨进程记忆 / 跨 reset / 长会话 / 子代理隔离 / 录制回放）、判定口径、失败上报 | M3 验收 / 答辩前自查 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
