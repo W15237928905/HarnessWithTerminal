@@ -306,8 +306,12 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           const list = terminals.list();
           if (list.length === 0) out.info('没有终端');
           for (const t of list) {
-            out.info(`${t.isDefault ? '*' : ' '} ${t.id} ${t.name ?? ''} state=${t.state} ${t.command ?? ''}`);
+            // ▶ = 当前操作的终端；* = 默认终端（两个标记分开，避免切换后误以为没切成功）
+            const cur = t.id === current.id ? '▶' : ' ';
+            const def = t.isDefault ? '*' : ' ';
+            out.info(`${cur}${def} ${t.id} ${t.name ?? ''} state=${t.state} ${t.command ?? ''}`);
           }
+          out.info('  ▶ = 当前终端   * = 默认终端');
           return true;
         }
         const found = terminals.get(arg);
