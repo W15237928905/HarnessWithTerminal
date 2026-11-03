@@ -409,8 +409,9 @@ npm run dev -- --mode=delegate
 **预期**：新终端打印的路径以 `\sandbox\app` 结尾（**不是** `\sandbox`）。
 
 **通过判定**：新终端在 `app` 里。
-**前提**：首屏 `via=osc`（`/term` 可见）。若显示 `via=heuristic`，本用例**记「跳过」**——
-没有 shell integration 就拿不到默认终端的 cwd，这是已知的降级行为，不是缺陷。
+**前提**：终端必须是 `via=osc`（**用 `terminal` 工具的 `list` action 看**，`/term` 不显示 `via=`）。
+若显示 `via=heuristic`，本用例**记「跳过」**——没有 shell integration 就拿不到默认终端的 cwd，
+这是已知的降级行为，不是缺陷。
 
 ---
 
@@ -472,6 +473,8 @@ npm run dev -- --mode=delegate
    看到尾部；按「模型复述出的日志路径 + `read` 成功」判定。想看终端屏幕本身用 `/screen`。
 8. **D2 的 setup 输出不在 `terminal create` 的返回值里**：返回值只有 id / 指纹 / cwd；setup 的效果
    要用 `/screen` 或 `terminal read` 看（这是本轮的文档修正点，别误判为失败）。
+9. **`/term` 不显示 `via=`**：`detectedBy`（`osc` / `heuristic`）只出现在 `terminal` 工具的 `list`
+   action 返回值里。要确认 SI 是否生效，就让 agent `terminal list`，不要看 `/term`。
 
 ---
 
