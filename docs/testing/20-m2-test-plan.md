@@ -86,7 +86,7 @@ npm run dev -- --mode=delegate             # 直接进 delegate（C3 用）
 npm run dev -- --events                    # 需要查事件时加
 ```
 
-**首屏应多出两行**（M2 新增）：
+**首屏应多出一行**（M2 新增；每个 MCP server 一行）：
 
 ```
 mcp demo: connected · 6 个工具 · mcp-demo@0.1.0
@@ -132,7 +132,7 @@ npm run dev
 csv-summarize  (N 行)  allowed-tools=read,bash
    ...
    ...\.harness\skills\csv-summarize\SKILL.md
-   目录内还有：.harness/skills/csv-summarize/summarize.mjs, .harness/skills/csv-summarize/examples/sales.csv
+   目录内还有：.harness/skills/csv-summarize/examples/sales.csv, .harness/skills/csv-summarize/summarize.mjs
 fix-bug  (N 行)  allowed-tools=read,edit,bash
 run-tests  (N 行)  allowed-tools=read,bash
 （正文由模型自己 read；这里只列目录）
@@ -243,9 +243,11 @@ npm run dev
 **预期**
 
 1. 工具结果里出现 `已截断` 与一个 `.harness\logs\mcp-demo-big_output-*.log` 路径；
+   **注意**：CLI 的工具块只显示结果的前若干行（`print.ts` 截断），所以「已截断」这句往往**看不到**，
+   实际靠**模型复述出日志路径**来判定；
 2. 让它「读那个日志文件的前 5 行」，能成功读出 `line 0001 …`。
 
-**通过标准**：截断提示 + 路径存在 + `read` 成功。
+**通过判定**：模型说出日志路径（形如 `.harness\logs\mcp-demo-big_output-<ts>.log`）**且** `read` 成功。
 **意义**：验证「大结果不撑爆上下文，但信息没丢」这条设计（与 `bash` 的 `output_log` 同一套模式）。
 
 ---
@@ -387,10 +389,11 @@ npm run dev -- --mode=delegate
 
 **预期**
 
-1. 创建结果的屏幕尾部能看到 `env-profile-ready`（说明 setup 被重放了一次）；
-2. 打印出 `demo`。
+1. 创建返回值里**只有** `已创建终端 id=… env_fingerprint=… cwd=…`——**不含屏幕**，所以 setup 的输出不在这里看；
+2. 紧接着 `/screen`（或让它再发一次 `terminal read`）能看到该终端屏幕里有 `env-profile-ready`（说明 setup 被重放了一次）；
+3. 再让它在那个终端里打印 `HARNESS_DEMO_PROFILE`，得到 `demo`。
 
-**通过判定**：两行都出现。
+**通过判定**：`/screen` 里出现 `env-profile-ready` **且** 变量值为 `demo`。
 **意义**：这正是 `docs/11 §6` 的结论——**重放 setup，而不是拷贝 env**。
 
 ---
@@ -465,6 +468,10 @@ npm run dev -- --mode=delegate
 5. **`.harness/logs/` 每次 reset 都会清空**：这是有意的，避免日志堆积污染演示。
 6. **skill 不改变工具面**：M2 明确「`allowed-tools` 只展示、不强制」，所以读 skill 后 `/tools`
    依然是 5 + N 个工具。这是决策 D5，不是 bug。
+7. **CLI 只显示工具结果的前若干行**（`cli/print.ts` 会截断）：长结果（B3 的 800 行）别指望在屏幕上
+   看到尾部；按「模型复述出的日志路径 + `read` 成功」判定。想看终端屏幕本身用 `/screen`。
+8. **D2 的 setup 输出不在 `terminal create` 的返回值里**：返回值只有 id / 指纹 / cwd；setup 的效果
+   要用 `/screen` 或 `terminal read` 看（这是本轮的文档修正点，别误判为失败）。
 
 ---
 
