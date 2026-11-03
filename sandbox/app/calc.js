@@ -6,5 +6,6 @@ export function add(a, b) {
 }
 
 export function mul(a, b) {
-  return a * b;
+  // BUG: 这里应该是 a * b
+  return a + b;
 }
