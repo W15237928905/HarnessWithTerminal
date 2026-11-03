@@ -907,7 +907,7 @@ node --import tsx --input-type=module -e "import { inferWaitingForInput } from '
 | 项 | 内容 |
 |---|---|
 | 发现于 | D2/Backspace 复测（截图 1–6），2026-11-03 |
-| 状态 | ☐ 未修复（#8 修了「列宽不一致」，这条是「行偏移/光标位置」） |
+| 状态 | **已修复**（commit `72843fe`：提示改窗口标题（不占行）+ 回放后 `session.cursor()` 对齐宿主光标 + 退出恢复标题） |
 | 涉及位置 | `src/cli/repl.ts`（`takeOver`：清屏 + 回放 + 横幅 + 空行）、`src/cli/input-router.ts`（PTY 字节直写 stdout） |
 
 **现象（截图复现）**：
@@ -1020,4 +1020,4 @@ resize / `SIGWINCH`。
 **验证**：把窗口列数调成 120 再试退格；或 `$Host.UI.RawUI.WindowSize.Width` 看实际列数。
 
 **处置**：已按上述修法修复（`c1ccd88`）；该修复引入的缺陷 #9（横幅被 resize 重绘擦掉）已在 `7e2b632` 修复。
-但复测显示**行方向仍有错位**（退格跳行/残影），属于另一个原因（横幅占用 PTY 视口行 → 宿主光标与 PTY 光标不一致），见 §15.9。
+行方向错位（退格跳行/残影）曾在 §15.9 记录，已由 `72843fe`（标题 + 光标对齐）修复。
