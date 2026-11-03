@@ -94,7 +94,7 @@
 | **T18** | 三剧本稳定化 | `scripts/demo-*.ts` | M3 | S1/S2/S3 连续三次不翻车 | 2d |
 | **T19** | 指标导出 | `scripts/metrics.ts` | T1 | 干预次数、交接延迟、事件数、token 数导出 CSV | 1d |
 | **T20** | 案例走查 | `docs/eval-cases.md` | T18 | 3 个任务 × 4 档模式的定性对照（**不做受控实验**） | 1d |
-| **T21** | attach 客户端（可选） | `cli/attach.ts` + 本地 socket | T1,T2 | 另一窗口连上同一终端；默认只读，`/take` 才能写 | 2d |
+| **T21** | ~~attach 客户端~~ **❌ 已决定不做**（2026-11-03） | — | — | 成本高且会破坏「一个 TTY 一个 stdin」的可验证性；用 `/screen` + `--events` + `--record` 覆盖第二视角演示，论文写「未来工作」 | — |
 | **T22** | 文档收口 | README/AGENTS/INDEX 更新 | 全部 | 新接手者按文档能跑通 | 0.5d |
 
 ---
