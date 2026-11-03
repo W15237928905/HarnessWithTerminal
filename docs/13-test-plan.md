@@ -146,9 +146,9 @@ npm run dev
 现在告诉我当前工作目录
 ```
 
-**预期**：第二条的 `cwd=` 显示 `...\sandbox\app`，且它**不会**再写 `cd app`（因为已经在那里）。
+**预期**：第二条**不再写 `cd app`**，并且能确认真实 cwd 是 `...\sandbox\app`（注意：CLI 命令块**不渲染** `cwd=` 字段，所以要看 `pwd` 的输出，或它自己复述的路径）。
 
-**通过**：第二条命令块 `cwd=...\sandbox\app`。
+**通过**：第二条只执行 `pwd`（或其等价命令），输出是 `E:\HarnessWithTerminal\sandbox\app`，且没有再次 `cd`。
 
 ---
 
