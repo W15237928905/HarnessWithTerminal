@@ -16,6 +16,7 @@
 **立刻验证环境（四条命令，怎么读见 `docs/16`）**：
 
 ```bash
+npm run typecheck                 # 无输出 = 通过
 npm test                          # 164 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
@@ -159,7 +160,7 @@ src/
 sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
 scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
 test/                      terminal/ · config.test.ts · security/
-docs/                      00–14，见 §14
+docs/                      00–16，见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
 ```
 
