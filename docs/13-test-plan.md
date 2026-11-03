@@ -581,9 +581,15 @@ Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"'
 
 ### G4 提案取消
 
-**步骤**：propose 模式让它跑命令 → 出现预填 `/run ...` → 按 **Ctrl+C**（清掉这一行）→ 回车空行。
+**步骤**：propose 模式让它跑命令 → 出现预填 `/run ...` → 按 **Ctrl+U** 清空这一行 → 直接回车（空行）。
 
 **预期**：什么都不执行；回到 `❯`。
+
+> ⚠ 2026-11-03 修正：原计划写的是「Ctrl+C 清掉这一行」，**不对**。本实现里 Ctrl+C 绑定到
+> `onSigint`（`src/cli/repl.ts`）= 向终端发 SIGINT + 打印「已向终端发送 SIGINT」，**不会清空**
+> readline 的输入行（`src/cli/prompt.ts` 的 SIGINT 监听只回调，不 discard）。若用 Ctrl+C 后直接
+> 回车，会把预填的 `/run ...` 提交执行。清行要用 **Ctrl+U**（unix-line-discard）。
+> （Ctrl+C 的语义本身没问题：它本来就是「中断终端里正在跑的东西」。）
 
 ---
 
