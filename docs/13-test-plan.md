@@ -611,6 +611,17 @@ Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"'
 
 **手工只验**：真实 TTY 交互（D 组）、模型行为（A/B 组的语义判断）、跨进程的共享会话（D3）。
 
+### T9 自动化补充（2026-11-03）
+
+`npm test` 里新增两类测试，替代部分手工验收：
+
+| 自动测试 | 覆盖 |
+|---|---|
+| `test/arch.test.ts`（8 条） | 依赖方向（terminal 不依赖 harness/cli、harness 不依赖 cli、cli 只依赖三层+config）、`node-pty` 唯一入口、只有 cli 读 stdin、无游离 `console.log`、厂商格式隔离、工具面固定 5 个 |
+| `test/e2e/scenarios.test.ts`（4 条） | S1 脚本化 provider 跑 read→edit→bash 改文件；S2 人写入抢占 → agent `blocked(floor)` → handback 恢复（含事件断言）；S3 propose 转提案 + 人提交绕过、delegate 危险命令直接拦且不询问 |
+
+仍**只能手工**的：Ctrl+T / Ctrl+] 真按键、窗口标题、退格渲染、模型自然语言行为。
+
 ---
 
 ## 12. 记录表模板

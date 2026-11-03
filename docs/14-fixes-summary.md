@@ -12,9 +12,10 @@
 |---|---|
 | 端到端用例 | **26 / 26 通过**（A 基础 5、B 模式 8、C 拦截 3、D 接管 6、E 交互 2、F 多终端 4、G 收尾 4） |
 | 手工验收发现缺陷 | **10 个**，全部修复（其中 #2 为缓解，#9 是 #8 引入的回归） |
-| 单测 | **152 passed**（14 个文件），`tsc --noEmit` 0 错误 |
+| 单测 | **164 passed**（16 个文件），`tsc --noEmit` 0 错误 |
 | 已知风险（记录不修） | 1 条：`bash` 可读工作区外路径（§16.1，设计边界） |
 | 回归复测 | **3 / 3 通过**（A3 edit 直接成功、B4 拦后不绕、E1 `waiting_for_input=true`） |
+| 自动化（T9） | 架构不变量 8 条（`test/arch.test.ts`）+ 三剧本 e2e 4 条（`test/e2e/scenarios.test.ts`），已并入 `npm test` |
 | 结论 | M1（「人接管终端 → Agent 知道并继续」）**可演示、可复现** |
 
 一句话：**这套测试不是走过场**——十个缺陷里有一半是「只靠单测永远发现不了」的行为层问题（终端字节流、控制权交接、模型反馈文案）。
@@ -154,8 +155,8 @@
 
 ### 8.3 测试与测试资产
 
-- 单测 **141 → 152**（+11）：`tools` +4（CRLF）、`loop` +2（回调配对）、`state` +2（问句）、
-  `manager` +1（resize/cursor）、`ondata` +2（接管输出通道）；
+- 单测 **141 → 164**（+23）：`tools` +4（CRLF）、`loop` +2（回调配对）、`state` +2（问句）、
+  `manager` +1（resize/cursor）、`ondata` +2（接管输出通道）、**T9：`arch` 8（架构不变量）+ `e2e` 4（三剧本）**；
 - 新增 `sandbox/`：`calc.js`（带 bug）、`calc.test.js`、`slow.js`（Ctrl+C 场景）、`ask.js`（等待输入）、
   `notes.md`、`legacy/old-config.json`；
 - 新增 `docs/13-test-plan.md`（26 用例）与本文 `docs/14`；

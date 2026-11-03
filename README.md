@@ -29,7 +29,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 152 个单元测试（无需模型、无需网络）
+npm test                        # 164 个单元测试（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
@@ -77,7 +77,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 152 个（含 4 条密钥安全回归） | ✅ |
+| 单元测试 164 个（含架构不变量 8 条 + 三剧本 e2e 4 条） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -93,7 +93,7 @@ probe/
 | 危险命令规则（CommandGuard，20 条 + 改写建议） | ✅ |
 | CLI：REPL + `Ctrl+T` 接管 + 斜杠命令 + 提案预填 | ✅ |
 | **M1 验收：26 个端到端用例全过**（`docs/13` / `docs/14`） | ✅ |
-| 自动化 e2e 快照 + 架构测试（T9） | ⬜ |
+| 自动化 e2e + 架构测试（T9） | ✅ |
 | MCP / Skill / Subagent | ⬜ |
 
 ## 已知平台坑

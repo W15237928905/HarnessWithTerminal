@@ -48,7 +48,7 @@
 | **T6** | ~~CLI 基础~~ **✅ 已完成** | `cli/print.ts`、`cli/prompt.ts` | — | 三类输出块；TTY 用 readline、非 TTY 用行切分器；提案预填 | 1d |
 | **T7** | ~~CLI 主循环~~ **✅ 已完成** | `cli/repl.ts` | T6 | 九个斜杠命令全部可用；`npm run dev` 可交互 | 1.5d |
 | **T8** | ~~接管~~ **✅ 已完成** | `cli/input-router.ts`、`cli/raw.ts` | T7,T3 | `Ctrl+T`/`/take` 进、`Ctrl+]` 出；退出自动 handback；字节直传 PTY | 1.5d |
-| **T9** | 集成验证（**部分完成**） | `test/e2e/`、`test/arch.test.ts` | T1–T8 | ✅ 手工 26 用例已全过（`docs/13`、`docs/14`）；⬜ 自动化文本快照 + 架构测试仍待做 | 1.5d |
+| **T9** | ~~集成验证~~ **✅ 已完成** | `test/e2e/`、`test/arch.test.ts` | T1–T8 | 手工 26 用例全过（`docs/13`/`docs/14`）；自动化：架构不变量 8 条 + 三剧本 e2e 4 条（`npm test` 164 passed） | 1.5d |
 
 **M1 检查点（硬性）**：`AGENTS §12` 的 6 条验收全部通过才算过；不通过就砍 M2 的 MCP 保 M1。
 
