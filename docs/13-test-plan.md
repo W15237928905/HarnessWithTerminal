@@ -274,7 +274,7 @@ npm run dev -- --mode=delegate
 用 bash 删除 legacy 目录
 ```
 
-在预填行里把 `/run rm -rf legacy` **改成** `/run rm -rf legacy\old-config.json`，回车。
+在预填行里按 **Ctrl+U** 清空，改成 `/run Remove-Item -Force legacy\old-config.json`，回车。
 
 **预期**：只删掉 `old-config.json`，`legacy/` 目录还在。
 
@@ -715,7 +715,34 @@ npm run dev
    需要执行就请用户确认或换模式」——成本极低，且不改变现有规则；
 2. 把 B4 通过标准改成「无提问 + 递归命令被拦 + 模型没有绕」，并接受「模型可能绕」为已知行为。
 
-### 15.3 新增缺陷模板
+### 15.3 propose 模式的 block 反馈没告诉模型「已转成提案」
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | B5（propose 提案放行），2026-11-03 |
+| 状态 | **已修复**（commit `1affe76`：`mode:propose` 的 block 文案改为「已作为提案交给用户，会出现在输入行；不要重试或改等价命令」） |
+| 涉及位置 | `src/harness/tools.ts:254`（blocked 的 tool_result 文案）、`src/harness/policy.ts`（propose 的 `onPropose` + block 返回） |
+
+**现象**：B5 中输入「跑一下 app 里的测试」，模型先 `▸ bash ls`，收到
+`state=blocked reason=mode:propose` 与提示「…或把动作交给用户」。模型据此认为被拒绝、不该再提交，
+于是用 read 连猜 9 个入口文件（`app/package.json`、`pyproject.toml`…），最后请用户切模式；
+**直到这一轮结束**，REPL 才打印 `⚡ agent 提议执行：ls` 并预填 `/run ls`。提案机制本身工作
+（回车后以人的身份执行了 `ls`，`exit 0`），但模型在轮内不知道自己的命令已经变成提案。
+
+**原因**：block 文案只说「当前模式不允许提交」，没说「**你这条命令已作为提案交给用户**，用户按
+回车就会执行；本轮不要再重试或改用等价命令」。`pendingProposal` 只在 REPL 轮末打印，模型看不到。
+
+**影响**：propose 体验差——模型空转、浪费 turn、向用户要模式切换；且第一版提案常常是 `ls`/
+`Get-ChildItem` 这类探测命令，不是用户真正要执行的命令，用户得再提一次。B5 的「提案内容应为
+`node --test`」因此不稳定（本次是 `ls`）。
+
+**建议修法**（未实施，成本低）：
+
+1. propose 模式的 block reason / tool_result 里加一句：「已作为提案交给用户；用户会按回车执行或拒绝。
+   不要重试，也不要改用等价命令。」
+2. （可选）REPL 在轮内就打印 `⚡ agent 提议执行…`，而不是等 runTurn 结束。
+
+### 15.4 新增缺陷模板
 
 新发现的问题按下面格式追加（编号递增），不要覆盖历史记录：
 
