@@ -287,7 +287,7 @@ T19 离线指标（`npm run metrics`，CSV 口径见 `docs/handoff/26 §4`）、
 **已知边界（论文「局限」）**：人类动作语义回流（G2）**未实现**——接管/交还/人输入进事件流但不自动注入下一轮上下文，
 agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6`）；四档模式只管 `bash` 提交，工具面不受约束（`28 §6`）。
 契约见 `docs/handoff/26-m4-kickoff.md`，交接见 `docs/handoff/29-m4-handoff.md`，任务表见 `docs/handoff/10-roadmap.md §5`。
-下一步 M5：论文与答辩（T23–T26，见 `docs/handoff/10-roadmap.md §6`）。
+M5 进行中：T23 大纲与图表清单**已完成**（`docs/thesis-outline.md`），T24–T26 按大纲推进（见 `docs/handoff/10-roadmap.md §6`）。
 
 ---
 
@@ -350,6 +350,7 @@ agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6
 | `docs/harness/28-tool-pipeline.md` | **工具供给与工具管控**：ToolDef→registry→specs→loop→run 全链路（带行号）；模式只管 bash、工具级权限的设计方向（声明层过滤，未实现） | 答辩被问「工具怎么给的 / 为什么 observe 能改文件」 |
 | `docs/handoff/29-m4-handoff.md` | **M4 压缩交接（一页）**：T18–T20 交付与命令、M4 新增 8 条决策、质量数据（261 单测 / 25 文件、12/12 走查）、已知边界、M5 起点 | 换上下文 / 开 M5 前先读 |
 | `docs/testing/30-m4-test-plan.md` | **M4 验收计划（交付层）**：9 条（一键自检 / 指标 / 12 组复跑 / 五剧本×3 / G2 与工具面边界 / 文档一致性）+ 失败上报与已知限制 | M4 验收 / 答辩前自查 |
+| `docs/thesis-outline.md` | **M5-T23 论文大纲与图表清单**：8 章结构 + 17 图 / 16 表 + 主张-证据矩阵 + 写作顺序；每节标素材出处 | 写论文 / 出 PPT / 答辩前 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---

@@ -92,6 +92,7 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 | **M4 T18/T19/T20**：一键检查 `npm run check`、离线指标 CSV（`npm run metrics`）、12 组案例走查（`npm run eval`） | ✅ |
 | **M4 T21**：attach 客户端 | ❌ 已决定不做（成本高且破坏「一个 TTY 一个 stdin」的可验证性） |
 | **M4 T22**：文档收口 | ✅ 完成；**M4 验收完成（`m4-accepted`；D1 跳过）** |
+| **M5 T23**：论文大纲与图表清单（8 章 / 17 图 / 16 表） | ✅ 完成 |
 | 自动化 e2e + 架构测试（T9） | ✅ |
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
@@ -156,4 +157,5 @@ shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自�
 - [28 工具供给与工具管控](docs/harness/28-tool-pipeline.md)
 - [29 M4 交接摘要（一页）](docs/handoff/29-m4-handoff.md)
 - [30 M4 验收测试计划（9 条）](docs/testing/30-m4-test-plan.md)
+- [M5 论文大纲与图表清单（T23）](docs/thesis-outline.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
