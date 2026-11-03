@@ -175,6 +175,8 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     const snap = current.snapshot(40);
     if (snap.lines.length > 0) process.stdout.write(snap.lines.join('\n') + '\n');
     out.info(`── 已接管 ${current.id}（HUMAN）· 输入直达终端 · Ctrl+] 交还 ──`);
+    // 横幅后留一个空行：PTY 的第一次回显可能用 `\r` 回到行首，多一行可避免吃掉横幅
+    process.stdout.write('\n');
 
     await new Promise<void>((resolve) => {
       exitResolve = resolve;
