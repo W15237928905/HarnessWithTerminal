@@ -134,3 +134,4 @@ probe/
 - [15 M1 压缩交接](docs/handoff/15-m1-handoff.md)
 - [16 验证命令说明（测试三条）](docs/testing/16-verification.md)
 - [17 演示手册（runbook）](docs/demo/17-runbook.md)
+- [18 M1 之前的完整上下文（还原版）](docs/handoff/18-pre-m1-context.md)
