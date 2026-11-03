@@ -742,7 +742,43 @@ npm run dev
    不要重试，也不要改用等价命令。」
 2. （可选）REPL 在轮内就打印 `⚡ agent 提议执行…`，而不是等 runTurn 结束。
 
-### 15.4 新增缺陷模板
+### 15.4 一轮内多个工具调用时，命令块显示错命令（渲染层）
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | B5 复测（同轮两个 bash），也见于 A3/A4 的并行调用，2026-11-03 |
+| 状态 | ☐ 未修复（CLI 渲染层，与模型无关、确定性复现） |
+| 涉及位置 | `src/cli/repl.ts:184-186`（`lastTool` / `lastCommand` 单变量）、`src/cli/repl.ts:207-233`（`onToolCall` / `onToolResult`） |
+
+**现象**：B5 复测中模型在同一轮发了两个 bash 调用：
+
+```
+▸ bash ls
+▸ bash Get-ChildItem -Force | Select-Object Mode,Name
+...
+┌─[s_mw01t0ho_1]  $ Get-ChildItem -Force | Select-Object Mode,Name   ← 第一条 ls 的块也显示成这条
+└─ state=blocked
+┌─[s_mw01t0ho_1]  $ Get-ChildItem -Force | Select-Object Mode,Name
+└─ state=blocked
+```
+
+两个结果块都显示了**第二条**命令，第一条 `ls` 的内容被覆盖。A3 里还出现过变体：`▸ bash` 后紧跟
+`▸ read` 时，bash 的结果被当成通用工具结果打印（直接露出 `terminal_id=...` 原始头和 `--- output ---`），
+而不是命令块。
+
+**原因**：`runTurn` 用单个变量 `lastTool` / `lastCommand` 记录「最近一次工具调用」。provider 流式
+到达时会把本轮所有 `tool_use` 先回调完（`onToolCall`×2），`loop` 才依次执行并回调 `onToolResult`；
+此时 `lastCommand` 已被最后一条覆盖，两个结果块都用它。同理 `lastTool` 被后面的 `read` 覆盖会
+导致块类型判断错。
+
+**影响**：只影响显示，不影响执行。但演示/验收时命令块和实际执行命令不符会**误导**（看起来像
+"ls 被换成了 Get-ChildItem"），也会让 A3 的读结果错位。答辩演示最好避开同一轮多命令。
+
+**建议修法**（未实施，成本低）：`runTurn` 里维护一个 FIFO 队列（或按 tool_use id 的 Map）：
+`onToolCall` 入队 `{name, input}`，`onToolResult` 出队取对应的命令/类型，而不是共用 `lastTool`/
+`lastCommand`。若回调能带 tool_use id 则用 Map 更稳。
+
+### 15.5 新增缺陷模板
 
 新发现的问题按下面格式追加（编号递增），不要覆盖历史记录：
 

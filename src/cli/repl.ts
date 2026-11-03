@@ -181,8 +181,6 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   async function runTurn(text: string): Promise<void> {
     out.assistantStart();
     let started = false;
-    let lastTool = '';
-    let lastCommand = '';
 
     const result = await runAgent({
       provider,
@@ -205,24 +203,26 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           out.assistantDelta(delta);
         },
         onToolCall: (name, input) => {
-          lastTool = name;
           const args = (input ?? {}) as Record<string, unknown>;
           const brief =
             name === 'bash'
               ? `${String(args['command'] ?? '')}${args['terminal'] ? `  [${String(args['terminal'])}]` : ''}`
               : JSON.stringify(input);
-          if (name === 'bash') lastCommand = String(args['command'] ?? '');
           out.toolCall(name, brief);
         },
-        onToolResult: (_name, res) => {
-          if (lastTool === 'bash' && res.text.startsWith('terminal_id=')) {
+        onToolResult: (name, res, input) => {
+          // 注意：模型可能在一轮里发出**多个** bash 调用，流式回调会把 onToolCall 全部先触发，
+          // 再逐条触发 onToolResult。用「最近一次」的变量会把前一条命令显示错（缺陷 #4），
+          // 所以这里直接用该次调用的 input 取命令。
+          const args = (input ?? {}) as Record<string, unknown>;
+          if (name === 'bash' && res.text.startsWith('terminal_id=')) {
             const head = res.text.split('\n')[0] ?? '';
             const get = (k: string): string | undefined => new RegExp(`${k}=([^ ]+)`).exec(head)?.[1];
             const exitRaw = get('exit_code');
             const body = res.text.split('--- output ---')[1]?.trim() ?? '';
             out.commandBlock({
               terminalId: get('terminal_id') ?? current.id,
-              command: lastCommand,
+              command: String(args['command'] ?? ''),
               output: body,
               ...(exitRaw && exitRaw !== 'null' ? { exitCode: Number(exitRaw) } : {}),
               ...(get('state') ? { state: get('state')! } : {}),

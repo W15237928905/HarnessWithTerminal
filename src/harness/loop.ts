@@ -18,7 +18,7 @@ import { findTool, toSpecs, type ToolContext, type ToolDef, type ToolResult } fr
 export interface AgentCallbacks {
   onText?(delta: string): void;
   onToolCall?(name: string, input: unknown): void;
-  onToolResult?(name: string, result: ToolResult): void;
+  onToolResult?(name: string, result: ToolResult, input: unknown): void;
   onTurn?(info: { turn: number; stopReason: string; toolCount: number }): void;
   onUsage?(info: { inputTokens: number; outputTokens: number }): void;
 }
@@ -111,7 +111,7 @@ export async function runAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
           result = { text: `工具执行出错：${e instanceof Error ? e.message : String(e)}`, isError: true };
         }
       }
-      cb.onToolResult?.(call.name, result);
+      cb.onToolResult?.(call.name, result, call.input);
       const block: ContentBlock = {
         type: 'tool_result',
         tool_use_id: call.id,
