@@ -18,7 +18,7 @@ import { McpManager, loadMcpConfig } from '../harness/capability/mcp.js';
 import { CapabilityRegistry } from '../harness/capability/registry.js';
 import { Policy, MODE_PROFILES, type Mode } from '../harness/policy.js';
 import { SessionStore, type SessionMeta } from '../harness/store.js';
-import { compactMessages } from '../harness/context.js';
+import { compactMessages, mergeTurnDelta } from '../harness/context.js';
 import { makeTaskTool } from '../harness/subagent.js';
 import { RecordingProvider, ReplayProvider } from '../harness/provider/recorder.js';
 import { TerminalManager } from '../terminal/manager.js';
@@ -305,6 +305,8 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     out.assistantStart();
     let started = false;
 
+    // 压缩只作用于「喂给模型」的这一份；落盘（appendTurn）始终是全量历史（决策 D9）
+    const forModel = compactMessages(history).messages;
     const result = await runAgent({
       provider,
       system: buildSystemPrompt({
@@ -315,8 +317,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         mcpText: mcp.instructionsText(),
       }),
       prompt: text,
-      // 压缩只作用于「喂给模型」的这一份；落盘（appendTurn）始终是完整历史（决策 D9）
-      messages: compactMessages(history).messages,
+      messages: forModel,
       tools: registry.list(),
       ctx: { cwd: workspace, terminals, logDir: join(workspace, '.harness', 'logs') },
       maxTurns: opts.maxTurns ?? 24,
@@ -361,8 +362,9 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
       },
     });
 
-    history = result.messages;
-    store.appendTurn(sessionId, result.messages);
+    // D1 修复：把「本轮新增」拼回**全量**历史，避免压缩结果泄漏进落盘 / --resume
+    history = mergeTurnDelta(history, forModel, result.messages);
+    store.appendTurn(sessionId, history);
     process.stdout.write('\n');
     out.info(
       `turns=${result.turns} stop=${result.stopReason} tokens=${result.usage.inputTokens}/${result.usage.outputTokens}`,

@@ -14,13 +14,13 @@
 **M1 验收完成**：26 个端到端用例全过（见 `docs/13`、`docs/14`），10 个缺陷已修。
 **M2 验收完成**：14 个手工用例全过（见 `docs/testing/20-m2-test-plan.md`），产品缺陷 0。
 **M3 已完成（最小版）**：会话持久化 / 压缩 / 子代理 / 录制回放（见 `docs/handoff/22-m3-kickoff.md`、
-`docs/harness/23-record-replay.md`），254 单测全绿。
+`docs/harness/23-record-replay.md`），256 单测全绿。
 
 **立刻验证环境（四条命令，怎么读见 `docs/16`）**：
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 254 个测试，应全绿
+npm test                          # 256 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -77,7 +77,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 子代理 | `src/harness/subagent.ts` | ✅ **T16**：`task` 工具，**默认不注册**（`--subagents` 才开）；独立 messages + 独立 TerminalManager；工具面 `read/write/edit/bash`（不可递归）；复用同一个 Policy |
 | 录制回放 | `src/harness/provider/recorder.ts` | ✅ **T17**：录 `ProviderEvent` 到 `.harness/records/<name>.jsonl`；`--replay` 不联网不需要 key，**工具仍真执行**（详解见 `docs/harness/23`） |
 
-**最近验证**：`npm test` → 254 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`（`docs/testing/20`）；
+**最近验证**：`npm test` → 256 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`（`docs/testing/20`）；
 `--record` → `--replay` → `--resume` 三条路径真机冒烟通过；`npm run agent` 端到端可跑（多终端 / skill / MCP / env）。
 
 ---
@@ -234,7 +234,7 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 17 | **npm 11 不转发自定义 flag** | `npm run dev -- --mode=delegate` 里的 `--mode` 会被 npm 当成自己的配置，**不进 `process.argv`**（只写成 `npm_config_mode` 环境变量）。`src/index.ts` / `agent-demo.ts` 已读该环境变量兜底，所以文档里的写法仍可用；新增 flag 时别忘了加这条兜底 |
 | 18 | **`--workspace` 是 npm 的配置名** | 通过 `npm run` 传 `--workspace=…` 会报 `No workspaces found`。用 `--dir=<path>`；直接 `npx tsx src/index.ts --workspace=…` 时才安全 |
 | 19 | **回放时工具有副作用** | `--replay` 只替换模型，`bash` 照常真执行——录像里的 `rm` 会真的删。**回放前先 `npm run sandbox:reset`**，否则模型台词对不上现场（`docs/harness/23 §7`） |
-| 20 | **`sandbox:reset` 不删会话记忆** | `git clean` 带了 `-e sandbox/.harness/sessions`；想清空记忆自己删该目录。换 `--dir=` 换工作区 = 换一份记忆 |
+| 20 | **`sandbox:reset` 不删记忆与录像** | `git clean` 带了 `-e sandbox/.harness/sessions -e sandbox/.harness/records`；想清空自己删对应目录。换 `--dir=` 换工作区 = 换一份记忆 |
 
 ---
 

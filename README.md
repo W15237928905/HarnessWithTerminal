@@ -77,7 +77,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 254 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 17 + 其它） | ✅ |
+| 单元测试 256 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 17 + 其它） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |

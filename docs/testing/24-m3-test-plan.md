@@ -2,7 +2,7 @@
 
 > 和前两份一样是**给人照着做的**。但 M3 的性质不同，见 §1。
 >
-> **M3 只有 9 条（M1 26、M2 14）**：M3 是工程能力，机制层已被 254 条自动化覆盖，
+> **M3 只有 9 条（M1 26、M2 14）**：M3 是工程能力，机制层已被 256 条自动化覆盖，
 > 手测只打「单测天然测不到」的四个点：**跨进程、跨 reset、真断网、子代理上下文隔离**。
 
 ---
@@ -17,7 +17,7 @@
 | **子代理的上下文隔离** | 单测检查了工具面，但「主会话没被子代理轨迹污染」要在真轨迹里看 |
 
 自动化已覆盖（**不要重复手测**）：store 的读写/坏行/prune、压缩的边界与 tool 对完整性、
-`task` 的工具面裁剪与终端回收、recorder 的落盘与按轮回放（`test/harness/*.test.ts`，共 17 条）。
+`task` 的工具面裁剪与终端回收、recorder 的落盘与按轮回放（`test/harness/*.test.ts`，共 19 条）。
 
 ---
 
@@ -28,7 +28,7 @@
 ```powershell
 cd E:\HarnessWithTerminal
 npx tsc -p tsconfig.json --noEmit   # 无输出
-npm test                            # 254 passed
+npm test                            # 256 passed
 npm run term                        # detectedBy=osc
 ```
 
@@ -213,7 +213,8 @@ npm run dev -- --dir=sandbox --subagents     # 开 task 工具
 
 1. 首屏有 `录制：` 行；
 2. 文件存在，第一行是 `{"__request":true}`；
-3. 后面几行是 `{"type":"text",…}` / `{"type":"tool_use",…}` / `{"type":"stop",…}`。
+3. 后面几行是 `{"type":"text",…}` / `{"type":"tool_use",…}` / `{"type":"stop",…}`；
+   还会出现 `{"type":"usage",…}`（录的是完整 `ProviderEvent`，见 `docs/harness/23` 的事件表），属正常。
 
 **通过标准**：横幅 + 文件 + 格式三样都对。
 
@@ -260,15 +261,15 @@ npm run dev -- --dir=sandbox --subagents     # 开 task 工具
 
 | 编号 | 结果 | 现象（一句话） | 备注 / 复现次数 |
 |---|---|---|---|
-| E1 |  |  |  |
-| E2 |  |  |  |
-| E3 |  |  |  |
-| F1 |  |  |  |
-| G1 |  |  |  |
-| G2 |  |  |  |
-| H1 |  |  |  |
-| H2 |  |  |  |
-| H3 |  |  |  |
+| E1 | 通过 | 重启首屏「已恢复 1 轮」；答 **Kestrel** | 1 次 |
+| E2 | 通过 | reset 后会话文件仍在（meta + 2 轮）；仍答 Kestrel | 1 次 |
+| E3 | 通过 | 工作区 `E:\HWT_M3` 新会话、无「已恢复」；查证后答不知道 | 1 次 |
+| F1 | 通过 | 16 轮无 400 / tool 配对错误；第 17 问准确说出「前 6 轮已被压缩」 | 触发缺陷 **D1** |
+| G1 | 通过 | `/tools`=11 且无 `task`；模型改用 bash 数出 5 个文件 | 1 次 |
+| G2 | 通过 | `/tools`=12 含 `task`；主轨迹无子代理内部工具行；`/term` 无残留 | 1 次 |
+| H1 | 通过 | `录制：` 横幅；文件 1164 字节；首行 `{"__request":true}`；2 个标记 | 1 次 |
+| H2 | 通过 | `回放：` 横幅；重放 `▸ bash`；`tokens=217/24` 与录制一致；无网络/无 key | 用规避法（不 reset） |
+| H3 | 通过 | 回放时命令块真实 `exit 0`（工具真执行） | 与 H2 同轮 |
 
 **结果取值**：`通过` / `失败` / `跳过（原因）` / `不稳定（第 N 次通过）`。
 
@@ -304,7 +305,7 @@ npm run dev -- --dir=sandbox --subagents     # 开 task 工具
 ```powershell
 npm run sandbox:reset
 git status --porcelain     # 应为空（除你填表的文档改动）
-npm test                   # 应仍 254 passed
+npm test                   # 应仍 256 passed
 npm run term               # 应仍 detectedBy=osc
 ```
 
@@ -316,8 +317,8 @@ npm run term               # 应仍 detectedBy=osc
 
 | # | 发现于 | 现象 | 根因 | 影响 | 状态 |
 |---|---|---|---|---|---|
-| **D1** | F1 | 长会话后**落盘的 messages 是被压缩过的**：`turn16=64 条` → `turn17=42 条`（首条是「已省略 24 条较早的对话」），之后每轮都在这个被截断的基底上追加；`--resume` 会丢早期轮次 | `repl.ts runTurn`：`history = result.messages` 与 `store.appendTurn(sessionId, result.messages)` 用的都是「以压缩数组为基底」的结果（`loop.ts` 在 `opts.messages` 后追加），违反 D9「落盘永远是完整历史」 | **medium**：不影响 F1 判定口径（只看「不炸」），但 `--resume` 在长会话后丢历史；且注入提示语「完整历史保存在 .harness/sessions/ 里」在 resume 路径下不成立 | 待修（9 条跑完后） |
-| **D2** | H2/H3 | `sandbox:reset` 把 `sandbox/.harness/records/` 一起删了 → **「录一次 → reset 现场 → 回放」的标准流程跑不通**，`--replay` 报「找不到录像文件」 | `package.json` 的 `sandbox:reset` 只排除 `sessions`，没排除 `records` | **medium**：答辩断网演示的标准流程失效；H3 的「reset 后回放验证副作用」无法按文档步骤执行 | 待修（9 条跑完后，加第二个 `-e`） |
+| **D1** | F1 | 长会话后**落盘的 messages 是被压缩过的**：`turn16=64 条` → `turn17=42 条`（首条是「已省略 24 条较早的对话」），之后每轮都在这个被截断的基底上追加；`--resume` 会丢早期轮次 | `repl.ts runTurn`：`history = result.messages` 与 `store.appendTurn(sessionId, result.messages)` 用的都是「以压缩数组为基底」的结果（`loop.ts` 在 `opts.messages` 后追加），违反 D9「落盘永远是完整历史」 | **medium**：不影响 F1 判定口径（只看「不炸」），但 `--resume` 在长会话后丢历史；且注入提示语「完整历史保存在 .harness/sessions/ 里」在 resume 路径下不成立 | **✅ 已修**：`runTurn` 只取本轮增量拼回全量 `history`（新函数 `mergeTurnDelta`，**+2 条回归**）；落盘恢复完整 |
+| **D2** | H2/H3 | `sandbox:reset` 把 `sandbox/.harness/records/` 一起删了 → **「录一次 → reset 现场 → 回放」的标准流程跑不通**，`--replay` 报「找不到录像文件」 | `package.json` 的 `sandbox:reset` 只排除 `sessions`，没排除 `records` | **medium**：答辩断网演示的标准流程失效；H3 的「reset 后回放验证副作用」无法按文档步骤执行 | **✅ 已修**：`sandbox:reset` 加第二个 `-e sandbox/.harness/records`；**回归待做**：`录 → reset → replay` 应跑通（修复后的手工复测项） |
 
 **修法（diff 级，约 3 行，`runTurn` 内）**
 

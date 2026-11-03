@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { compactMessages } from '../../src/harness/context.js';
+import { compactMessages, mergeTurnDelta } from '../../src/harness/context.js';
 import type { Message } from '../../src/harness/provider/types.js';
 
 /** 造一轮：user(text) → assistant(tool_use) → user(tool_result) → assistant(text) */
@@ -59,7 +59,6 @@ describe('compactMessages（确定性截断）', () => {
   });
 
   it('找不到安全边界时宁可不压（不产生非法历史）', () => {
-    // 全是 tool_result 的 user 消息：没有「纯文本 user」可作边界
     const messages: Message[] = Array.from({ length: 80 }, (_, i) => ({
       role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
       content:
@@ -70,5 +69,35 @@ describe('compactMessages（确定性截断）', () => {
     const r = compactMessages(messages, { maxMessages: 10, keepRecent: 5 });
     expect(r.dropped).toBe(0);
     expect(r.messages).toBe(messages);
+  });
+});
+
+describe('mergeTurnDelta（D1 回归：压缩不得泄漏进全量历史）', () => {
+  it('压缩后拼回：历史保持全量、省略提示不进历史、本轮增量正确追加', () => {
+    const history = build(20); // 80 条
+    const forModel = compactMessages(history, { maxMessages: 60, keepRecent: 40 }).messages;
+    expect(forModel.length).toBe(40);
+    expect(JSON.stringify(forModel)).toContain('已省略');
+
+    const ask: Message = { role: 'user', content: [{ type: 'text', text: '新问题' }] };
+    const reply: Message = { role: 'assistant', content: [{ type: 'text', text: '回答' }] };
+    const merged = mergeTurnDelta(history, forModel, [...forModel, ask, reply]);
+
+    expect(merged).toHaveLength(82); // 全量 80 + 本轮 2
+    expect(merged.slice(0, 80)).toEqual(history); // 早期轮次一条不少
+    expect(merged[80]).toEqual(ask);
+    expect(merged[81]).toEqual(reply);
+    expect(JSON.stringify(merged)).not.toContain('已省略'); // 压缩提示不会写进历史
+  });
+
+  it('没压缩时行为不变（forModel 与 history 同一份）', () => {
+    const history = build(3); // 12 条
+    const forModel = compactMessages(history).messages;
+    expect(forModel).toBe(history);
+
+    const ask: Message = { role: 'user', content: [{ type: 'text', text: 'q' }] };
+    const merged = mergeTurnDelta(history, forModel, [...forModel, ask]);
+    expect(merged).toHaveLength(13);
+    expect(merged.slice(0, 12)).toEqual(history);
   });
 });

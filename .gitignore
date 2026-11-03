@@ -6,6 +6,8 @@ dist/
 sandbox/.harness/logs/
 # 会话记忆（M3 T14）：属于工作区状态，不进仓库；sandbox:reset 也**不**删它
 sandbox/.harness/sessions/
+# 录制回放（M3 T17）：同样是本机运行期产物；sandbox:reset 也**不**删它
+sandbox/.harness/records/
 *.log
 .vitest/
 

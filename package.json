@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "agent": "tsx scripts/agent-demo.ts",
     "dev": "tsx src/index.ts",
-    "sandbox:reset": "git checkout -- sandbox && git clean -fdx sandbox -e sandbox/.harness/sessions"
+    "sandbox:reset": "git checkout -- sandbox && git clean -fdx sandbox -e sandbox/.harness/sessions -e sandbox/.harness/records"
   },
   "dependencies": {
     "@xterm/headless": "^6.0.0",

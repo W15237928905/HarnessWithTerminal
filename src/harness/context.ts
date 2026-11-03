@@ -33,9 +33,21 @@ function isPlainUserText(m: Message): boolean {
 }
 
 /**
- * 返回**喂给模型**的 messages（调用方负责让落盘保留完整历史，决策 D9）。
- * 找不到安全边界时**宁可不压**，也不产生非法历史。
+ * 把本轮新增的消息拼回**全量**历史（D1 修复用）。
+ *
+ * 为什么需要它：`runAgent` 返回的 `messages` 是在**传进去的那份**（可能是压缩版）后面追加的，
+ * 直接 `history = result.messages` 会让压缩结果泄漏进持久化历史（违反 D9）。
+ * 这里只取「本轮新增」的尾巴，拼回全量 `history`：
+ *   - 没压缩时 `forModel === history`（同一引用），slice 取增量，行为不变；
+ *   - 压缩时 `history` 保留全量，落盘与 `--resume` 都不丢早期轮次。
  */
+export function mergeTurnDelta(
+  history: Message[],
+  forModel: Message[],
+  resultMessages: Message[],
+): Message[] {
+  return [...history, ...resultMessages.slice(forModel.length)];
+}
 export function compactMessages(messages: Message[], opts: CompactOptions = {}): CompactResult {
   const maxMessages = opts.maxMessages ?? 60;
   const keepRecent = opts.keepRecent ?? 40;

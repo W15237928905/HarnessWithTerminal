@@ -126,7 +126,11 @@ if (recordFile) provider = new RecordingProvider(provider, recordFile);
 npm run dev -- --record=demo-script
 #    …正常聊两句、让它跑个命令，然后 /quit
 
-# 2) 断网（或把 .env 挪走）后回放
+# 2) （可选）reset 现场，让回放时的文件系统与录制时一致
+#    —— sandbox:reset 已排除 .harness/records/，录像不会被删
+npm run sandbox:reset
+
+# 3) 断网（或把 .env 挪走）后回放
 npm run dev -- --replay=demo-script
 #    → 模型侧完全按录像走；bash / skill / MCP 仍然真跑
 ```
