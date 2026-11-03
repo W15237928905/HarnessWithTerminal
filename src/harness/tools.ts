@@ -244,11 +244,17 @@ const bashTool: ToolDef = {
 
     // 被控制权或策略拦截：不执行，把原因如实回给模型
     if (submit.status === 'blocked') {
+      const reason = submit.reason;
+      // 实测缺陷 #2：模型被 guard 拦住后会「拆成等价命令」绕过（如 Remove-Item 去掉 -Recurse）。
+      // 机制上没有完美办法（规则是字面匹配），这里至少把「不许绕」写成硬约束，并给出申诉路径。
+      const hint = reason.startsWith('guard:')
+        ? '（命令未执行：被安全策略拦截。**不要用等价改写绕过**——拆分命令、换用别的命令或脚本、改路径写法来达成同一效果都不允许。' +
+          '如确需执行，请让用户接管终端（Ctrl+T / 人自己运行）或切换协作模式。）'
+        : reason.startsWith('mode:')
+          ? '（命令未执行：当前模式不允许 agent 提交命令（提案/观察）。可以继续用 read / terminal 工具查看现状，或把动作交给用户。）'
+          : '（命令未执行：终端控制权不在 agent 手上。等用户交还，或用 terminal read 查看终端现状。）';
       return {
-        text:
-          `terminal_id=${session.id}  state=blocked  reason=${submit.reason}\n` +
-          '(命令未执行：终端控制权不在 agent 手上，或当前模式禁止提交。' +
-          '等用户交还控制权，或用 terminal read 查看终端现状。)',
+        text: `terminal_id=${session.id}  state=blocked  reason=${reason}\n${hint}`,
         isError: true,
       };
     }
