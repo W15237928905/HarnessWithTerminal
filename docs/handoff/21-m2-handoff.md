@@ -85,9 +85,10 @@ npm run sandbox:reset
 
 ---
 
-## 6. M3 起点（下一步）
+## 6. M3 起点（下一步）——**已完成（2026-11-03，最小版）**
 
-排期见 `docs/handoff/10-roadmap.md §4`；候选任务：
+落地见 `docs/handoff/22-m3-kickoff.md`（开工契约）与 `docs/harness/23-record-replay.md`（录制回放详解）。
+本节的四个任务已全部实现：T14 store / T15 context / T16 subagent / T17 recorder。
 
 | # | 任务 | 说明 |
 |---|---|---|

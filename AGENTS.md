@@ -13,12 +13,14 @@
 **现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑；
 **M1 验收完成**：26 个端到端用例全过（见 `docs/13`、`docs/14`），10 个缺陷已修。
 **M2 验收完成**：14 个手工用例全过（见 `docs/testing/20-m2-test-plan.md`），产品缺陷 0。
+**M3 已完成（最小版）**：会话持久化 / 压缩 / 子代理 / 录制回放（见 `docs/handoff/22-m3-kickoff.md`、
+`docs/harness/23-record-replay.md`），254 单测全绿。
 
 **立刻验证环境（四条命令，怎么读见 `docs/16`）**：
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 237 个测试，应全绿
+npm test                          # 254 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -70,9 +72,13 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | Skill | `src/harness/capability/skill.ts` | ✅ **T10**：扫描 `<workspace>/.harness/skills/`（`SKILL.md` 优先、单 `.md` 回退）→ 系统提示只列「名字+描述+路径」；正文/代码/资源由模型用 `read` / `bash` 自己用；`/skill` 可列可看 |
 | MCP | `src/harness/capability/mcp.ts` | ✅ **T11**：手写 stdio JSON-RPC client（initialize → tools/list → tools/call、分页、超时、崩溃摘除、大结果落盘）；工具名 `mcp__<server>__<tool>` 动态并入工具面；`/mcp` 可看状态 / 重连 / 看 stderr；fixture server 兼作演示与测试 |
 | 能力注册表 | `src/harness/capability/registry.ts` | ✅ **T12**：工具面的**唯一组装点**（内置 + MCP）与**唯一裁决点**（`ask` 名单走 `policy.confirmTool`，fail-closed）；权限靠包装 `ToolDef` 实现，**`loop.ts` 一行未改**；`/tools` 可看来源 |
-| Subagent | — | ⬜ 未实现 |
+| 会话记忆 | `src/harness/store.ts` | ✅ **T14**：`<workspace>/.harness/sessions/<id>.jsonl`（meta + 每轮完整 messages，append-only）；`--resume` 恢复对话；`sandbox:reset` 不删 |
+| 压缩 | `src/harness/context.ts` | ✅ **T15**：超 60 条截断到最近 40 条（对齐「纯文本 user」边界，不拆 tool 对）；只压「喂模型」的那份，落盘仍完整 |
+| 子代理 | `src/harness/subagent.ts` | ✅ **T16**：`task` 工具，**默认不注册**（`--subagents` 才开）；独立 messages + 独立 TerminalManager；工具面 `read/write/edit/bash`（不可递归）；复用同一个 Policy |
+| 录制回放 | `src/harness/provider/recorder.ts` | ✅ **T17**：录 `ProviderEvent` 到 `.harness/records/<name>.jsonl`；`--replay` 不联网不需要 key，**工具仍真执行**（详解见 `docs/harness/23`） |
 
-**最近验证**：`npm test` → 237 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`（`docs/testing/20`）；`npm run agent` 端到端可跑（多终端 / skill / MCP 工具与拦截 / env profile + setup + 指纹）。
+**最近验证**：`npm test` → 254 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`（`docs/testing/20`）；
+`--record` → `--replay` → `--resume` 三条路径真机冒烟通过；`npm run agent` 端到端可跑（多终端 / skill / MCP / env）。
 
 ---
 
@@ -220,11 +226,15 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 9 | shell integration 启动慢 ~1s | 定位脚本要 spawn 一次 `code`。已缓存结果；`HARNESS_SI=0` 可关 |
 | 10 | 终端是共享的、有状态的 | 测试/演示别在真实 cwd 里做破坏性操作；`bash` 的 cwd 跨调用保持，不要写 `cd x && y` |
 | 11 | **人 write 会自动抢占控制权** | 人敲一下键盘 `floor.owner` 就变 `human`，此后 agent 的 `submit` 被拦成 `blocked`，直到调用 `floor.handback()`；写测试时记得交还 |
-| 12 | **别在项目根目录直接让 agent 跑** | `npm run dev` 会自动把工作区设成 `./sandbox`；要用别的目录就 `--workspace=<dir>`。指向项目根（`--workspace=.`）会打印警告——agent 可能改到自己的源码 |
+| 12 | **别在项目根目录直接让 agent 跑** | `npm run dev` 会自动把工作区设成 `./sandbox`；要用别的目录就 `--dir=<dir>`（推荐；`--workspace` 是 npm 自己的配置名，会被吞）。指向项目根（`--dir=.`）会打印警告——agent 可能改到自己的源码 |
 | 13 | **`edit` 与 CRLF** | Windows 上工作区文件常是 CRLF（`core.autocrlf=true`），而 `read` 拆行后模型看到的是 LF。`tests/tools.test.ts` 已覆盖「CRLF 文件 + LF old」；`edit` 内部会归一化行尾并保持原文件风格，别改回裸 `indexOf` |
 | 14 | **别在测试后 `git add -A`** | sandbox 里可能正躺着 agent 的改动：`a75d9ac` 就是这样把「已修好的 calc.js」提交了，导致 reset 后基线再没有 bug。提交前先看 `git status sandbox/`，只 add 自己要改的文件 |
 | 15 | **接管提示不能占屏幕行** | ConPTY 用**绝对行号**重绘；横幅/空行会让宿主光标与 PTY 光标错位，表现为退格跳行、虚影。提示放**窗口标题**，回放后用 `session.cursor()` 对齐（`72843fe`） |
 | 16 | **`Ctrl+C` 不等于清行** | 本实现里 `Ctrl+C` = 向终端发 SIGINT（不清 readline 输入行）；清行用 `Ctrl+U`。提案模式下若用 Ctrl+C 再回车，会把预填的 `/run ...` 执行掉 |
+| 17 | **npm 11 不转发自定义 flag** | `npm run dev -- --mode=delegate` 里的 `--mode` 会被 npm 当成自己的配置，**不进 `process.argv`**（只写成 `npm_config_mode` 环境变量）。`src/index.ts` / `agent-demo.ts` 已读该环境变量兜底，所以文档里的写法仍可用；新增 flag 时别忘了加这条兜底 |
+| 18 | **`--workspace` 是 npm 的配置名** | 通过 `npm run` 传 `--workspace=…` 会报 `No workspaces found`。用 `--dir=<path>`；直接 `npx tsx src/index.ts --workspace=…` 时才安全 |
+| 19 | **回放时工具有副作用** | `--replay` 只替换模型，`bash` 照常真执行——录像里的 `rm` 会真的删。**回放前先 `npm run sandbox:reset`**，否则模型台词对不上现场（`docs/harness/23 §7`） |
+| 20 | **`sandbox:reset` 不删会话记忆** | `git clean` 带了 `-e sandbox/.harness/sessions`；想清空记忆自己删该目录。换 `--dir=` 换工作区 = 换一份记忆 |
 
 ---
 
@@ -305,6 +315,8 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/handoff/19-m2-kickoff.md` | **M2 开工契约**：主线判据与偏离信号、14 条决策（skill 不是工具 / MCP 手写 / trust 默认 false / loop 不改…）、接口契约、T10–T13 验收 | **开工 M2 前必读**；判断某个改动算不算跑偏时 |
 | `docs/testing/20-m2-test-plan.md` | **M2 手工验收计划**：14 个用例（Skill / MCP / 权限与模式组合 / env）、为什么只测这些、判定口径、失败上报、测试结论 | M2 验收 / 答辩前自查 |
 | `docs/handoff/21-m2-handoff.md` | **M2 压缩交接（一页）**：交付 T10–T13、不可破坏语义、质量数据、M2 新增的 7 个坑、M3 起点 | 换上下文 / 开 M3 前先读 |
+| `docs/handoff/22-m3-kickoff.md` | **M3 开工契约（最小版）**：14 条决策、T14–T17 契约与验收、12 条不可破坏语义 | 动持久化/压缩/子代理/回放之前 |
+| `docs/harness/23-record-replay.md` | **录制回放详解**：目的、数据格式、代码逐段读法、CLI、取舍、限制、答辩 30 秒讲法 | 要改 recorder / 被问「断网怎么办」 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
@@ -323,7 +335,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/architecture/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/usage/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. **M1 / M2 已完成**：下一步是 M3 的 T14（会话持久化 + `--resume`），先读 `docs/handoff/10-roadmap.md §4`。
+4. **M1 / M2 / M3 已完成**：下一步是 M4（三剧本稳定化 / 指标导出 / 案例走查 / 文档收口），先读 `docs/handoff/10-roadmap.md §5`。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。

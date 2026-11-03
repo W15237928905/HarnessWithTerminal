@@ -82,6 +82,40 @@ npm run dev -- --mode=propose
 
 一句话总结：**delegate 信它、share 看着它、propose 按着它、observe 只是看**。
 
+### 剧本 E：M3 工程能力（1 分钟）—— 记忆 / 回放
+
+**幕 1 · 它记得上一轮（20 秒）**
+
+```powershell
+npm run dev -- --dir=sandbox     # 聊两句，例如「记住：项目代号是 Kestrel」，然后 /quit
+npm run dev -- --dir=sandbox --resume
+# 问「项目代号是什么？」→ 它答 Kestrel
+```
+
+讲：记忆在 `<workspace>/.harness/sessions/`（工作区级、append-only、`sandbox:reset` 不删）；
+恢复的是**对话**，终端是新开的。
+
+**幕 2 · 断网也能演（30 秒）**
+
+```powershell
+npm run dev -- --dir=sandbox --record=demo     # 正常演一段，/quit
+# 断网（或把 .env 挪走）后：
+npm run dev -- --dir=sandbox --replay=demo     # 模型按录像走，bash 仍真跑
+```
+
+讲：录的是 `ProviderEvent`（归一化层），所以**不需要模型、不需要网络**，但终端和工具是真的；
+细节见 `docs/harness/23-record-replay.md`。
+
+**幕 3 · 子代理（可选，20 秒）**
+
+```powershell
+npm run dev -- --subagents
+# 「用 task 工具让子代理数一下 app 下有几个文件，只回结论」
+```
+
+讲：`task` 默认不在工具面（保持「5 个工具」），开启后子代理有**独立上下文 + 独立终端**，
+工具面裁到 `read/write/edit/bash`（不可递归），且**复用同一套 Policy**。
+
 ### 剧本 D：M2 能力扩展（4 分钟）—— skill / MCP / 权限 / env
 
 > M2 的新东西。**不需要联网**：MCP 用仓库自带的本地 fixture server（`scripts/mcp-demo-server.mjs`），
@@ -189,5 +223,8 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 技能   /skill（列目录）、/skill <name>（看正文）
 MCP    /mcp（状态）、/mcp restart demo、/mcp stderr demo
 工具面 /tools（内置 + MCP 来源，技能不占名额）
+记忆   npm run dev -- --resume（续上次对话；记忆在 .harness/sessions/）
+录制   npm run dev -- --record=demo（录完再 --replay=demo；断网可演）
+子代理 npm run dev -- --subagents（task 工具进工具面）
 收尾   /quit
 ```

@@ -77,7 +77,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 237 个（含架构不变量 11 条 + 三剧本 e2e 4 条 + skill 17 + mcp 21 + registry 11 + env 21） | ✅ |
+| 单元测试 254 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 17 + 其它） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -95,6 +95,7 @@ probe/
 | CLI：REPL + `Ctrl+T` 接管 + 斜杠命令 + 提案预填 | ✅ |
 | **M1 验收：26 个端到端用例全过**（`docs/13` / `docs/14`） | ✅ |
 | **M2 验收：14 个手工用例全过**（Skill / MCP / 权限组合 / env，`docs/testing/20`） | ✅ |
+| **M3（最小版）**：会话记忆 `--resume`、上下文压缩、`task` 子代理、录制回放 `--record/--replay` | ✅ |
 | 自动化 e2e + 架构测试（T9） | ✅ |
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
@@ -143,3 +144,5 @@ probe/
 - [19 M2 开工文档（Skill / MCP / 注册表 / env）](docs/handoff/19-m2-kickoff.md)
 - [20 M2 测试计划（14 个手工用例）](docs/testing/20-m2-test-plan.md)
 - [21 M2 交接摘要（一页）](docs/handoff/21-m2-handoff.md)
+- [22 M3 开工文档（持久化/压缩/子代理/录制回放）](docs/handoff/22-m3-kickoff.md)
+- [23 录制回放详解](docs/harness/23-record-replay.md)

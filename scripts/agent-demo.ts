@@ -21,12 +21,21 @@ import { TerminalManager } from '../src/terminal/manager.js';
 import { Policy, type Mode } from '../src/harness/policy.js';
 
 const ARGV = process.argv.slice(2);
-const WANT_EVENTS = ARGV.includes('--events');
+
+/** `--name=value`；npm 11 会把自定义 flag 丢进 npm_config_<name> 环境变量，这里兜底。 */
+const argOf = (name: string): string | undefined => {
+  const eq = ARGV.find((a) => a.startsWith(`--${name}=`));
+  if (eq) return eq.slice(name.length + 3);
+  const env = process.env[`npm_config_${name}`];
+  return env !== undefined && env !== '' && env !== 'true' ? env : undefined;
+};
+
+const WANT_EVENTS = ARGV.includes('--events') || process.env['npm_config_events'] === 'true';
 const EVENT_DIR = '.harness/events';
 
-/** `--workspace=<dir>` 显式指定工作区（相对路径按当前目录解析）；否则按老规则推导。 */
+/** `--dir=<path>`（推荐）或 `--workspace=<path>` 显式指定工作区；否则按老规则推导。 */
 const WORKSPACE = (() => {
-  const explicit = ARGV.find((a) => a.startsWith('--workspace='))?.slice('--workspace='.length);
+  const explicit = argOf('dir') ?? argOf('workspace');
   if (explicit !== undefined && explicit !== '') return resolve(explicit);
   const cwd = process.cwd();
   const sandbox = join(cwd, 'sandbox');
@@ -38,7 +47,7 @@ const WORKSPACE = (() => {
   }
   return cwd;
 })();
-const MODE = (ARGV.find((a) => a.startsWith('--mode='))?.split('=')[1] ?? 'share') as Mode;
+const MODE = (argOf('mode') ?? 'share') as Mode;
 
 const PROMPT =
   ARGV.filter((a) => !a.startsWith('--')).join(' ').trim() ||

@@ -17,9 +17,13 @@ import { SkillRegistry } from '../harness/capability/skill.js';
 import { McpManager, loadMcpConfig } from '../harness/capability/mcp.js';
 import { CapabilityRegistry } from '../harness/capability/registry.js';
 import { Policy, MODE_PROFILES, type Mode } from '../harness/policy.js';
+import { SessionStore, type SessionMeta } from '../harness/store.js';
+import { compactMessages } from '../harness/context.js';
+import { makeTaskTool } from '../harness/subagent.js';
+import { RecordingProvider, ReplayProvider } from '../harness/provider/recorder.js';
 import { TerminalManager } from '../terminal/manager.js';
 import type { TerminalSession } from '../terminal/session.js';
-import type { Message } from '../harness/provider/types.js';
+import type { Message, Provider } from '../harness/provider/types.js';
 import * as out from './print.js';
 import { C } from './print.js';
 import { Prompt } from './prompt.js';
@@ -49,6 +53,14 @@ export interface ReplOptions {
   maxTurns?: number;
   /** agent 的工作区（默认：在项目根目录跑时自动用 ./sandbox） */
   workspace?: string;
+  /** 恢复会话：'latest' 或 id 前缀（M3/T14） */
+  resume?: string;
+  /** 录制模型事件到 `<workspace>/.harness/records/<name>.jsonl`（M3/T17） */
+  record?: string;
+  /** 用录制文件回放：不联网、不需要 key（M3/T17） */
+  replay?: string;
+  /** 注册 `task` 工具（默认不注册；M3/T16） */
+  subagents?: boolean;
 }
 
 type AskResult = { kind: 'line'; value: string } | { kind: 'takeover' } | { kind: 'eof' };
@@ -80,9 +92,40 @@ function resolveWorkspace(explicit?: string): string {
 }
 
 export async function startRepl(opts: ReplOptions = {}): Promise<void> {
-  const cfg = loadConfig();
   const workspace = resolveWorkspace(opts.workspace);
-  const provider = new AnthropicProvider(cfg);
+  const logDir = join(workspace, '.harness', 'logs');
+
+  // 回放：不联网、不需要 key（决策 D14）；正常启动仍然要求完整配置
+  const replayFile =
+    opts.replay !== undefined ? join(workspace, '.harness', 'records', `${opts.replay}.jsonl`) : undefined;
+  let cfg: ReturnType<typeof loadConfig> | undefined;
+  try {
+    cfg = loadConfig();
+  } catch (e) {
+    if (replayFile === undefined) throw e;
+  }
+
+  let provider: Provider =
+    replayFile !== undefined ? new ReplayProvider(replayFile) : new AnthropicProvider(cfg!);
+  const recordFile =
+    opts.record !== undefined ? join(workspace, '.harness', 'records', `${opts.record}.jsonl`) : undefined;
+  if (recordFile !== undefined) provider = new RecordingProvider(provider, recordFile);
+
+  // 会话记忆（M3/T14）：工作区级；--resume 只恢复对话，终端是新开的（决策 D5）
+  const store = new SessionStore({ workspace });
+  const resumed = opts.resume !== undefined ? store.load(opts.resume) : undefined;
+  if (opts.resume !== undefined && resumed === undefined) {
+    out.warn(`没有找到可恢复的会话（${opts.resume}），将以新会话继续`);
+  }
+  const sessionId = resumed?.meta.id ?? store.newId();
+  const sessionMeta: SessionMeta = {
+    v: 1,
+    id: sessionId,
+    createdAt: resumed?.meta.createdAt ?? Date.now(),
+    workspace,
+    model: provider.model,
+  };
+  store.ensure(sessionMeta);
 
   // 技能：只扫描目录、只把「名字 + 一句话 + 路径」塞进系统提示。
   // 正文与目录里的代码/资源**不进内存**，由模型自己 read / bash —— 这就是「skill 不是工具」。
@@ -118,9 +161,26 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     },
   });
 
+  // `task` 默认不注册（AGENTS §5：唯一预留的可选工具）；只有 --subagents 才进工具面
+  const builtin =
+    opts.subagents === true
+      ? [
+          ...ALL_TOOLS,
+          makeTaskTool({
+            provider,
+            workspace,
+            logDir,
+            cols: process.stdout.columns ?? 120,
+            rows: process.stdout.rows ?? 30,
+            attachPolicy: (s) => policy.attach(s),
+            maxTurns: opts.maxTurns ?? 12,
+          }),
+        ]
+      : ALL_TOOLS;
+
   // 工具面的**唯一组装点**：内置 5 个 + MCP 动态工具，且 MCP 的 `ask` 名单走 policy（同一套确认通道）。
   const registry = new CapabilityRegistry({
-    builtin: ALL_TOOLS,
+    builtin,
     skills,
     mcp,
     askHuman: (r) => policy.confirmTool({ tool: r.tool, reason: r.reason }),
@@ -147,7 +207,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   process.stdout.on('resize', onHostResize);
 
   let current = await terminals.default();
-  let history: Message[] = [];
+  let history: Message[] = resumed?.messages ?? [];
   let exitResolve: (() => void) | undefined;
 
   const router = new InputRouter({
@@ -255,7 +315,8 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         mcpText: mcp.instructionsText(),
       }),
       prompt: text,
-      messages: history,
+      // 压缩只作用于「喂给模型」的这一份；落盘（appendTurn）始终是完整历史（决策 D9）
+      messages: compactMessages(history).messages,
       tools: registry.list(),
       ctx: { cwd: workspace, terminals, logDir: join(workspace, '.harness', 'logs') },
       maxTurns: opts.maxTurns ?? 24,
@@ -301,6 +362,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     });
 
     history = result.messages;
+    store.appendTurn(sessionId, result.messages);
     process.stdout.write('\n');
     out.info(
       `turns=${result.turns} stop=${result.stopReason} tokens=${result.usage.inputTokens}/${result.usage.outputTokens}`,
@@ -521,9 +583,17 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   // ── 主循环 ─────────────────────────────────────────────
 
   out.hr();
-  out.info(describeConfig(cfg));
+  if (cfg !== undefined) out.info(describeConfig(cfg));
   out.info(`工作区：${workspace}${isHarnessRepo(workspace) ? '  ⚠ 这是项目源码目录，agent 可能改到自己的代码' : ''}`);
   out.info(`终端 ${current.id} · shell=${current.shell.file}`);
+  out.info(
+    resumed !== undefined
+      ? `会话 ${sessionId}（已恢复 ${resumed.turns} 轮；记忆在 .harness/sessions/）`
+      : `会话 ${sessionId}（记忆在 .harness/sessions/）`,
+  );
+  if (recordFile !== undefined) out.info(`录制：${recordFile}`);
+  if (replayFile !== undefined) out.info(`回放：${replayFile}（模型不联网，工具仍真执行）`);
+  if (opts.subagents === true) out.info('子代理：已启用（task 工具在工具面里）');
   out.info(policy.describe());
   for (const s of mcpStatuses) {
     out.info(

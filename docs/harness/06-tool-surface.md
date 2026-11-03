@@ -250,6 +250,10 @@ MCP 进来的工具按 `server__tool` 命名动态注册，不占「我们的 4 
 
 ## 7. `task`：唯一的第 5 个工具
 
+> **状态：M3 已实现**（`src/harness/subagent.ts`）。默认不注册，`--subagents` 才进工具面；
+> 工具面裁剪为 `read/write/edit/bash`（无 `task`，不可递归）；独立 `messages` + 独立 `TerminalManager`；
+> 复用同一个 `Policy`（子代理终端也装 `BeforeSubmit` 钩子）。
+
 子代理必须有入口，这是唯一值得新增的工具。
 
 ```ts
