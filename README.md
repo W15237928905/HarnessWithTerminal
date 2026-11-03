@@ -96,6 +96,7 @@ probe/
 | **M1 验收：26 个端到端用例全过**（`docs/13` / `docs/14`） | ✅ |
 | **M2 验收：14 个手工用例全过**（Skill / MCP / 权限组合 / env，`docs/testing/20`） | ✅ |
 | **M3（最小版）**：会话记忆 `--resume`、上下文压缩、`task` 子代理、录制回放 `--record/--replay` | ✅ |
+| **M3 验收：9 个手工用例全过**（过程中修 2 个集成缺陷 D1/D2，`docs/testing/24`） | ✅ |
 | 自动化 e2e + 架构测试（T9） | ✅ |
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
@@ -147,3 +148,4 @@ probe/
 - [22 M3 开工文档（持久化/压缩/子代理/录制回放）](docs/handoff/22-m3-kickoff.md)
 - [23 录制回放详解](docs/harness/23-record-replay.md)
 - [24 M3 测试计划（9 个手工用例）](docs/testing/24-m3-test-plan.md)
+- [25 M3 交接摘要（一页）](docs/handoff/25-m3-handoff.md)

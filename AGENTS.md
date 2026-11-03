@@ -13,8 +13,7 @@
 **现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑；
 **M1 验收完成**：26 个端到端用例全过（见 `docs/13`、`docs/14`），10 个缺陷已修。
 **M2 验收完成**：14 个手工用例全过（见 `docs/testing/20-m2-test-plan.md`），产品缺陷 0。
-**M3 已完成（最小版）**：会话持久化 / 压缩 / 子代理 / 录制回放（见 `docs/handoff/22-m3-kickoff.md`、
-`docs/harness/23-record-replay.md`），256 单测全绿。
+**M3 验收完成**：9 个手工用例全过（见 `docs/testing/24-m3-test-plan.md`），过程中修 2 个集成缺陷（D1 压缩泄漏、D2 reset 删录像）；256 单测全绿。
 
 **立刻验证环境（四条命令，怎么读见 `docs/16`）**：
 
@@ -77,8 +76,8 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 子代理 | `src/harness/subagent.ts` | ✅ **T16**：`task` 工具，**默认不注册**（`--subagents` 才开）；独立 messages + 独立 TerminalManager；工具面 `read/write/edit/bash`（不可递归）；复用同一个 Policy |
 | 录制回放 | `src/harness/provider/recorder.ts` | ✅ **T17**：录 `ProviderEvent` 到 `.harness/records/<name>.jsonl`；`--replay` 不联网不需要 key，**工具仍真执行**（详解见 `docs/harness/23`） |
 
-**最近验证**：`npm test` → 256 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`（`docs/testing/20`）；
-`--record` → `--replay` → `--resume` 三条路径真机冒烟通过；`npm run agent` 端到端可跑（多终端 / skill / MCP / env）。
+**最近验证**：`npm test` → 256 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`、`M3 手工验收 9/9`（`docs/testing/20`、`24`）；
+`--record` → `reset` → `--replay` → `--resume` 全链路实测通过；`npm run agent` 端到端可跑（多终端 / skill / MCP / env）。
 
 ---
 
@@ -317,7 +316,8 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | `docs/handoff/21-m2-handoff.md` | **M2 压缩交接（一页）**：交付 T10–T13、不可破坏语义、质量数据、M2 新增的 7 个坑、M3 起点 | 换上下文 / 开 M3 前先读 |
 | `docs/handoff/22-m3-kickoff.md` | **M3 开工契约（最小版）**：14 条决策、T14–T17 契约与验收、12 条不可破坏语义 | 动持久化/压缩/子代理/回放之前 |
 | `docs/harness/23-record-replay.md` | **录制回放详解**：目的、数据格式、代码逐段读法、CLI、取舍、限制、答辩 30 秒讲法 | 要改 recorder / 被问「断网怎么办」 |
-| `docs/testing/24-m3-test-plan.md` | **M3 手工验收计划**：9 个用例（跨进程记忆 / 跨 reset / 长会话 / 子代理隔离 / 录制回放）、判定口径、失败上报 | M3 验收 / 答辩前自查 |
+| `docs/testing/24-m3-test-plan.md` | **M3 手工验收计划**：9 个用例（跨进程记忆 / 跨 reset / 长会话 / 子代理隔离 / 录制回放）、判定口径、失败上报、D1/D2 缺陷与验收结论 | M3 验收 / 答辩前自查 |
+| `docs/handoff/25-m3-handoff.md` | **M3 压缩交接（一页）**：交付 T14–T17、6 条不可破坏语义、4 个新坑、质量数据、M4 起点 | 换上下文 / 开 M4 前先读 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
