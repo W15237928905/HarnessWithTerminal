@@ -128,3 +128,4 @@ probe/
 - [11 环境变量模型（L0–L3）](docs/11-env-model.md)
 - [12 使用手册（怎么用这个 agent）](docs/12-usage.md)
 - [13 测试计划（26 个端到端用例）](docs/13-test-plan.md)
+- [14 测试期间缺陷与修复总结](docs/14-fixes-summary.md)
