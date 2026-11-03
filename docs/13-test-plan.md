@@ -747,7 +747,7 @@ npm run dev
 | 项 | 内容 |
 |---|---|
 | 发现于 | B5 复测（同轮两个 bash），也见于 A3/A4 的并行调用，2026-11-03 |
-| 状态 | ☐ 未修复（CLI 渲染层，与模型无关、确定性复现） |
+| 状态 | **已修复**（commit `cd1ec11`：`onToolResult` 增加 `input` 参数，按调用配对渲染；`test/harness/loop.test.ts` 新增 2 条回归） |
 | 涉及位置 | `src/cli/repl.ts:184-186`（`lastTool` / `lastCommand` 单变量）、`src/cli/repl.ts:207-233`（`onToolCall` / `onToolResult`） |
 
 **现象**：B5 复测中模型在同一轮发了两个 bash 调用：
