@@ -142,3 +142,4 @@ probe/
 - [18 M1 之前的完整上下文（还原版）](docs/handoff/18-pre-m1-context.md)
 - [19 M2 开工文档（Skill / MCP / 注册表 / env）](docs/handoff/19-m2-kickoff.md)
 - [20 M2 测试计划（14 个手工用例）](docs/testing/20-m2-test-plan.md)
+- [21 M2 交接摘要（一页）](docs/handoff/21-m2-handoff.md)

@@ -9,16 +9,18 @@
 
 ```powershell
 cd E:\HarnessWithTerminal
-npm run sandbox:reset        # 工作区回到基线（mul 的 bug 在位）
-git switch --detach m1-accepted   # 用验收过的版本（可选，M2 开始后才有区别）
+npm run sandbox:reset              # 工作区回到基线（mul 的 bug 在位）
+git switch --detach m2-accepted    # 用验收过的版本（可选；M2 演示必须用 m2-accepted 及之后）
 ```
+
+**M2 额外准备**：**不需要**（MCP 用仓库自带的本地 fixture server，无需装依赖、无需联网）。
 
 窗口要求：**Windows Terminal 独立窗口**（不要 VSCode 面板、不要管道），这样 `Ctrl+T` 接管才可用。
 
 先跑一次自检，确认环境没坏：
 
 ```powershell
-npm test                     # 164 passed
+npm test                     # 237 passed
 npm run term                 # 看到 detectedBy=osc
 ```
 
@@ -80,6 +82,53 @@ npm run dev -- --mode=propose
 
 一句话总结：**delegate 信它、share 看着它、propose 按着它、observe 只是看**。
 
+### 剧本 D：M2 能力扩展（4 分钟）—— skill / MCP / 权限 / env
+
+> M2 的新东西。**不需要联网**：MCP 用仓库自带的本地 fixture server（`scripts/mcp-demo-server.mjs`），
+> 断网也能演。四幕各 1 分钟，可只挑其中两幕。
+
+```powershell
+npm run dev
+```
+
+**幕 1 · Skill 是「方法」，不是「工具」（60 秒）**
+
+1. 输入 `/skill` → 3 个技能（名字 / 描述 / 入口 / 行数 / `allowed-tools`）；
+2. 输入：`按 run-tests 这个技能的流程，跑一下 app 的测试并告诉我结果`；
+3. 看轨迹：`▸ read {"path":".harness/skills/run-tests/SKILL.md"}` → 随后 `node --test app/calc.test.js` → 3 条 2 失败（都在 `mul`）。
+
+讲：**系统提示里只有一行目录**（名字 + 一句话 + 路径），正文是模型自己 `read` 的——
+所以「skill 不需要一个新工具」，`allowed-tools` 也只是展示、不改变工具面。
+
+**幕 2 · MCP 工具进了同一个工具面（60 秒）**
+
+1. `/mcp` → `demo: connected  tools=6  mcp-demo@0.1.0`；
+2. `/tools` → **11 = 5 内置 + 6 `mcp__demo__*`**，技能单列、不占工具面；
+3. 输入：`用 mcp__demo__list_dir 列出当前目录` → 结果根是 `…\sandbox`。
+
+讲：client 是**手写的 stdio JSON-RPC**（不是官方 SDK）；工具名带 `mcp__server__` 前缀动态注册，
+所以「核心工具面永远是 5 个」这句话仍然成立。
+
+**幕 3 · 外部工具受同一套权限管辖（60 秒，最有说服力）**
+
+1. 输入：`用 mcp__demo__write_file 写一个 demo-note.txt，内容是 hello`；
+2. 看：`⚠ 需要你确认：mcp:ask(demo/write_file)` + `[y] 放行 / [Enter] 拒绝 >`；
+3. 按 **`y`** → `已写入 …\sandbox\demo-note.txt（5 字符）`；在另一个窗口 `Test-Path` / `Get-Content` 验证；
+4. 可选（30 秒）：`/mode delegate` 后发同一条 → **不弹确认、直接拦**（delegate 的语义就是「不打扰人」）。
+
+讲：`ask` 名单走的是**和 `bash` 同一个 `Policy`**；`registry` 是工具的**唯一组装点与唯一裁决点**，
+权限用「包装 ToolDef」实现——所以 **`loop.ts` 一行没改**。
+
+**幕 4 · 终端池的 env 是「重建」不是「继承」（60 秒）**
+
+1. 输入：`用 profile=demo 建一个终端，在里面打印 HARNESS_DEMO_PROFILE`；
+2. 看 create 返回值：`profile=demo  env_fingerprint=<8 位 hex>`；
+3. `/screen` 看那个终端的屏幕尾部 → 有 setup 重放的 `env-profile-ready`；
+4. 打印结果是 `demo`。
+
+讲：`L0 快照`（**默认剔除名字像密钥的变量**）← `L1 profile` ← `L2 显式覆盖`；
+cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量的**存在性**，**不暴露任何值**。
+
 ---
 
 ## 2. 其他可跑的命令
@@ -101,6 +150,9 @@ npm run dev -- --mode=propose
 | 干活 | 命令块有 `$ 命令`、输出、`└─ exit N`（不是它自己说的） |
 | 接管 | `Ctrl+T` 后标题变化、可直接敲命令、`Ctrl+]` 恢复 |
 | 策略 | 危险命令在 share 弹确认、delegate 直接拦、propose 预填 |
+| M2·skill | `/skill` 三个技能；说「按 run-tests 跑测试」轨迹里出现 `read …/SKILL.md` |
+| M2·权限 | `write_file` 弹 `mcp:ask(demo/write_file)` → `y` → 文件落地；`delegate` 下不弹确认、直接拦 |
+| M2·env | create 返回值有 `env_fingerprint=<8 hex>`；`profile=demo` 时屏幕有 `env-profile-ready` 且打印 `demo` |
 | 收尾 | `/quit` 打印 `已退出。`，PowerShell 无乱码/光标错位 |
 
 ---
@@ -115,6 +167,11 @@ npm run dev -- --mode=propose
 | `Ctrl+T` 没反应 | 确认在 `❯` 提示符处（agent 正在跑时不生效）、在 Windows Terminal 里 |
 | 接管里退格/输入错乱 | 已修（`#8/#10`）；确认跑的是最新版本并重启过 |
 | 网络瞬断 `fetch failed` | REPL 会打「这一轮失败」但继续可用，重试即可 |
+| `/mcp` 显示 `failed · MCP 超时` | 先 `/mcp stderr demo` 看子进程日志；再 `npm run sandbox:reset` 重启；仍不行看 `node` 是否在 PATH |
+| 模型自己把 `slow.js` 停掉（接管演示前） | 它看到长驻进程会帮你清理；重发时明确说「**不要动它**，我要亲自接管」 |
+| `/term` 看不到 `via=osc` | `/term` 不打印 `detectedBy`；看 `terminal list`（工具）或 `npm run term` |
+| `terminal create` 返回值里没有屏幕内容 | setup 的输出在终端屏幕上，用 `/screen` 或 `terminal read` 看，不在返回值里 |
+| 模型说「delegate 下确认没人响应」 | 措辞不准而已：delegate 语义是**不询问人**，直接拦；行为是对的 |
 
 ---
 
@@ -128,5 +185,8 @@ npm run dev -- --mode=propose
 清行   Ctrl+U（Ctrl+C 是给终端发 SIGINT）
 模式   /mode propose|share|delegate|observe
 终端   /term（* = 当前）、/screen、/run <cmd>
+技能   /skill（列目录）、/skill <name>（看正文）
+MCP    /mcp（状态）、/mcp restart demo、/mcp stderr demo
+工具面 /tools（内置 + MCP 来源，技能不占名额）
 收尾   /quit
 ```
