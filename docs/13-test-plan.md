@@ -783,7 +783,7 @@ npm run dev
 | 项 | 内容 |
 |---|---|
 | 发现于 | B6（延续 B5 会话时），2026-11-03；B5 回车放行后下一轮即触发 |
-| 状态 | ☐ 未修复（CLI/会话层） |
+| 状态 | **已修复**（`/run` `/send` `/key` 执行后 `handbackToAgent()`；命令块显示 `reason=`） |
 | 涉及位置 | `src/terminal/session.ts:273-277`（human 分支只 `preempt` 不 `handback`）、`src/cli/repl.ts:300-318`（`/run`）、`src/cli/repl.ts:320-334`（`/send` `/key`）、`src/cli/print.ts:83-89`（命令块不显示 `reason`） |
 
 **现象**：B5 用回车放行 `/run Get-ChildItem …` 成功后，同一会话做 B6 再让 agent 删 `legacy`，
