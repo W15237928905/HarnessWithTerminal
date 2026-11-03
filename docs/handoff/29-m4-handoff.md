@@ -11,7 +11,9 @@
 ## 0. 一句话
 
 一条命令验证「还能不能演」（`npm run check`）、一条命令出指标（`npm run metrics`）、
-一份 12 组案例数据（`npm run eval`）——**产品语义零改动**（`loop.ts` / 工具面 / 终端契约都没动）。
+一份 12 组案例数据（`npm run eval`）——**产品语义基本零改动**（`loop.ts` / 工具契约未动）。
+**唯一例外**：M4/E3 验收发现 `terminal create` 的 `cwd` 越界缺口（可在工作区外起 shell **并执行命令**），
+已作为安全边界修复（`tools.ts` 加 `resolveInside` + 1 条回归，单测 260→261），不改 agent 能力。
 
 ---
 
@@ -28,7 +30,7 @@
 ## 2. 命令与产物
 
 ```powershell
-npm run check        # typecheck + 260 单测 + term-demo + demo-check（全绿才继续）
+npm run check        # typecheck + 261 单测 + term-demo + demo-check（全绿才继续）
 npm run demo:check   # 5 个演示 marker，无模型，~10s
 npm run metrics      # 离线解析 .harness/ → 表格；--out=metrics.csv 落盘
 npm run eval         # 12 组走查；产物在 .harness/eval/
@@ -54,7 +56,7 @@ npm run eval         # 12 组走查；产物在 .harness/eval/
 
 | 项 | 结果 |
 |---|---|
-| 单测 | **260 passed / 25 files**（M4 新增 metrics 4 条） |
+| 单测 | **261 passed / 25 files**（M4 新增 metrics 4 条 + E3 回归 1 条） |
 | typecheck | 干净 |
 | `npm run check` | **ALL CHECKS PASSED**（含 term-demo `detectedBy=osc`） |
 | `npm run demo:check` | **PASS 5/5** |
@@ -65,11 +67,11 @@ npm run eval         # 12 组走查；产物在 .harness/eval/
 
 1. **四档模式只约束终端提交**（`session.submit`），不约束 `read/write/edit/terminal/MCP` 工具面
    （现状矩阵见 `docs/harness/28 §6`；实测证据见 `eval-cases §4.6`）；
-2. **`terminal create` 的 `cwd` 未做工作区校验** → 可在工作区外起 shell（不能提交命令）；
+2. **`terminal create` 的 `cwd` 已做工作区校验**（越界直接拒绝，E3 实测发现原实现可 create 到 `C:\` 并提交命令，已修 + 回归测试）；`bash` 本身仍不是 OS 沙箱（`cd ..` 只受 guard 询问）；
 3. **`resolveInside` 是字符串校验，不解析 symlink/junction**；
 4. **`agent_recovery_ms` 在 12 组里全 0**：人工交还后 agent 都只用 `terminal read` 观察、没再提交命令——
    可作为 M5 实验假设（「人干预后 agent 先观察再动手」）；
-5. 历史测试文档里的 143/164/236/237 是各阶段快照，**当前以 260 为准**（`docs/INDEX.md §6` 已登记）；
+5. 历史测试文档里的 143/164/236/237 是各阶段快照，**当前以 261 为准**（`docs/INDEX.md §6` 已登记）；
 6. **人类动作的语义回流（G2）未实现**：人接管/交还/输入都进事件流（带 `seq`、可回放），但**没有自动注入**下一轮
    模型上下文；agent 目前靠 `blocked` 原因与 `terminal read` 感知。这是论文「局限」里最需要写明的一条，
    也是 M5 最自然的增量（见 `00 §4.3(b)`、`20 §12` C4 证据）。

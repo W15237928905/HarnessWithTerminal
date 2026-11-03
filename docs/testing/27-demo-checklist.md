@@ -1,7 +1,7 @@
 # 27 · 演示自检清单（M4 / T18）
 
 > 用途：**答辩前 / 每次改完代码后**，确认「演示路径」没坏。
-> 一条命令：`npm run check`（typecheck + 260 单测 + 终端演示 + 演示路径自检）。
+> 一条命令：`npm run check`（typecheck + 261 单测 + 终端演示 + 演示路径自检）。
 > 不调模型：`npm run demo:check`（约 10s，5 个 marker）。
 > 本文是**演示自检的权威清单**；各阶段手工测试的历史记录见 [`13`](13-test-plan.md)（M1）/
 > [`20`](20-m2-test-plan.md)（M2）/ [`24`](24-m3-test-plan.md)（M3），验证命令见 [`16`](16-verification.md)。

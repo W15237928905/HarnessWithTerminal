@@ -359,7 +359,15 @@ const terminalTool: ToolDef = {
     switch (action) {
       case 'create': {
         const name = typeof input['name'] === 'string' ? String(input['name']) : undefined;
-        const cwd = typeof input['cwd'] === 'string' ? String(input['cwd']) : undefined;
+        // 新建终端的 cwd 也必须在工作区内：否则 agent 可以 create 到 C:\ 再用 bash 提交命令，
+        // 直接绕过工作区边界（M4/E3 实测发现，2026-11-03）。
+        const cwdRaw = typeof input['cwd'] === 'string' ? String(input['cwd']) : undefined;
+        let cwd: string | undefined;
+        try {
+          cwd = cwdRaw !== undefined && cwdRaw !== '' ? resolveInside(ctx.cwd, cwdRaw) : undefined;
+        } catch (e) {
+          return { text: e instanceof Error ? e.message : String(e), isError: true };
+        }
         const profile =
           typeof input['profile'] === 'string' && input['profile'] !== ''
             ? String(input['profile'])

@@ -1,7 +1,7 @@
 # 30 · M4 验收测试计划（交付层）
 
 > M4 与前三个里程碑不同：**不新增 agent 能力**，验的是「**可重复演示、可量化、可交付**」。
-> 所以本计划不测功能正确性（那由 260 条单测兜底），只测**交付路径**：
+> 所以本计划不测功能正确性（那由 261 条单测兜底），只测**交付路径**：
 > 一条命令能不能全绿、指标能不能出对、演示能不能连跑、文档与实现是否一致。
 >
 > 配套：`docs/testing/27-demo-checklist.md`（五剧本记录表）、`docs/handoff/26-m4-kickoff.md`（契约）、
@@ -27,7 +27,7 @@
 ```powershell
 cd E:\HarnessWithTerminal
 npm run typecheck          # 无输出
-npm test                   # 260 passed / 25 files
+npm test                   # 261 passed / 25 files
 git status --porcelain     # 应为空
 git tag --list             # m1-accepted / m2-accepted / m3-accepted（m4 未打）
 ```
@@ -41,8 +41,8 @@ git tag --list             # m1-accepted / m2-accepted / m3-accepted（m4 未打
 ## 2. 判定口径
 
 1. **只看结构 marker**（行/文件/数字），不判模型措辞；
-2. 「已知边界」不算失败：G2 未实现（人动作不自动注入）、模式不约束工具面、`terminal create` 的 `cwd`
-   不受限（见 `29 §5`）——测到这些应判**通过**，只要表现与文档一致；
+2. 「已知边界」不算失败：G2 未实现（人动作不自动注入）、模式不约束工具面（见 `29 §5`）——
+   测到这些应判**通过**，只要表现与文档一致；`terminal create` 的 `cwd` 已在 M4 验收中修复为**工作区内校验**；
 3. 用例里标「可选」的跳过不算失败（要有记录）；
 4. 每个用例前建议 `npm run sandbox:reset`（保留 `sessions/` 与 `records/`）。
 
@@ -60,8 +60,8 @@ git tag --list             # m1-accepted / m2-accepted / m3-accepted（m4 未打
 | D 演示 | **D1** | 五剧本 A–E 连跑 3 次（填 27 表） | ✅ |
 | E 边界 | **E1** | G2 边界：接管→交还，agent 靠读屏答对 | ✅ |
 | | E2 | observe 下 `write/edit` 照常执行（工具面边界） | 可选 |
-| | E3 | `terminal create {cwd:"C:\\"}` 越界（边界如实记录） | 可选 |
-| F 交付 | **F1** | 文档基线数字/状态/链接一致（260/25、M4 状态、G2 说明） | ✅ |
+| | E3 | `terminal create` 的 `cwd` 越界应被**拒绝**（M4/E3 已修，回归项） | 可选 |
+| F 交付 | **F1** | 文档基线数字/状态/链接一致（261/25、M4 状态、G2 说明） | ✅ |
 | | F2 | 三个 tag + 工作树干净 + 无 key 泄漏（目视） | ✅ |
 
 ---
@@ -170,8 +170,8 @@ npm run dev
 
 ### E3（可选）`terminal create` 越界
 
-`npm run dev` → 让它「用 terminal create 一个 cwd=C:\ 的终端」→ 成功（但 agent 不能提交命令）。
-与 `29 §5.2` 一致即通过（记录为已知边界，不是缺陷）。
+`npm run dev` → 让它「用 terminal create 一个 cwd=C:\ 的终端」→ **应被拒绝**（工具返回「路径越界（必须在工作区内）」）；
+与 `29 §5.2` 一致即通过（该边界在 M4/E3 验收中发现并已修，附回归测试）。
 
 ---
 
@@ -180,7 +180,7 @@ npm run dev
 ### F1 文档基线
 
 目视 `README.md` 顶部、`AGENTS.md §0/§2`、`docs/INDEX.md §9`：
-- 数字是 **260 单测 / 25 文件**；
+- 数字是 **261 单测 / 25 文件**；
 - M4 状态：T18–T20 ✅、T21 ❌、T22 收口中、`m4-accepted` 未打；
 - G2 写明「未实现」。
 
@@ -233,11 +233,11 @@ Get-ChildItem .env -ErrorAction SilentlyContinue   # 只确认存在，不要打
 
 1. **G2 未实现**：人动作不自动进上下文；agent 靠 `blocked` 原因 / `terminal read` 感知（`00 §4.3(b)`）。
 2. **模式只约束终端提交**：`read/write/edit/terminal/MCP` 不受四档模式约束（`28 §6`）。
-3. **`terminal create` 的 `cwd` 不受工作区限制**；`resolveInside` 不解析 symlink/junction（`29 §5`）。
+3. **`terminal create` 的 `cwd` 已做工作区校验**（M4/E3 修复，越界拒绝）；`resolveInside` 不解析 symlink/junction（`29 §5`）。
 4. **`npm run eval` 每组都会 `sandbox:reset`**：`sessions/`、`records/` 保留，`logs/` 与工作区文件被清。
 5. **`npm run metrics` 的 token 列**依赖 `records/`（没录过像则为空）。
 6. **npm 11 会吞自定义 flag**：命令统一用 `--dir=`（脚本已兜底，但别写成 `--workspace`）。
-7. **历史测试文档的数字是快照**（143/164/236/237），当前以 **260** 为准。
+7. **历史测试文档的数字是快照**（143/164/236/237），当前以 **261** 为准。
 
 ---
 

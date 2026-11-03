@@ -14,14 +14,14 @@
 **M1 验收完成**：26 个端到端用例全过（见 `docs/13`、`docs/14`），10 个缺陷已修。
 **M2 验收完成**：14 个手工用例全过（见 `docs/testing/20-m2-test-plan.md`），产品缺陷 0。
 **M3 验收完成**：9 个手工用例全过（见 `docs/testing/24-m3-test-plan.md`），修 2 个集成缺陷（D1 压缩泄漏、D2 reset 删录像）；当时 256 单测。
-**M4（交付层）已完成 T18/T19/T20**：`npm run check` / `demo:check` / `metrics` / `eval`，**当前 260 单测 / 25 个测试文件**；
+**M4（交付层）已完成 T18/T19/T20**：`npm run check` / `demo:check` / `metrics` / `eval`，**当前 261 单测 / 25 个测试文件**；
 **T21 attach 已砍**；**T22 文档收口进行中，`m4-accepted` 尚未打**（交接见 `docs/handoff/29-m4-handoff.md`）。
 
 **立刻验证环境（四条命令；更省事的一条 `npm run check` 见 §4，但不含真实模型；怎么读见 `docs/16`）**：
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 260 个测试 / 25 文件，应全绿
+npm test                          # 261 个测试 / 25 文件，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -79,7 +79,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 录制回放 | `src/harness/provider/recorder.ts` | ✅ **T17**：录 `ProviderEvent` 到 `.harness/records/<name>.jsonl`；`--replay` 不联网不需要 key，**工具仍真执行**（详解见 `docs/harness/23`） |
 | 交付层（M4） | `src/harness/metrics.ts` + `scripts/check-all.ts` / `demo-check.ts` / `metrics.ts` / `eval-run.ts` | ✅ **T18–T20**：`npm run check` 一键全检 / `demo:check` 5 marker（无模型）/ `metrics` 离线 CSV / `eval` 12 组走查；**T21 attach 已砍** |
 
-**最近验证**：`npm test` → 260 passed / 25 files；`npm run check` → ALL CHECKS PASSED；`npm run demo:check` → PASS 5/5；
+**最近验证**：`npm test` → 261 passed / 25 files；`npm run check` → ALL CHECKS PASSED；`npm run demo:check` → PASS 5/5；
 `npm run eval` → 12/12 组（`docs/handoff/29-m4-handoff.md §4`）；`npm run term` → `detectedBy=osc`；
 `M2 手工验收 14/14`、`M3 手工验收 9/9`（`docs/testing/20`、`24`）；`--record` → `reset` → `--replay` → `--resume` 全链路实测通过。
 
@@ -111,7 +111,7 @@ cp .env.example .env     # 然后填入真实 key
 
 | 命令 | 用途 | 要模型吗 |
 |---|---|---|
-| `npm test` | 全部单测（260 个 / 25 文件，含 4 条密钥安全回归） | ❌ |
+| `npm test` | 全部单测（261 个 / 25 文件，含 4 条密钥安全回归） | ❌ |
 | `npx tsc -p tsconfig.json --noEmit` | 类型检查（必须干净） | ❌ |
 | `npm run term` | 终端层 6 个场景演示 | ❌ |
 | `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
@@ -348,7 +348,7 @@ agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6
 | `docs/testing/27-demo-checklist.md` | **演示自检清单**：`demo:check` 5 marker + 人工五剧本 ×3 记录表 | 答辩前 |
 | `docs/eval-cases.md` | **案例走查（T20）**：3 任务 × 4 模式 12 组、结果表、已知偏差 | 写论文评估章 |
 | `docs/harness/28-tool-pipeline.md` | **工具供给与工具管控**：ToolDef→registry→specs→loop→run 全链路（带行号）；模式只管 bash、工具级权限的设计方向（声明层过滤，未实现） | 答辩被问「工具怎么给的 / 为什么 observe 能改文件」 |
-| `docs/handoff/29-m4-handoff.md` | **M4 压缩交接（一页）**：T18–T20 交付与命令、M4 新增 8 条决策、质量数据（260 单测 / 25 文件、12/12 走查）、已知边界、M5 起点 | 换上下文 / 开 M5 前先读 |
+| `docs/handoff/29-m4-handoff.md` | **M4 压缩交接（一页）**：T18–T20 交付与命令、M4 新增 8 条决策、质量数据（261 单测 / 25 文件、12/12 走查）、已知边界、M5 起点 | 换上下文 / 开 M5 前先读 |
 | `docs/testing/30-m4-test-plan.md` | **M4 验收计划（交付层）**：9 条（一键自检 / 指标 / 12 组复跑 / 五剧本×3 / G2 与工具面边界 / 文档一致性）+ 失败上报与已知限制 | M4 验收 / 答辩前自查 |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 

@@ -114,7 +114,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [27 演示自检清单](testing/27-demo-checklist.md) | **演示路径自检**：`npm run demo:check` 5 marker + 人工五剧本 ×3 记录表 | 答辩前 / 改完代码 | ✅ 有效 |
 | [案例走查](eval-cases.md) | **T20**：3 任务 × 4 模式 = 12 组协议、结果表、已知偏差 | 写论文评估章 | ✅ 有效 |
 | [28 工具供给与管控](harness/28-tool-pipeline.md) | **工具全链路（带行号）**：ToolDef → registry → specs → loop → run；模式只管 bash；工具级权限的设计方向（声明层过滤）+ 现状矩阵 | 答辩「工具怎么给」「observe 为何能改文件」 | ✅ 有效 |
-| [29 M4 交接摘要](handoff/29-m4-handoff.md) | **M4 压缩交接（一页）**：T18–T20 交付与命令、M4 新增 8 条决策、质量数据（260 单测 / 25 文件、12/12 走查）、已知边界、M5 起点 | 换上下文 / 开 M5 前 | ✅ 有效 |
+| [29 M4 交接摘要](handoff/29-m4-handoff.md) | **M4 压缩交接（一页）**：T18–T20 交付与命令、M4 新增 8 条决策、质量数据（261 单测 / 25 文件、12/12 走查）、已知边界、M5 起点 | 换上下文 / 开 M5 前 | ✅ 有效 |
 | [30 M4 测试计划](testing/30-m4-test-plan.md) | **M4 验收（交付层）**：9 条（check/demo:check / metrics / eval 复跑 / 五剧本×3 / G2 与工具面边界 / 文档基线）、判定口径、已知限制 | M4 验收 / 答辩前自查 | ✅ 有效 |
 
 **建议阅读顺序**：AGENTS → 本文件 → 05 §0–2（契约）→ 03（终端怎么分层）→ 08（终端怎么建模）→ 04（UI 怎么做）。
@@ -132,7 +132,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `05 §2` 契约 | 只有 `TerminalSession` | **`05 §2.2`**：`TerminalManager` + `TerminalSession` |
 | 环境变量 | 各处未系统说明 | **`11-env-model.md`**（L0–L3、不继承运行时 env、`setup` 重放） |
 | 多终端 / 第二窗口 | `04` 命令表只覆盖单终端；本页 §4 曾把 `/attach` 列为 P5 | **`04 §3.2b`：`/term`；attach 客户端 T21 已砍**，第二视角用 `/screen` + `--events` + `--record`（`handoff/10-roadmap.md §5`） |
-| `13/14/15/20/21/24/25` | 143 / 164 / 236 / 237 / 256 条等旧数字 | 各阶段快照；**当前 260 测试 / 25 文件**，以 `AGENTS §2` / `16` / `29 §4` 为准 |
+| `13/14/15/20/21/24/25` | 143 / 164 / 236 / 237 / 256 条等旧数字 | 各阶段快照；**当前 261 测试 / 25 文件**，以 `AGENTS §2` / `16` / `29 §4` 为准 |
 
 > 处理原则：**新增结论写进对应文档，并在本表登记**；不要四处复制同一段话。
 
@@ -162,6 +162,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.6 | 「命令行参数坑」 | npm 11 吞自定义 flag（读 `npm_config_*` 兜底）；`--workspace` 是 npm 配置名 → 统一 `--dir`；手测窗口期要冻结环境（并发出 reset 会造假阴性） |
 | v1.7 | 「M4 交付层」 | T18 `npm run check` / `npm run demo:check`（5 marker）；T19 离线指标 `npm run metrics` + CSV；T20 `npm run eval` 12 组；T21 attach 砍；单测 256→260 |
 | v1.8 | 「T22 文档收口」 | 三份入口文档去重 + 删过期：AGENTS 补 11 号 env 与 29 号交接、入口基线统一 260/25；README 目录树与平台坑改为指针、补 M4 状态；本页接 29、修 attach 残留承诺、漂移表与变更史登记；三处 16 号标签同步为「一键 + 三条基础」 |
+| v1.9 | 「M4 验收发现」 | 修复 E3 边界：`terminal create` 的 `cwd` 越界从「可执行」改为**拒绝**（+1 回归，单测 260→261）；eval 识别无效样本；run-tests 技能命令修正；G2 边界写入三处入口文档 |
 
 ---
 
@@ -174,7 +175,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | VS Code 的 `shellIntegration.ps1` 可脱离 VS Code 使用 | `npm run term` → `detectedBy=osc`、`exit_code` 有值 |
 | DeepSeek 的 `/anthropic/v1/messages` 四项齐全 | `probe` 4/4：连通/流式/tool_use/回填 |
 | 端到端：模型在共享 PTY 里执行、可多终端 | `npm run agent` 实测（含 create/list/kill、skill、MCP 工具与拦截） |
-| 单测 260 个全绿 | `npm test`（25 个测试文件） |
+| 单测 261 个全绿 | `npm test`（25 个测试文件） |
 | 交付层可反复演 | `npm run check` 全绿、`npm run demo:check` PASS 5/5、`npm run eval` 12/12（`handoff/29-m4-handoff.md §4`） |
 
 ---
@@ -188,7 +189,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 - **M1 已完成并冻结**（tag `m1-accepted`，26 手工用例；当时 164 单测）；
 - **M2 已验收**（14 用例 + tag `m2-accepted`）；
 - **M3 已验收**（9 用例 + tag `m3-accepted`，修 D1/D2；当时 256 单测）；
-- **M4 交付层**：T18–T20 已完成（`npm run check` / `demo:check` / `metrics` / `eval`，当前 **260 单测 / 25 文件**），
+- **M4 交付层**：T18–T20 已完成（`npm run check` / `demo:check` / `metrics` / `eval`，当前 **261 单测 / 25 文件**），
   **T21 attach 已决定不做**，**T22 文档收口进行中，`m4-accepted` 尚未打**；
 - **已知边界**：人类动作语义回流（G2）**未实现**（事件流记录 ≠ 自动注入上下文；agent 靠 `blocked`/`terminal read` 感知）；
   四档模式只管 `bash`、工具面不受约束——详见 `29 §5`、`28 §6`；

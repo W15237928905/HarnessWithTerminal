@@ -17,7 +17,7 @@
 ```
 
 **当前基线**：M1 已冻结、M2–M3 已验收（tag `m1-accepted` / `m2-accepted` / `m3-accepted`）；M4 交付层 T18–T20 已完成
-（260 单测 / 25 文件），T21 attach 已砍，T22 文档收口中，**`m4-accepted` 尚未打**。
+（261 单测 / 25 文件），T21 attach 已砍，T22 文档收口中，**`m4-accepted` 尚未打**。
 详见 [AGENTS.md](AGENTS.md) §12 与 [docs/handoff/29-m4-handoff.md](docs/handoff/29-m4-handoff.md)。
 
 ## 快速开始
@@ -33,7 +33,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 260 个单元测试 / 25 个测试文件（无需模型、无需网络）
+npm test                        # 261 个单元测试 / 25 个测试文件（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
@@ -69,7 +69,7 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 **260 个 / 25 个文件**（架构 / e2e / 安全回归 / 各模块纯逻辑） | ✅ |
+| 单元测试 **261 个 / 25 个文件**（架构 / e2e / 安全回归 / 各模块纯逻辑） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -105,7 +105,7 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 1. **四档模式只约束终端提交**（`session.submit`），不约束 `read/write/edit/terminal/MCP` 工具面——
    `observe` 模式下仍可用工具改文件。工具级权限 M4 明确不做；若将来做，方向是**声明层过滤工具列表**
    （模型看不到 = 访问不到），见 [28 工具供给 §7](docs/harness/28-tool-pipeline.md)。
-2. `terminal create` 的 `cwd` 未做工作区校验（可在工作区外起 shell）；`resolveInside` 是字符串校验，
+2. `terminal create` 的 `cwd` 已在工作区内校验（越界拒绝）；`bash` 本身仍不是 OS 沙箱（`cd ..` 只受 guard 询问）；`resolveInside` 是字符串校验，
    不解析 symlink / junction。
 3. 记忆按**工作区**隔离（换 `--dir=` 就换一份记忆）；压缩只影响喂给模型的那份，对屏幕不可见。
 4. `--replay` 只替换模型，**工具仍真执行**（录像里的写/删会真的发生，回放前先 `npm run sandbox:reset`）；
