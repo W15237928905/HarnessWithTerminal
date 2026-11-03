@@ -42,7 +42,7 @@ npm run dev -- --events                  # 记录事件流（D6/G 用）
 npm run sandbox:reset
 ```
 
-它做两件事：`git checkout -- sandbox`（还原被改的文件）+ `git clean -fd sandbox`（删掉 agent 新建的文件）。
+它做两件事：`git checkout -- sandbox`（还原被改的文件）+ `git clean -fdx sandbox`（删掉 agent 新建的文件与 `.harness` 日志）。
 
 **重置后自检**（三条都应成立）：
 
@@ -440,12 +440,19 @@ npm run dev -- --events
 
 ```powershell
 Get-ChildItem .\sandbox\.harness\events
-Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String "floor"
+Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"floor"'
+Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"' | Select-Object -First 5
 ```
 
-**预期**：JSONL 里出现 `"type":"floor"` 且 payload 含 `preempted` 与 `handback`，还有 `"type":"submit"` 且 `"src":"human"`。
+**预期**：
 
-**通过**：三类事件都能在文件里找到。
+- `"type":"floor"` 的事件里能看到 `preempted`（reason 含 `cli-takeover`）与 `handback`；
+- `"type":"write"` 的事件里有 `"src":"human"`、`text` 含 `echo x`。
+
+> 注意：接管中敲的键走 **`write`** 事件（逐字节写入），不是 `submit` 事件——`submit` 只在
+> `session.submit()`（agent 的 bash、或 CLI 的 `/run`）时产生。这是实现语义，不是缺陷。
+
+**通过**：`floor` 的 `preempted`/`handback` 与 `write` 的 `src=human` 都能找到。
 
 ---
 
