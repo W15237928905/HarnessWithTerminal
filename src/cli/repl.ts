@@ -186,18 +186,21 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
       await new Promise((r) => setTimeout(r, 120));
     }
 
-    // 清屏 + 回放当前屏幕，让人一眼看到「接管后从哪继续」
+    // 清屏 + 回放当前屏幕，让人一眼看到「接管后从哪继续」。
+    // 代理信息放**窗口标题**，不占屏幕行：PTY 用绝对行号重绘，屏幕多出额外行就会错位（缺陷 #10）。
+    process.stdout.write(`\x1b]0;已接管 ${current.id} · Ctrl+] 交还\x07`);
     process.stdout.write('\x1b[2J\x1b[H');
-    const snap = current.snapshot(40);
-    if (snap.lines.length > 0) process.stdout.write(snap.lines.join('\n') + '\n');
-    out.info(`── 已接管 ${current.id}（HUMAN）· 输入直达终端 · Ctrl+] 交还 ──`);
-    // 横幅后留一个空行：PTY 的第一次回显可能用 `\r` 回到行首，多一行可避免吃掉横幅
-    process.stdout.write('\n');
+    const snap = current.snapshot(60);
+    if (snap.lines.length > 0) process.stdout.write(snap.lines.join('\n'));
+    // 把宿主光标对齐到 PTY 认为的位置，后续绝对定位重绘才会落在正确的行
+    const cur = current.cursor();
+    process.stdout.write(`\x1b[${cur.y + 1};${cur.x + 1}H`);
 
     await new Promise<void>((resolve) => {
       exitResolve = resolve;
       router.enter();
     });
+    process.stdout.write('\x1b]0;HARNESS\x07');
     out.hr();
     out.event(`你把控制权交还了（${current.id}）`);
   }

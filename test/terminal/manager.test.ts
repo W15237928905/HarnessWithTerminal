@@ -96,6 +96,13 @@ describe('TerminalManager', () => {
 
       // 相同尺寸必须 no-op：ConPTY 相同尺寸也会整屏重绘，会覆盖 CLI 横幅
       expect(m.resizeAll(90, 25)).toBe(false);
+
+      // 接管对齐用：光标位置可读
+      const cur = a.cursor();
+      expect(typeof cur.x).toBe('number');
+      expect(typeof cur.y).toBe('number');
+      expect(cur.y).toBeLessThan(a.rows);
+      expect(cur.x).toBeLessThan(a.cols);
     } finally {
       await m.killAll();
     }

@@ -369,6 +369,15 @@ export class TerminalSession {
     return this.screen.rows;
   }
 
+  /**
+   * 屏幕模型记录的光标位置（0 基）。
+   * 接管时用它把宿主光标对齐到 PTY 认为的位置——PTY 用绝对行号重绘，
+   * 坐标不一致就会出现「退格跳行 / 虚影」（缺陷 #10）。
+   */
+  cursor(): { x: number; y: number } {
+    return this.screen.cursor();
+  }
+
   interrupt(): void {
     this.proc.interrupt();
   }
