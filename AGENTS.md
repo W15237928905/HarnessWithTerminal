@@ -12,12 +12,13 @@
 
 **现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑；
 **M1 验收完成**：26 个端到端用例全过（见 `docs/13`、`docs/14`），10 个缺陷已修。
+**M2 验收完成**：14 个手工用例全过（见 `docs/testing/20-m2-test-plan.md`），产品缺陷 0。
 
 **立刻验证环境（四条命令，怎么读见 `docs/16`）**：
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 236 个测试，应全绿
+npm test                          # 237 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -71,7 +72,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 能力注册表 | `src/harness/capability/registry.ts` | ✅ **T12**：工具面的**唯一组装点**（内置 + MCP）与**唯一裁决点**（`ask` 名单走 `policy.confirmTool`，fail-closed）；权限靠包装 `ToolDef` 实现，**`loop.ts` 一行未改**；`/tools` 可看来源 |
 | Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 236 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（多终端 / skill / MCP 工具与拦截 / env profile + setup + 指纹）。
+**最近验证**：`npm test` → 237 passed；`npm run term` → `detectedBy=osc`；`M2 手工验收 14/14`（`docs/testing/20`）；`npm run agent` 端到端可跑（多终端 / skill / MCP 工具与拦截 / env profile + setup + 指纹）。
 
 ---
 
@@ -321,7 +322,7 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/architecture/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/usage/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. **M1 已完成**（含 T9 自动化）：下一步是 M2 的 T10（Skill），先读 `docs/10 §3` 与 `docs/06`。
+4. **M1 / M2 已完成**：下一步是 M3 的 T14（会话持久化 + `--resume`），先读 `docs/handoff/10-roadmap.md §4`。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。

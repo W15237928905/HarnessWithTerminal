@@ -230,6 +230,15 @@ describe('TerminalManager（env 模型落地）', () => {
     expect(fps[0]).toBe(fps[2]);
   }, 40_000);
 
+  it('创建后立刻 list 就有 cwd（OSC 还没上报时回退到创建时实际用的目录）', async () => {
+    const ws = mkWorkspace();
+    const m = mkManager(ws);
+    const s = await m.create();
+    const info = m.list().find((t) => t.id === s.id);
+    // 关键：不能因为 OSC 633;P 异步上报而时有时无（M2 手工测试 D1/D3 复现过）
+    expect(info?.cwd?.toLowerCase()).toBe(ws.toLowerCase());
+  }, 30_000);
+
   const siReady = findShellIntegration('pwsh') !== null;
   it.skipIf(!siReady)('cwd 默认继承默认终端当前目录（需要 shell integration 才拿得到 cwd）', async () => {
     const ws = mkWorkspace();

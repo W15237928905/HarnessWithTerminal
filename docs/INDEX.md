@@ -139,6 +139,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.2 | 「术语澄清」 | `Ctrl+C` = 给终端发 SIGINT；清输入行用 `Ctrl+U`；接管中按键产生 `write` 事件而非 `submit` |
 | v1.2 | 「T9 自动化收口」 | 架构不变量 8 条 + 三剧本 e2e 4 条进 `npm test`（共 164）；手工只留真 TTY 项 |
 | v1.3 | 「文档按功能分文件夹」 | docs 拆成 overview/architecture/harness/usage/testing/demo/handoff；合并重复的缺陷章节 |
+| v1.4 | 「M2 能力扩展」 | Skill（目录即技能、零新工具）+ MCP client（手写 stdio JSON-RPC）+ 能力注册表（单一组装/裁决）+ env 模型（L0–L2/指纹/setup）；`loop.ts` 一行未改 |
+| v1.4 | 「M2 手工验收」 | 14 用例全过（`docs/testing/20`）；产品缺陷 0；修 1 条 `terminal create` cwd 竞态；单测 236→237 |
 
 ---
 
@@ -150,8 +152,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `@xterm/headless` 能还原真实 PTY 输出 | 中文/ANSI/清屏/备用屏单测 |
 | VS Code 的 `shellIntegration.ps1` 可脱离 VS Code 使用 | `npm run term` → `detectedBy=osc`、`exit_code` 有值 |
 | DeepSeek 的 `/anthropic/v1/messages` 四项齐全 | `probe` 4/4：连通/流式/tool_use/回填 |
-| 端到端：模型在共享 PTY 里执行、可多终端 | `npm run agent` 实测（含 create/list/kill） |
-| 单测 68 个全绿 | `npm test` |
+| 端到端：模型在共享 PTY 里执行、可多终端 | `npm run agent` 实测（含 create/list/kill、skill、MCP 工具与拦截） |
+| 单测 237 个全绿 | `npm test`（20 个测试文件） |
 
 ---
 
@@ -159,7 +161,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 
 进度、下一步任务与验收标准，唯一权威在 **[AGENTS.md §2 / §12](../AGENTS.md)**；
 **到答辩为止的完整清单在 [10-roadmap.md](handoff/10-roadmap.md)**。
-当前一句话：**M1 已完成并冻结**（tag `m1-accepted`）——26 手工用例 + 164 单测全过；下一步 M2（Skill / MCP）。
+当前一句话：**M1 已完成并冻结**（tag `m1-accepted`，26 手工用例 + 164 单测）；
+**M2 已完成并通过手工验收**（14 用例 + 237 单测）；下一步 **M3（会话持久化 / 压缩 / 子代理 / 录制回放）**。
 
 ---
 

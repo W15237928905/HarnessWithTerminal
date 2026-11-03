@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **M0 ✅** | 终端层 + Harness 骨架 + 端到端 | 已完成 | `npm run term` / `npm run agent` |
 | **M1** ✅ | 协作内核（事件流 / 控制权 / 策略 / CLI） | ~11 | **验收完成**：`agent` 交互式进入；`Ctrl+T` 接管；人接管后 agent 知道（26 用例，`docs/13`/`docs/14`） |
-| **M2** | 能力扩展（Skill / MCP / env profile） | ~6 | 接一个真实 MCP server；skill 生效 |
+| **M2** ✅ | 能力扩展（Skill / MCP / 注册表+权限 / env profile） | ~6 | **验收完成**：14/14 手工用例（`docs/testing/20`）；skill 生效、MCP 工具可用且受同一权限通道管辖 |
 | **M3** | 持久化与多代理（resume / 压缩 / subagent / 回放） | ~6 | 断点续跑；子代理有自己的终端 |
 | **M4** | 打磨与演示（三剧本 / 指标 / 案例 / attach） | ~6 | 断网也能演；数据可出图 |
 | **M5** | 论文与答辩 | ~8 | 论文 + 视频 + 彩排 |

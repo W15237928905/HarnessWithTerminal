@@ -421,20 +421,20 @@ npm run dev -- --mode=delegate
 
 | 编号 | 结果 | 现象（一句话） | 备注 / 复现次数 |
 |---|---|---|---|
-| A1 |  |  |  |
-| A2 |  |  |  |
-| A3 |  |  |  |
-| B1 |  |  |  |
-| B2 |  |  |  |
-| B3 |  |  |  |
-| B4 |  |  |  |
-| C1 |  |  |  |
-| C2 |  |  |  |
-| C3 |  |  |  |
-| C4 |  |  |  |
-| D1 |  |  |  |
-| D2 |  |  |  |
-| D3 |  |  |  |
+| A1 | 通过 | 3 技能齐全、allowed-tools 正确、`/skill run-tests` 正文可读 | 1 次 |
+| A2 | 通过 | `read SKILL.md` → `node --test app/calc.test.js` → 3 测 2 失败在 `mul` | 1 次 |
+| A3 | 通过 | `bash` 调 `summarize.mjs` → 总和 `474.00` | 1 次 |
+| B1 | 通过 | 启动/`/mcp` connected、tools=6；`/tools` 11 = 5+6 | 1 次 |
+| B2 | 通过 | `mcp__demo__list_dir` → 目录 = `…\sandbox` | 1 次 |
+| B3 | 通过 | 800 行截断 + `.harness\logs\mcp-demo-big_output-*.log` + `read` 读到 `line 0001` | 1 次 |
+| B4 | 通过 | stderr 就绪行可见；restart → 已重连 6 工具 | 1 次 |
+| C1 | 通过 | 弹 `mcp:ask(demo/write_file)` → `y` → 文件 `hello` 落地 | 1 次 |
+| C2 | 通过 | 回车拒绝 → 已拦下/不要绕过 → 未绕过、文件不存在 | 1 次 |
+| C3 | 通过 | delegate 不弹确认、直接拦、文件不存在 | 1 次 |
+| C4 | 通过 | 接管 2 次闭环正常；交还后 MCP 可用 + `bash exit 0` 未被 floor 拦 | 阶段 6 需二次追问 |
+| D1 | 通过 | `env_fingerprint=fcd4b4c2`；新终端打印 `1` | 1 次 |
+| D2 | 通过 | `profile=demo` + setup 重放 `env-profile-ready` + 打印 `demo` | 1 次 |
+| D3 | 通过 | `via=osc`；新终端 `Get-Location` = `…\sandbox\app` | 1 次 |
 
 **结果取值**：`通过` / `失败` / `跳过（原因）` / `不稳定（第 N 次通过）`。
 
@@ -489,5 +489,45 @@ npm test                          # 应仍 236 passed
 npm run term                      # 应仍 detectedBy=osc
 ```
 
-然后把 §8 记录表填完，按 §9 格式把失败项贴出来。
+然后填入 §8 记录表，按 §9 格式把失败项贴出来。
 通过标准：**14 条里 0 失败**；允许 1 条「跳过（无 SI）」或「不稳定」，但要有记录。
+
+---
+
+## 12. M2 测试结论（2026-11-03）
+
+### 12.1 结果
+
+| 项 | 结果 |
+|---|---|
+| 手工用例 | **14 / 14 通过**：0 失败、0 跳过、无不稳定 |
+| 环境 | Windows / PowerShell 7 / Node 26.5 / 真 TTY（Windows Terminal）/ deepseek-flash[1m] |
+| 自动化基线 | 测试前 `npm test` 236 passed；**测试周期内未改代码**（发现的问题先记录） |
+| 收尾回归 | `sandbox:reset` ✓ / `git status --porcelain` 空 / `npm test` **237 passed**（收口时补 1 条 cwd 回归）/ `npm run term` → `detectedBy=osc` |
+
+### 12.2 缺陷：产品侧 0 个
+
+唯一发现的问题是一个**返回值竞态**，测试当天即修：
+
+> `terminal create` 返回值的 `cwd=` 字段时有时无——它回读刚 spawn 终端的 `status().cwd`，而该值由 OSC 633;P **异步**上报（D1/D3 缺失、D2 因 setup 重放多等约 2 秒恰好有）。
+> 修法：`TerminalManager` 记住创建时实际使用的 cwd，`info()` 在 OSC 尚未上报时回退用它；`terminal` 工具不再回读 `status().cwd`。附 1 条回归测试（`test/terminal/env.test.ts`）。
+
+### 12.3 文档修正 5 处（测试过程中同步修掉）
+
+1. 首屏「多出两行」→ 实际每 server 一行；
+2. A1 的 locals 示例顺序（实际 `examples/sales.csv` 在前）；
+3. D2 的 setup 输出**不在** `terminal create` 返回值里，要用 `terminal read` / `/screen` 看；
+4. D3 前提的 `via=osc` 要用 `terminal list` 看（`/term` 不打印 `via=`）；
+5. B3 的「已截断」被 CLI 折叠，判定改为「模型复述日志路径 + `read` 成功」。
+
+### 12.4 三条值得写进论文的观察
+
+1. **`env_fingerprint` 相同不是 bug**：D1/D2 都是 `fcd4b4c2`——指纹只哈希 `PATH` + 8 个环境标志变量的**存在性**，刻意不哈希任意自定义变量的值（避免把密钥信息带出来）。答辩被问「为什么一样」时，这正是「只证明是同一种环境、不泄露环境内容」的取舍。
+2. **C4 暴露的机制缺口（G2 的现场证据）**：人「接管 → Ctrl+C → 交还」这一串动作**不会自动进入模型上下文**；模型最后只知道 `state=running`，交还后仍会保守拒绝执行，直到它自己 `terminal read` 查证、或人明确告知。
+   → 说明 M1 只完成了「事件流记录」，还没做「人的动作语义化回流」。可作为 M3 候选，也是论文里 G2（语义回流）空白的实测佐证。
+3. **模型对 `delegate` 的解释偏差**：C3 里模型说「确认环节没人回应」，而实际语义是「delegate 不询问人」。行为正确、措辞不准——属模型解释问题，不是策略问题。
+
+### 12.5 结论
+
+**M2 判定通过。** 四项能力（Skill / MCP client / 注册表 + 权限 / env 模型）在真机真模型下按设计工作，
+且没有破坏 M1 的接管与控制权闭环（C4 是这条的回归护栏）。

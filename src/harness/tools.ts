@@ -388,7 +388,9 @@ const terminalTool: ToolDef = {
           `shell=${created.shell.file}`,
           profile !== undefined ? `profile=${profile}` : '',
           `env_fingerprint=${info?.envFingerprint ?? '?'}`,
-          created.status().cwd !== undefined ? `cwd=${created.status().cwd}` : '',
+          // 用 manager 的 info（OSC 没报 cwd 时回退到创建时的 cwd），不要回读 status().cwd——
+          // 那是异步上报的，刚 spawn 完经常还没有（M2 手工测试 D1/D3 复现过）。
+          info?.cwd !== undefined ? `cwd=${info.cwd}` : '',
         ].filter(Boolean);
         return { text: bits.join('  ') };
       }

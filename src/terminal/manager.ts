@@ -83,6 +83,14 @@ export class TerminalManager {
   private readonly l0Env: Record<string, string>;
   /** id → 环境指纹（只给人看，给模型的是指纹不是值） */
   private readonly envFingerprints = new Map<string, string>();
+  /**
+   * id → 创建时实际使用的 cwd。
+   *
+   * 为什么需要它：`status().cwd` 来自 OSC 633;P 的**异步**上报，刚 spawn 完往往是空的。
+   * 于是 `terminal create` 的返回值里 `cwd=` 会时有时无（M2 手工测试 D1/D3 复现）。
+   * 这里记住「我们让它在哪启动」，`info()` 在没有 OSC cwd 时回退到这个值。
+   */
+  private readonly initialCwds = new Map<string, string>();
 
   constructor(opts: ManagerOptions = {}) {
     this.opts = opts;
@@ -136,6 +144,7 @@ export class TerminalManager {
     this.sessions.set(session.id, session);
     if (o.name) this.nameToId.set(o.name, session.id);
     this.envFingerprints.set(session.id, composed.fingerprint);
+    this.initialCwds.set(session.id, cwd ?? process.cwd());
 
     // 让 harness 给这个会话装配策略（所有会话都要，不能只在默认会话上装）
     try {
@@ -155,6 +164,7 @@ export class TerminalManager {
       if (!wasTracked) return;
       this.sessions.delete(session.id);
       this.envFingerprints.delete(session.id);
+      this.initialCwds.delete(session.id);
       if (this.defaultSession === session) this.defaultSession = null;
       if (o.name && this.nameToId.get(o.name) === session.id) this.nameToId.delete(o.name);
       this.emit('session_closed', { id: session.id, ...(o.name ? { name: o.name } : {}) });
@@ -210,7 +220,13 @@ export class TerminalManager {
     return [...this.sessions.values()].map((s) => {
       const info = s.info(this.defaultSession === s);
       const fingerprint = this.envFingerprints.get(s.id);
-      return fingerprint !== undefined ? { ...info, envFingerprint: fingerprint } : info;
+      // OSC 还没报 cwd 时回退到「创建时实际用的 cwd」，避免返回值时有时无
+      const cwd = info.cwd ?? this.initialCwds.get(s.id);
+      return {
+        ...info,
+        ...(cwd !== undefined ? { cwd } : {}),
+        ...(fingerprint !== undefined ? { envFingerprint: fingerprint } : {}),
+      };
     });
   }
 
@@ -243,6 +259,7 @@ export class TerminalManager {
     if (!s) return false;
     this.sessions.delete(s.id);
     this.envFingerprints.delete(s.id);
+    this.initialCwds.delete(s.id);
     if (this.defaultSession === s) this.defaultSession = null;
     for (const [name, sid] of this.nameToId) if (sid === s.id) this.nameToId.delete(name);
     await s.disposeAsync();
@@ -255,6 +272,7 @@ export class TerminalManager {
     this.sessions.clear();
     this.nameToId.clear();
     this.envFingerprints.clear();
+    this.initialCwds.clear();
     this.defaultSession = null;
   }
 

@@ -424,4 +424,5 @@ npm run sandbox:reset && npm test
 | 2026-11-03 | **T11 完成**：`capability/mcp.ts`（手写 stdio JSON-RPC）、`scripts/mcp-demo-server.mjs`（fixture，兼测试件）、`sandbox/.harness/mcp.json`、`/mcp` 命令；工具动态并入工具面（权限通道留给 T12）；21 条单测；`npm test` 181→202。顺带修 Windows 上 e2e 清理 EPERM 与套件并发导致的 PTY 误判（`maxWorkers: 3`） | 实现 |
 | 2026-11-03 | **T12 完成**：`capability/registry.ts`（唯一组装点 + 唯一裁决点）、`policy.confirmTool`（share 问人 / 其余模式拦 / 无通道 fail-closed）、3 条架构断言、11 条单测（含真 server 拦截）；`repl`/`agent-demo` 改用 registry，新增 `/tools`；`loop.ts` 一行未改；`npm test` 202→216 | 实现 |
 | 2026-11-03 | **T13 完成**：`terminal/env.ts`（L0 快照 / 合并 / 指纹 / profile 解析）+ `manager`（profile/setup/指纹/cwd 继承/L0 过滤密钥）+ `pty`（`spec.env` 改为完整环境，不再叠 `process.env`）+ `terminal` 工具 create 参数；20 条单测（含真 PTY：L2/env、profile+setup、指纹、cwd 继承）；`npm test` 216→236 | 实现 |
+| 2026-11-03 | **M2 收口 + 手工验收**：按 `docs/testing/20-m2-test-plan.md` 跑 **14/14 通过**（0 失败/0 跳过）；产品缺陷 0，修 1 条 `terminal create` 返回值 cwd 竞态（+1 回归测试）；修正测试文档 5 处；`npm test` 236→237；`git status` 干净 | 验收 |
 | | | |
