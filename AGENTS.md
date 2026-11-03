@@ -16,7 +16,7 @@
 **立刻验证环境（三条命令）**：
 
 ```bash
-npm test                          # 149 个测试，应全绿
+npm test                          # 151 个测试，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -66,7 +66,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort`、`Ctrl+T` 接管、提案预填 |
 | MCP / Skill / Subagent | — | ⬜ 未实现 |
 
-**最近验证**：`npm test` → 149 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
+**最近验证**：`npm test` → 151 passed；`npm run term` → `detectedBy=osc`；`npm run agent` 端到端可跑（含多终端 create/kill）。
 
 ---
 

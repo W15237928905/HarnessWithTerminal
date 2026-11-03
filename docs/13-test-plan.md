@@ -467,6 +467,9 @@ Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"'
 ```
 
 **预期**：工具结果里 `state=running`、`waiting_for_input=true`、输出含 `你的名字？`。
+
+> ⚠ 2026-11-03 实测：`waiting_for_input` 对 `你的名字？` 这类普通问句会漏判为 false（缺陷 #7，
+> 见 §15.7）。E1 的判定以「`state=running` + 同一终端第二次 bash 输入生效」为准，该标志不单独判失败。
 接着对 agent 说：
 
 ```
@@ -844,7 +847,36 @@ git commit -m "fix(sandbox): 恢复 calc.js 演示 bug（a75d9ac 误提交）"
 
 之后 `npm run sandbox:reset` 才能回到「mul 有 bug」的基线。
 
-### 15.7 新增缺陷模板
+### 15.7 `waiting_for_input` 漏判普通问句提示（中文 `？` 尤其明显）
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | E1（ask.js 等输入），2026-11-03 |
+| 状态 | ☐ 未修复（启发式检测缺口） |
+| 涉及位置 | `src/terminal/state.ts:18-22`（CONFIRM/PASSWORD/PRESS_KEY/CHOICE/PROMPT_TAIL）、`src/terminal/state.ts:37-48`（`inferWaitingForInput`） |
+
+**现象**：E1 里 `node app/ask.js` 打出 `你的名字？` 后，`terminal read` 返回
+`state=running waiting_for_input=false`，而计划期望 `true`；agent 只能靠「输出末尾没有换行」自己判断。
+同类普通问句（如 `Continue?`）也是 false。
+
+**原因**：`inferWaitingForInput` 只认四类特定形态（`[y/N]`、password、按任意键、选择），
+外加提示符尾巴 `[>$#%❯›»]` / `PS ...>`；`你的名字？`、`Continue?` 这种「短行 + 问号」不匹配任何一条。
+
+**影响**：依赖该标志的自动化会漏判「进程在等输入」；E1 的 `waiting_for_input=true` 不成立
+（但同轮 `state=running` 正确、二次 bash 输入机制正常）。不影响人工接管。
+
+**复现**（只读）：
+
+```powershell
+node --import tsx --input-type=module -e "import { inferWaitingForInput } from './src/terminal/state.ts'; console.log(inferWaitingForInput(['你的名字？'], 2000));"
+# 输出 false；['请输入密码：'] 为 true
+```
+
+**建议修法**（未实施，成本低）：加一条受限规则——最后一行非空、长度 ≤120、以 `?`/`？` 结尾、
+且 idle ≥700ms → 视为等待输入（如 `const QUESTION_TAIL = /[?？]\s*$/;`，与 CONFIRM 并列）。
+风险是日志里偶然以问号结尾的行会被误判，可用长度与空闲时间约束降低。
+
+### 15.8 新增缺陷模板
 
 新发现的问题按下面格式追加（编号递增），不要覆盖历史记录：
 

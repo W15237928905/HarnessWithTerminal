@@ -20,6 +20,8 @@ const CONFIRM = /(?:\[[yYnN]\/[yYnN]\]|\([yY]\/[nN]\)|\(yes\/no\)|\[[yY]\/[nN]\]
 const PASSWORD = /(?:password|passphrase|passcode|密码|口令)\s*[:：]\s*$/i;
 const PRESS_KEY = /(?:press any key|any key to continue|按任意键)/i;
 const CHOICE = /(?:select|choose|请选择|请选择一项)\s*[:：]?\s*$/i;
+/** 普通问句：`你的名字？` / `Continue?` —— 实测漏判（缺陷 #7） */
+const QUESTION = /[?？]\s*$/;
 
 export function lastNonEmptyLine(lines: string[]): string {
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -44,6 +46,8 @@ export function inferWaitingForInput(tailLines: string[], idleMs: number): boole
   }
   // 提示符形态：要求是短行，避免把一长段输出行尾的 '>' 误判
   if (last.length <= 120 && PROMPT_TAIL.test(last)) return true;
+  // 普通问句（`你的名字？` / `Continue?`）：短行 + 以问号结尾 + 已静默
+  if (last.length <= 120 && QUESTION.test(last)) return true;
   return false;
 }
 

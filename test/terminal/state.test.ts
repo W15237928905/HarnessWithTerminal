@@ -119,4 +119,14 @@ describe('inferWaitingForInput', () => {
   it('普通输出不判定为等待', () => {
     expect(inferWaitingForInput(['Tests: 126 passed, 2 failed'], 2000)).toBe(false);
   });
+
+  it('识别普通问句（缺陷 #7：你的名字？/Continue?）', () => {
+    expect(inferWaitingForInput(['你的名字？ '], 2000)).toBe(true);
+    expect(inferWaitingForInput(['Continue?'], 2000)).toBe(true);
+    expect(inferWaitingForInput(['What is the deployment target?'], 2000)).toBe(true);
+  });
+
+  it('长问句行不误判（避免把输出正文当提问）', () => {
+    expect(inferWaitingForInput(['y'.repeat(200) + '?'], 2000)).toBe(false);
+  });
 });
