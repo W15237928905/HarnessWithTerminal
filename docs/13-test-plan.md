@@ -650,3 +650,56 @@ npm run dev -- --mode=propose --events
 Ctrl+T 接管 · Ctrl+] 交还 · Ctrl+C 中断
 /run /screen /term /mode /send /key /abort /quit
 ```
+
+---
+
+## 15. 缺陷记录（手工验收中发现的真实问题）
+
+> 手工测试过程中发现、且**不属于已知限制**的问题记在这里；修掉后把状态改为「已修复」并注明 commit。
+> 用例的通过/失败结果不写这里（那是 §12 记录表的事）。
+
+### 15.1 `edit` 工具在 CRLF 文件上匹配失败
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | A3（修 bug 闭环），2026-11-03 |
+| 状态 | 修复中（工作区已有未提交改动 `src/harness/tools.ts` + `test/tools.test.ts`，待 `npm test` 与 A3 复测后提交） |
+| 影响 | A3 的 `▸ edit` 步骤报错；模型只能用 `bash node -e` 绕过（最终结果仍可对，但「edit 定点修改」这条路径不可用） |
+| 涉及文件 | `src/harness/tools.ts:73`（read 归一化行尾）、`src/harness/tools.ts:130-132`（edit 精确匹配） |
+
+**现象**：A3 中模型先 `read app/calc.js`，再 `edit` 把 `mul` 里的 `a + b` 改成 `a * b`，
+返回 `未找到要替换的文本（old 不匹配）`；随后模型改用 `node -e` 脚本完成替换。
+
+**根因**：`read` 用 `content.split(/\r?\n/)` 展示内容，模型看到的是 **LF**；但工作区文件是
+**CRLF**（`core.autocrlf=true`，`git ls-files --eol` 显示 `w/crlf`）。`edit` 却对原始内容做
+`content.indexOf(oldText)` 精确匹配——模型给的 `old` 里是 `\n`，文件里是 `\r\n`，永远匹配不上。
+
+**复现**：
+
+```powershell
+npm run sandbox:reset
+npm run dev
+# REPL 里输入：跑一下 app 里的测试，找出失败原因并修好
+# 观察：▸ edit 报「未找到要替换的文本（old 不匹配）」，模型改用 node -e 绕过
+```
+
+**建议修法**（未实施）：`edit` 里把 `content` 与 `oldText` 都先归一化成 LF 再定位，替换后按
+原文件行尾写回；或至少把错误提示改成「文件是 CRLF 行尾，old 内换行请用 `\r\n`」。
+
+### 15.2 新增缺陷模板
+
+新发现的问题按下面格式追加（编号递增），不要覆盖历史记录：
+
+```markdown
+### 15.N <一句话标题>
+
+| 项 | 内容 |
+|---|---|
+| 发现于 | <用例号>，<日期> |
+| 状态 | ☐ 未修复 / ☑ 已修复（<commit>） |
+| 涉及文件 | `path:line` |
+
+**现象**：…
+**复现**：…
+**建议修法**：…
+```

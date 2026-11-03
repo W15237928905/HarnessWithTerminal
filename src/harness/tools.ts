@@ -107,10 +107,50 @@ const writeTool: ToolDef = {
 
 // ───────────────────────── edit ─────────────────────────
 
+/** 把 CRLF 归一化成 LF（用于跨平台匹配）。 */
+function toLf(s: string): string {
+  return s.replace(/\r\n/g, '\n');
+}
+
+/** 把 LF 文本转成目标文件的换行风格。 */
+function withEol(text: string, crlf: boolean): string {
+  const lf = toLf(text);
+  return crlf ? lf.replace(/\n/g, '\r\n') : lf;
+}
+
+/**
+ * 在 content 中定位 oldText，**容忍行尾差异**（文件是 CRLF、模型给的是 LF）。
+ *
+ * 为什么需要：`read` 按 `/\r?\n/` 拆行，模型看到的是 LF；而工作区文件在
+ * `core.autocrlf=true` 的 Windows 上是 CRLF。若直接 `indexOf` 精确匹配，
+ * `edit` 必然失败（实测缺陷）。
+ *
+ * 返回原文中的 `[start, end)`；找不到返回 null。
+ */
+function locateOld(content: string, oldText: string): { start: number; end: number } | null {
+  const exact = content.indexOf(oldText);
+  if (exact >= 0) return { start: exact, end: exact + oldText.length };
+
+  const normContent = toLf(content);
+  const normOld = toLf(oldText);
+  const idx = normContent.indexOf(normOld);
+  if (idx < 0) return null;
+
+  // 归一化下标 → 原文下标（跳过 CRLF 里的 CR）
+  const map: number[] = [];
+  for (let i = 0; i < content.length; i++) {
+    if (content[i] === '\r' && content[i + 1] === '\n') continue;
+    map.push(i);
+  }
+  map.push(content.length);
+
+  return { start: map[idx]!, end: map[idx + normOld.length - 1]! + 1 };
+}
+
 const editTool: ToolDef = {
   name: 'edit',
   description:
-    '在文件里做精确字符串替换。old 必须在文件中恰好出现一次，否则报错（这是为了逼模型给出足够具体的上下文）。',
+    '在文件里做精确字符串替换。old 必须在文件中恰好出现一次，否则报错（这是为了逼模型给出足够具体的上下文）。行尾差异（CRLF/LF）会被容忍。',
   schema: {
     type: 'object',
     properties: {
@@ -128,13 +168,26 @@ const editTool: ToolDef = {
     if (oldText === '') return { text: 'old 不能为空', isError: true };
 
     const content = readFileSync(p, 'utf8');
-    const first = content.indexOf(oldText);
-    if (first < 0) return { text: '未找到要替换的文本（old 不匹配）', isError: true };
-    if (content.indexOf(oldText, first + 1) >= 0) {
+    const normContent = toLf(content);
+    const normOld = toLf(oldText);
+
+    const firstNorm = normContent.indexOf(normOld);
+    if (firstNorm < 0) {
+      return { text: '未找到要替换的文本（old 不匹配；已忽略 CRLF/LF 差异）', isError: true };
+    }
+    if (normContent.indexOf(normOld, firstNorm + 1) >= 0) {
       return { text: 'old 在文件中出现多次，请提供更长的上下文使其唯一', isError: true };
     }
-    writeFileSync(p, content.slice(0, first) + newText + content.slice(first + oldText.length), 'utf8');
-    return { text: `已替换 ${input['path']}（-${oldText.length} +${newText.length} 字符）` };
+
+    const located = locateOld(content, oldText);
+    if (!located) return { text: '未找到要替换的文本（old 不匹配）', isError: true };
+
+    const crlf = content.includes('\r\n');
+    const replacement = withEol(newText, crlf);
+    writeFileSync(p, content.slice(0, located.start) + replacement + content.slice(located.end), 'utf8');
+    return {
+      text: `已替换 ${input['path']}（-${oldText.length} +${newText.length} 字符${crlf ? '，CRLF 已保持' : ''}）`,
+    };
   },
 };
 

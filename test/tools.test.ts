@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { resolveInside, resolveKeySequence, toSpecs, ALL_TOOLS, findTool } from '../src/harness/tools.js';
+import {
+  resolveInside,
+  resolveKeySequence,
+  toSpecs,
+  ALL_TOOLS,
+  findTool,
+  type ToolContext,
+} from '../src/harness/tools.js';
 
 describe('resolveKeySequence', () => {
   it('把键名映射成字节序列', () => {
@@ -55,5 +65,53 @@ describe('工具注册表', () => {
     const d = findTool('bash')?.description ?? '';
     expect(d).toContain('默认终端');
     expect(d).toContain('waiting_for_input');
+  });
+});
+
+describe('edit 工具的行尾兼容（实测缺陷回归）', () => {
+  const withTemp = async (initial: string, fn: (dir: string) => Promise<void>): Promise<void> => {
+    const dir = mkdtempSync(join(tmpdir(), 'harness-edit-'));
+    try {
+      writeFileSync(join(dir, 'f.txt'), initial, 'utf8');
+      await fn(dir);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  const edit = findTool('edit')!;
+  const ctxFor = (cwd: string): ToolContext => ({ cwd } as unknown as ToolContext);
+
+  it('CRLF 文件 + LF 的 old（模型从 read 看到的形式）能匹配并保持 CRLF', async () => {
+    await withTemp('a\r\nb\r\nc\r\n', async (dir) => {
+      const res = await edit.run({ path: 'f.txt', old: 'b\nc', new: 'B\nC' }, ctxFor(dir));
+      expect(res.isError).toBeUndefined();
+      expect(readFileSync(join(dir, 'f.txt'), 'utf8')).toBe('a\r\nB\r\nC\r\n');
+      expect(res.text).toContain('CRLF');
+    });
+  });
+
+  it('LF 文件 + CRLF 的 old 也能匹配（反向容忍）', async () => {
+    await withTemp('a\nb\nc\n', async (dir) => {
+      const res = await edit.run({ path: 'f.txt', old: 'b\r\nc', new: 'B\r\nC' }, ctxFor(dir));
+      expect(res.isError).toBeUndefined();
+      expect(readFileSync(join(dir, 'f.txt'), 'utf8')).toBe('a\nB\nC\n');
+    });
+  });
+
+  it('确实不存在的 old 仍报错，并在消息里说明已忽略行尾', async () => {
+    await withTemp('a\r\nb\r\n', async (dir) => {
+      const res = await edit.run({ path: 'f.txt', old: 'zzz', new: 'x' }, ctxFor(dir));
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain('CRLF');
+    });
+  });
+
+  it('old 出现多次时仍然拒绝（唯一性约束没有被行尾兼容破坏）', async () => {
+    await withTemp('x\r\nx\r\nx\r\n', async (dir) => {
+      const res = await edit.run({ path: 'f.txt', old: 'x\nx', new: 'y' }, ctxFor(dir));
+      expect(res.isError).toBe(true);
+      expect(res.text).toContain('多次');
+    });
   });
 });
