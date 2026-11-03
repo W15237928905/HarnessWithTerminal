@@ -131,3 +131,5 @@ probe/
 - [12 使用手册（怎么用这个 agent）](docs/12-usage.md)
 - [13 测试计划（26 个端到端用例）](docs/13-test-plan.md)
 - [14 测试期间缺陷与修复总结](docs/14-fixes-summary.md)
+- [15 M1 压缩交接](docs/15-m1-handoff.md)
+- [16 验证命令说明（四条命令怎么读）](docs/16-verification.md)
