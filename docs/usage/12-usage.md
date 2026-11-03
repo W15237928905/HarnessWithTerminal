@@ -40,9 +40,10 @@ npm run dev
 | `--replay=<name>` | 用录像回放：**不联网、不需要 key**；`bash`/MCP 仍真执行 |
 | `--subagents` | 把 `task` 工具加入工具面（默认不加，保持「5 个工具」） |
 
-⚠️ **必须在真正的终端里跑**（Windows Terminal / cmd 窗口）。VSCode 的终端面板、管道输入都不行——接管功能依赖 raw mode。
+⚠️ **必须在真正的 TTY 里跑**（推荐独立 Windows Terminal 窗口）。管道/重定向输入没有 raw mode，
+接管与行编辑会降级；`cmd.exe` 能跑但没有 shell integration（`detectedBy=heuristic`，见 §15）。
 
-启动后第一屏会显示：模型、**工作区**、终端 id、当前模式。看到 `工作区：...\sandbox` 就对了。
+启动后第一屏会显示：配置（key 已脱敏）、**工作区**、终端 id、会话 id、当前模式。看到 `工作区：...\sandbox` 就对了。
 
 ---
 
@@ -53,6 +54,8 @@ npm run dev
 - shell 的 cwd 也在工作区；但 **bash 不是 OS 级沙箱**，理论上仍能访问外面——`guard` 会对 `cd ..`、绝对路径重定向做询问，但拦不住刻意为之。
 - 想换工作区：`npm run dev -- --dir=E:\my-project`。
 - 把工作区指到项目根（`--dir=.`）会打印警告：agent 可能改到自己的源码。
+- 已知边界：`terminal create` 的 `cwd` 没有做工作区校验（可以在工作区外起 shell，但 agent 提交命令仍受策略/模式管）；
+  另外四档模式**只约束终端提交**，不约束 `read/write/edit`/MCP 工具面（矩阵见 `docs/harness/28 §6`）。
 - **记忆与工作区绑定**：换 `--dir` = 换一份会话记忆；`sandbox:reset` 不会删记忆与录像。
 
 ---
@@ -88,6 +91,9 @@ npm run dev
 
 ## 5. 四种模式：`/mode` 到底在控制什么
 
+> 模式的参数化定义与「模式 vs 工具面」的边界在 [`usage/04 §3.4`](04-cli-ux-spec.md) 与
+> [`harness/28 §6`](../harness/28-tool-pipeline.md)；这里只讲**什么时候用哪个**。
+
 **唯一的核心区别：agent 能不能自己按下回车。**
 
 | 模式 | agent 能自己提交命令？ | 危险命令 | 适合什么 |
@@ -113,7 +119,7 @@ npm run dev
 你说：删除 build 目录
 agent：▸ bash rm -rf build
        ⚡ agent 提议执行：rm -rf build
-       已填入输入行：回车 = 以你的身份执行；可直接编辑；改成别的内容则作为对话发给 agent。
+       已填入输入行：回车 = 以你的身份执行；可以直接编辑；改成别的内容则作为对话发给 agent。
 
 ❯ /run rm -rf build          ← 已经帮你填好，光标在末尾
 ```
@@ -124,8 +130,10 @@ agent：▸ bash rm -rf build
 |---|---|
 | 直接按 **Enter** | 以**你的身份**执行这条命令（绕过所有策略） |
 | 用左右键**改一下**再 Enter | 执行改后的命令，比如改成 `rm -rf build/*.tmp` |
-| **Ctrl+C** 清掉这一行 | 什么都不执行 |
+| **Ctrl+U** 清掉这一行再 Enter | 什么都不执行（空行被跳过） |
 | 把整行删掉，换成别的话 | 变成一条普通的对话消息发给 agent |
+
+> `Ctrl+C` 在本实现里是「给终端发 SIGINT」，**不清输入行**；清行用 `Ctrl+U`。
 
 > 为什么预填的是 `/run ...` 而不是裸命令？因为裸命令会被当成「发给 agent 的话」，
 > 加上 `/run` 才是「我自己要执行」。这条你随时可以编辑。
@@ -170,6 +178,8 @@ agent 跑命令的那个 shell，你随时可以抢过来用。
 
 ## 7. 斜杠命令全表
 
+> 命令的**规格**（键位、输出块、提案形态）在 [`usage/04 §3`](04-cli-ux-spec.md)；这里只列怎么用。
+
 | 命令 | 作用 | 例子 |
 |---|---|---|
 | `/run <命令>` | **以你的身份**在终端执行一条命令（不经过 agent/策略） | `/run node --test` |
@@ -181,7 +191,7 @@ agent 跑命令的那个 shell，你随时可以抢过来用。
 | `/tools` | 列出当前生效的工具面（内置 / mcp 来源）、MCP 状态、可用技能 | `/tools` |
 | `/mode [name]` | 查看/切换协作模式 | `/mode propose` |
 | `/send <文本>` | 向终端键入文本（不回车），适合回答 `y` | `/send y` |
-| `/key <name>` | 发特殊键：`ctrl+c` `ctrl+d` `enter` `tab` `up` `down` `esc` | `/key ctrl+c` |
+| `/key <name>` | 发特殊键：`ctrl+c` `ctrl+d` `ctrl+z` `ctrl+l` `enter` `tab` `esc` `up` `down` `left` `right` `home` `end` | `/key ctrl+c` |
 | `/abort` | 向终端发 SIGINT（中断正在跑的命令） | `/abort` |
 | `/help` | 帮助 | `/help` |
 | `/quit` | 退出（也会清理所有终端） | `/quit` |
@@ -199,7 +209,7 @@ agent 自己会开新终端（`terminal create`），一般用于：
 你可以：
 
 ```
-/term                    # 看有哪些终端：* = 当前、名字、id、state、last: 上次命令
+/term                    # 看有哪些终端：▶ = 当前、* = 默认、名字、id、state、上次命令
 /term t_server           # 切到那个终端
 /screen                  # 看它的屏幕
 /take                    # 进去操作，Ctrl+] 出来
@@ -211,7 +221,7 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 
 ## 9. 危险命令与确认
 
-内置 20 条规则，分三级：
+内置 **21 条**命令规则（`src/harness/guard.ts` 的 `DEFAULT_RULES`：6 拒绝 / 12 需确认 / 3 只记录），分三级：
 
 | 级别 | 行为 | 例子 |
 |---|---|---|
@@ -300,7 +310,8 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 | `Ctrl+C` 只停终端命令，不停模型流 | 打断模型生成还没做 |
 | bash 不是 OS 级沙箱 | 见 §3；真正隔离需要容器 |
 | 非 TTY 没有行编辑/接管 | 管道输入时退化成逐行读取，设计如此 |
-| `/popout` 开新窗口 | 未实现（P5 可选） |
+| `/attach` / `/popout` 第二窗口 | **已决定不做**（T21 砍，见 `docs/handoff/29-m4-handoff.md §3 D1`）；看别的终端用 `/screen` |
+| 四档模式**只管终端提交** | `observe` / `propose` 下 agent 仍能 `read`/`write`/`edit`/调 MCP 工具（实测见 `docs/eval-cases.md §4`）；矩阵与设计见 `docs/harness/28 §6–§7` |
 | 记忆按**工作区**隔离（M3） | 换 `--dir` 就换一份记忆；`--resume` 只恢复对话，**终端是新开的** |
 | 压缩对屏幕**不可见**（M3） | 只压「喂给模型」的那份；落盘与 `--resume` 仍是完整历史 |
 | `--replay` 时**工具仍真执行**（M3） | 录像里的写/删会真的发生；回放前先 `npm run sandbox:reset` |
@@ -332,7 +343,8 @@ npm run dev -- --subagents
 # 然后：「用 task 工具让子代理数一下 app 目录有几个文件，只回结论」
 ```
 
-`task` 默认不在工具面（保持 5 个内置工具）；开启后 `/tools` 变 12 个。
+`task` 默认不在工具面（保持 5 个内置工具）；开启后 `/tools` 会多 1 个
+（默认 sandbox 里还挂着 demo MCP server：5 内置 + 6 MCP + `task` = 12）。
 子代理有自己的对话与自己的终端，主会话只看到一行 `▸ task` 和最终结论。
 
 ### 13.4 录制 / 回放（断网兜底）
@@ -343,11 +355,28 @@ npm run sandbox:reset            # 可选：让现场与录制时一致（录像
 npm run dev -- --replay=demo     # 回放：不联网、不需要 key
 ```
 
-回放只替换**模型**：`bash`/MCP 仍真执行（所以命令会真的跑）。细节见 `docs/harness/23`。
+回放只替换**模型**：`bash`/MCP 仍真执行（所以命令会真的跑）。原理与代码解析见 [`docs/harness/23`](../harness/23-record-replay.md)。
 
 ---
 
-## 14. 排错
+## 14. M4 交付层：自检 / 指标 / 案例走查
+
+M4 没有新增 agent 能力，只加了三类「可重复演示 / 可量化」的工具。**命令细节与产物说明以
+[`handoff/29`](../handoff/29-m4-handoff.md) 为准**，这里只写什么时候用：
+
+| 命令 | 什么时候用 | 一句话 |
+|---|---|---|
+| `npm run check` | 改完代码 / 演示前 | typecheck + 260 单测 + `npm run term` + `npm run demo:check`，失败即停 |
+| `npm run demo:check` | 1 分钟自检（无模型，~10s） | 5 个演示 marker：真 PTY / 接管 / 记忆 / 回放 / 工具面（清单见 [`testing/27`](../testing/27-demo-checklist.md)） |
+| `npm run metrics` | 想要运行数据 | 离线解析 `<workspace>/.harness/` 出指标表；`--out=metrics.csv` 落盘，不改运行时 |
+| `npm run eval` | 写论文「评估」章 | 3 任务 × 4 模式 = 12 组走查；数据与结论见 [`eval-cases`](../eval-cases.md) |
+
+> 答辩前的推荐顺序：`npm run check` → `npm run demo:check` → 按 [`demo/17`](../demo/17-runbook.md)
+> 的五剧本走一遍。`npm run eval` 会产生真实模型调用（费用与时间都比前两条高）。
+
+---
+
+## 15. 排错
 
 | 现象 | 原因 / 处理 |
 |---|---|
@@ -359,11 +388,12 @@ npm run dev -- --replay=demo     # 回放：不联网、不需要 key
 
 ---
 
-## 15. 一页速查
+## 16. 一页速查
 
 ```
 启动        npm run dev [--mode=share] [--dir=] [--events]
             [--resume] [--record=] [--replay=] [--subagents]
+自检        npm run check（全绿）/ npm run demo:check（5 marker，无模型）
 退出        /quit 或 Ctrl+D
 接管        Ctrl+T  →  Ctrl+]         （= /take）
 执行命令    /run <cmd>                 （以你的身份）
@@ -375,10 +405,9 @@ npm run dev -- --replay=demo     # 回放：不联网、不需要 key
 恢复沙箱    npm run sandbox:reset
 ```
 
-
 ---
 
-## 16. 想系统验收？看测试计划
+## 17. 想系统验收？看测试计划
 
 [docs/testing/13-test-plan.md](../testing/13-test-plan.md) 是一份可照着执行的端到端测试计划：
 
@@ -386,4 +415,5 @@ npm run dev -- --replay=demo     # 回放：不联网、不需要 key
 - 每个用例都有「步骤 / 预期 / 通过标准 / 失败上报内容」
 - 开头写明了**每个用例前必须重置 sandbox** 的协议
 
-`npm test`（256 条）覆盖机制层；M2/M3 手工用例另见 `docs/testing/20`、`docs/testing/24`。
+当前自动化基线是 **260 条单测 / 25 个测试文件**（`npm test`）；M2/M3 手工用例另见
+`docs/testing/20`、`docs/testing/24`；M4 演示自检见 `docs/testing/27`。

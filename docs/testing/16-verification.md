@@ -1,24 +1,27 @@
-# 16 · 验证命令说明（测试三条）
+# 16 · 验证命令说明（一键 + 三条基础）
 
-> 回答「怎么验证项目还能不能跑」。**演示相关**（`npm run term` / `npm run dev` / 手工检查）见
-> [`../demo/17-runbook.md`](../demo/17-runbook.md)。
-> 设计取舍看 `docs/00`–`docs/11`；手工用例看 [`13-test-plan.md`](13-test-plan.md)；缺陷史看 [`14-fixes-summary.md`](14-fixes-summary.md)。
+> 回答「怎么验证项目还能不能跑」。**首选一键命令 `npm run check`**；下文逐条解释三条基础命令，便于定位。
+> **演示相关**（`npm run term` / `npm run dev` / 手工检查）见
+> [`../demo/17-runbook.md`](../demo/17-runbook.md)、[`27-demo-checklist.md`](27-demo-checklist.md)。
+> 设计取舍看 `docs/00`–`docs/11`；手工用例看 [`13-test-plan.md`](13-test-plan.md)（M1）、[`20`](20-m2-test-plan.md)（M2）、[`24`](24-m3-test-plan.md)（M3）；缺陷史看 [`14-fixes-summary.md`](14-fixes-summary.md)。
 
 ---
 
-## 0. 三条命令总览
+## 0. 一键命令与三条基础命令
 
 在项目根目录（`E:\HarnessWithTerminal`）执行：
 
 | # | 命令 | 验证什么 | 需要模型？ | 耗时 | 通过标准 |
 |---|---|---|---|---|---|
+| 0 | `npm run check` | **一键全检**：typecheck + 单测 + 终端演示 + 演示自检 | ❌ | ~1min | `ALL CHECKS PASSED`（失败即停并指明步骤） |
 | 1 | `npm run typecheck` | 类型系统一致性 | ❌ | ~5s | **无输出**（0 错误） |
 | 2 | `npm test` | 行为正确性（260 条） | ❌ | ~35s | `Tests 260 passed` |
 | 3 | `npm run sandbox:reset` → `cd sandbox; node --test` | 演示工作区基线 | ❌ | ~2s | **pass 1 / fail 2** |
 
+> `npm run check` = `scripts/check-all.ts`（串起 typecheck → 单测 → `term-demo` → `demo-check`）。
 > `npm run typecheck` 等价 `tsc -p tsconfig.json --noEmit`。
-> 图省事：`npm run check` = typecheck + 单测 + 终端演示 + 演示自检（`scripts/check-all.ts`）。
-> 一口气跑完：
+>
+> 只想分项跑三条基础命令：
 
 ```powershell
 npm run typecheck; npm test
@@ -152,7 +155,7 @@ node --test          # 期望：pass 1 / fail 2
 | 提交前 | `npm run typecheck` + `npm test`（必须全绿） |
 | 改了终端层 | 上面 + `npm run term`（见 `../demo/17-runbook.md`） |
 | 改了工具/循环/策略 | 上面 + `npm run agent -- "跑一个真实小任务"` |
-| 演示/答辩前 | 三条全跑 + 按 `../demo/17-runbook.md §0` 准备 |
+| 演示/答辩前 | `npm run check` + `npm run demo:check`（或三条基础命令全跑）+ 按 [`../demo/17-runbook.md §0`](../demo/17-runbook.md) 与 [`27-demo-checklist.md`](27-demo-checklist.md) 准备 |
 
 ### 自动化抓不到、必须人做的
 
@@ -166,12 +169,13 @@ node --test          # 期望：pass 1 / fail 2
 ```powershell
 cd E:\HarnessWithTerminal
 
+npm run check                          # 0) 一键全检（推荐）
 npm run typecheck                      # 1) 无输出 = 通过
 npm test                               # 2) 260 passed
-npm run sandbox:reset                  # 3a) 重置工作区
+npm run sandbox:reset                  # 3a) 重置工作区（保留 sessions/records）
 cd sandbox; node --test; cd ..         # 3b) 应 pass 1 / fail 2
 
 # 演示版（见 demo/17-runbook.md）
-git switch --detach m3-accepted
+git switch --detach m3-accepted        # M4 验收后改用 m4-accepted
 npm run sandbox:reset && npm run dev
 ```

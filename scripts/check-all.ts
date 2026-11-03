@@ -14,7 +14,7 @@ interface Step {
 
 const steps: Step[] = [
   { name: 'typecheck', cmd: 'npx tsc -p tsconfig.json --noEmit' },
-  { name: 'unit tests（256）', cmd: 'npx vitest run' },
+  { name: 'unit tests', cmd: 'npx vitest run' },
   { name: 'terminal demo（无模型）', cmd: 'npx tsx scripts/term-demo.ts' },
   { name: 'demo path check（无模型）', cmd: 'npx tsx scripts/demo-check.ts' },
 ];

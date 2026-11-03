@@ -7,7 +7,9 @@
 > M2 验的是**能力扩展**，绝大多数是确定性的，已经被 `npm test`（236 条）覆盖。
 > 这里只测「自动化测不到的那部分」：**新能力 × 旧机制的组合**，和**只有人才能做的确认交互**。
 >
-> ⚠️ **本文是 M2 当日快照**（2026-11-03）：236/237 是当时基线；当前 `npm test` = **256**。
+> **历史快照（M2 验收，2026-11-03）**：本文记录 M2 的 14 条手工用例与当日单测基线（236/237 条），
+> 数字与结论保留当时事实、不随代码更新。当前基线见 [`AGENTS.md §2`](../../AGENTS.md) 与
+> [`16-verification.md`](16-verification.md)（**260 passed / 25 files**，一键命令 `npm run check`）；
 > `sandbox:reset` 现在同时保留 `.harness/sessions/`（记忆）与 `.harness/records/`（录像）。
 
 ---
@@ -68,9 +70,9 @@ npm run term                        # 应 detectedBy=osc
 npm run sandbox:reset
 ```
 
-**注意 reset 只还原 tracked 文件**：`.harness/skills/`、`.harness/mcp.json`、`.harness/env.json`
-是本轮**要测的夹具**，已提交，不会被删；被删的只是 agent 新建的文件与 `.harness/logs/`；
-`.harness/sessions/`（会话记忆）与 `.harness/records/`（录像）**有意保留**。
+通用语义（还原 tracked 文件、`git clean` 双 `-e` 保留 `sessions/` 与 `records/`）见
+[`16-verification.md §3`](16-verification.md)。M2 只补充一点：`.harness/skills/`、`.harness/mcp.json`、
+`.harness/env.json` 是本轮**要测的夹具**，已提交，reset 不会删；被删的只是 agent 新建的文件与 `.harness/logs/`。
 
 重置后自检：
 

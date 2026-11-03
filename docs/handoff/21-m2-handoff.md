@@ -1,5 +1,9 @@
 # 21 · M2 交接摘要（压缩版）
 
+> **历史快照（M2 验收，2026-11-03）**：本文保留当时的叙述与数字（237 条单测等），不随代码更新；
+> 其中「M3 起点」一节已在 M3 完成，保留原计划备查。
+> 当前状态见 [`29-m4-handoff.md`](29-m4-handoff.md) 与 [`AGENTS.md §2`](../../AGENTS.md)。
+>
 > 把「T10 → M2 手工验收」这段压成一页。要细节看 `docs/handoff/19-m2-kickoff.md`（开工契约）、
 > `docs/testing/20-m2-test-plan.md`（14 用例 + 测试结论）、`docs/harness/06-tool-surface.md`（设计）。
 > 冻结标记：`git tag m2-accepted`（= `f2e4004`）。

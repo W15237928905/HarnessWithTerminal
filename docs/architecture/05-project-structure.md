@@ -19,127 +19,131 @@
 
 ---
 
-## 1. 目录结构（单包，两个平级目录）
+## 1. 目录结构（单包，`terminal` / `harness` 平级 + `cli` 胶水）
 
-> 下图是**目标**结构；当前实现以 `AGENTS.md §6` 为准（`tools.ts` 单文件、`capability/` 已落地、无 `detect.ts`/`messages.ts`/`prompt.ts`/`provider/openai.ts`）。
+> 下图是**实际结构**（2026-11-03），与 `AGENTS.md §6` 一致；行数为统计值（含注释与空行）。
+> 与 v1.0 设想的差异：`tools` 是单文件 `tools.ts`（不是 `tools/` 目录）；`capability/` 含 4 个文件；
+> 无 `detect.ts` / `messages.ts` / `prompt.ts` / `provider/openai.ts`；`terminal` 多了 `env.ts` 与 `manager.ts`。
 
 ```
-src/
-├── index.ts                 # CLI 入口：装配两部分、解析参数
-├── config.ts                # 配置（env + json）
+src/                                                         ≈ 6,840 行
+├── index.ts                 # CLI 入口：参数解析、装配（65 行）
+├── config.ts                # .env 加载 / 端点 / redact()（121 行）
 │
-├── terminal/                       ← Part 2 · 交互终端工具（~1,650 行）
+├── terminal/                       ← Part 2 · 交互终端工具（≈ 2,280 行）
 │   ├── index.ts             # 公开 API（唯一的对外出口）
-│   ├── session.ts           # TerminalSession 门面（组合下面各件）
-│   ├── pty.ts               # node-pty 封装：spawn/write/resize/kill
+│   ├── session.ts           # TerminalSession 门面（单个会话；write/submit/read/run）
+│   ├── manager.ts           # TerminalManager（多终端生命周期，见 08）
+│   ├── pty.ts               # node-pty 封装 + shell integration 定位
 │   ├── screen.ts            # @xterm/headless：字节流 → 屏幕快照
-│   ├── osc.ts               # OSC 633 / 133 增量扫描器
-│   ├── state.ts             # 会话状态机：prompt / running / done
-│   ├── detect.ts            # 进程级「是否在等输入」启发式
-│   ├── floor.ts             # 控制权机制：持有者 / 租约 / 抢占 / 交还
-│   ├── events.ts            # 终端事件流（带 seq + screenHash）
-│   └── types.ts             # TerminalSession / Snapshot / TerminalEvent
+│   ├── osc.ts               # OSC 633 / 133 / 1337 增量扫描器
+│   ├── state.ts             # 状态机 prompt / running / done + 两级输入检测
+│   ├── floor.ts             # 控制权：持有者 / 租约 / 抢占 / 交还
+│   ├── events.ts            # 事件流（带 seq + screenHash + JSONL 落盘）
+│   ├── env.ts               # L0–L2 环境模型（profile / setup / fingerprint）
+│   └── types.ts             # 公共类型
 │
-├── harness/                        ← Part 1 · Agent Harness（~3,400 行）
-│   ├── index.ts             # 公开 API
-│   ├── loop.ts              # AgentLoop（async generator）
-│   ├── messages.ts          # 消息模型与序列化
-│   ├── context.ts           # 上下文组装 + 分层压缩
-│   ├── prompt.ts            # 系统提示分节装配
-│   ├── policy.ts            # 四档模式 / 工具级与命令级策略
-│   ├── guard.ts             # 命令拦截规则（实现 terminal 的钩子）
-│   ├── store.ts             # append-only JSONL + resume
-│   ├── subagent.ts          # 子代理
+├── harness/                        ← Part 1 · Agent Harness（≈ 3,290 行）
+│   ├── loop.ts              # AgentLoop + buildSystemPrompt
+│   ├── tools.ts             # read / write / edit / bash / terminal（单文件）
+│   ├── policy.ts            # 四档模式 + BeforeSubmit 钩子装配
+│   ├── guard.ts             # 危险命令规则（deny / danger / warn + 改写建议）
+│   ├── store.ts             # append-only JSONL + resume（T14）
+│   ├── context.ts           # 确定性压缩（T15）
+│   ├── subagent.ts          # task 子代理（T16，默认不注册）
+│   ├── metrics.ts           # 离线指标（T19）
 │   ├── provider/
-│   │   ├── types.ts
-│   │   ├── openai.ts
-│   │   └── recorder.ts      # 录制 / 回放
-│   ├── tools/               # 工具面见 06-tool-surface.md
-│   │   ├── registry.ts
-│   │   ├── read.ts
-│   │   ├── write.ts
-│   │   ├── edit.ts
-│   │   ├── bash.ts          # 唯一与终端层交互的工具
-│   │   └── task.ts          # 可选，--subagents 时注册
+│   │   ├── types.ts         # Message / ProviderEvent / ToolSpec
+│   │   ├── anthropic.ts     # 手写 fetch + SSE
+│   │   └── recorder.ts      # 录制 / 回放（T17）
 │   └── capability/
-│       ├── mcp.ts           # MCP client → Capability
-│       └── skill.ts         # SKILL.md 两级加载
+│       ├── registry.ts      # 工具面唯一组装点 + 唯一裁决点（T12）
+│       ├── mcp.ts           # 手写 stdio JSON-RPC client（T11）
+│       ├── skill.ts         # 技能目录扫描 / frontmatter（T10）
+│       └── types.ts
 │
-└── cli/                            ← 胶水层（~600 行）
-    ├── repl.ts              # 主循环：读行、分发、渲染
+└── cli/                            ← 胶水层（≈ 1,080 行）
+    ├── repl.ts              # 主循环：读行、分发、渲染、斜杠命令
     ├── input-router.ts      # chat ⇄ passthrough，字节转发
     ├── raw.ts               # raw mode 进出、SIGINT
     ├── print.ts             # 输出块、颜色、截断
     └── prompt.ts            # readline 封装（预填命令）
-                     合计 ≈ 5,650 行产品代码
 ```
 
-**不做 monorepo。** 单包 + 目录边界即可；将来真要拆，把 `src/terminal` 整个搬走就行。
+**不做 monorepo。** 单包 + 目录边界即可；将来真要拆，把 `src/terminal` 整个搬走就行
+（`terminal` 不 import `harness`，由 `test/arch.test.ts` 自动检查）。
 
 ---
 
 ## 2. 接口契约（先定契约，两边各自开发）
 
-> **v1.1 变更**：终端从「单例会话」改为「可创建/销毁的资源集合」——
+> **v1.1 变更（已落地 T4）**：终端从「单例会话」改为「可创建/销毁的资源集合」——
 > 对外契约是 **`TerminalManager`（生命周期）+ `TerminalSession`（单个会话）**。
 > 理由与完整模型见 [08-terminal-model.md](08-terminal-model.md)。下面先是单会话的接口，Manager 见 §2.2。
 
-Part 2 只对外暴露一个门面。Harness 只能看到这些：
+Part 2 只对外暴露一个门面。Harness 只能看到这些（**实际签名以 `src/terminal/index.ts` / `session.ts` 为准**）：
 
 ```ts
-// src/terminal/index.ts
+// src/terminal/session.ts（经 index.ts 导出）
 
-export interface TerminalSession {
+export class TerminalSession {
   readonly id: string;
+  readonly shell: ResolvedShell;
+  readonly events: EventLog;          // 带 seq 的事件流
+  readonly floor: FloorControl;       // 控制权（T2）
 
-  start(spec: ShellSpec): Promise<void>;
-  dispose(): Promise<void>;
+  static start(shell?: ShellSpec, meta?: SessionMeta): Promise<TerminalSession>;
+  dispose(): void;
+  disposeAsync(): Promise<void>;      // 管理器保证顺序用
 
-  /** 写入但**不回车**。src 决定事件归属（'agent' | 'human'）。 */
+  /** 写入但**不回车**。src 决定事件归属（'agent' | 'human'）；human 写入会自动抢占 floor。 */
   write(src: Origin, text: string): void;
 
-  /** 写入 + 回车。会先调用 beforeSubmit 钩子；钩子可 block / 改写。 */
+  /** 写入 + 回车。会先调用 BeforeSubmit 钩子；钩子可 allow / block / rewrite。 */
   submit(src: Origin, text: string): Promise<SubmitResult>;
 
-  /** 读取屏幕增量 / 等待某个条件成立。 */
-  read(opts: ReadOpts): Promise<Snapshot>;
+  /** 读取并等待某个条件成立（默认 until='quiet'）。 */
+  read(opts?: ReadOptions): Promise<Snapshot>;
 
-  /** 立即取屏幕快照，不等待。 */
-  snapshot(opts?: { lines?: number }): Snapshot;
+  /** 提交并等待结果：bash 工具的唯一入口（被拦时不执行，直接返回 blocked）。 */
+  run(command: string, opts?: ReadOptions): Promise<{ submit: SubmitResult; snapshot: Snapshot }>;
+  submitAndRead(src: Origin, text: string, opts?: ReadOptions): Promise<{ submit: SubmitResult; snapshot: Snapshot }>;
 
-  /** 发送特殊键序列（'\x03' / '\x1b[A' …）。 */
-  keys(seq: string): void;
+  /** 立即取屏幕快照（默认尾部 200 行）。 */
+  snapshot(tailLines?: number): Snapshot;
 
+  keys(seq: string): void;            // 特殊键序列
   resize(cols: number, rows: number): void;
-  interrupt(): void;                      // 向子进程发 SIGINT
-  kill(signal?: 'SIGTERM' | 'SIGKILL'): void;
-
+  interrupt(): void;                  // 向子进程发 SIGINT
+  cursor(): { x: number; y: number }; // 接管回放后对齐光标
   status(): SessionStatus;
-  on(type: TerminalEventType, fn: (e: TerminalEvent) => void): () => void;
+  on(fn: (e: SessionEvent) => void): () => void;
+  onData(fn: (chunk: string) => void): () => void;   // 原始字节（接管用）
+}
+
+export interface ReadOptions {
+  until?: 'quiet' | 'prompt' | 'exit' | RegExp;
+  idleMs?: number;      // 多久没新数据算安静
+  maxWaitMs?: number;   // 最长等待
+  tailLines?: number;
+  since?: number;       // 以这个时间点之后算「新输出」
 }
 
 export interface SessionStatus {
   state: 'starting' | 'prompt' | 'running' | 'done' | 'exited';
-  cwd?: string;
-  command?: string;          // 来自 OSC 633;E 或启发式
-  exitCode?: number;         // 来自 OSC 633;D
-  waitingForInput: boolean;  // 进程级启发式
-  detectedBy: 'osc' | 'heuristic';   // 供 UI 显示 prompt=osc / prompt=heuristic
-  holder: 'human' | 'agent' | 'none';
-}
-
-export interface ReadOpts {
-  until?: 'quiet' | 'prompt' | 'exit' | RegExp;
-  idleMs?: number;      // 默认 400
-  maxWaitMs?: number;   // 默认 30_000
-  fromSeq?: number;     // 增量起点
+  cwd?: string;                 // OSC 633;P;Cwd / 1337
+  command?: string;             // OSC 633;E 或启发式
+  exitCode?: number;            // OSC 633;D
+  waitingForInput: boolean;     // 进程级启发式
+  detectedBy: 'osc' | 'heuristic';
+  stateAgeMs: number;
 }
 
 /** 由 Harness 注入：机制在这里，策略在 Harness。 */
 export type BeforeSubmit = (req: {
-  src: Origin; text: string; status: SessionStatus;
-}) => Promise<{ action: 'allow' } | { action: 'block'; reason: string }
-           | { action: 'rewrite'; text: string }>;
+  src: Origin; text: string; terminalId: string; status: SessionStatus;
+}) => { action: 'allow' } | { action: 'block'; reason: string } | { action: 'rewrite'; text: string }
+   | Promise<{ action: 'allow' } | { action: 'block'; reason: string } | { action: 'rewrite'; text: string }>;
 ```
 
 > **注意 `BeforeSubmit`**：终端侧只负责「提交前有个钩子」，**是否拦截、按什么规则拦、要不要弹给人编辑，全在 Harness**。
@@ -149,28 +153,27 @@ export type BeforeSubmit = (req: {
 
 ```ts
 class TerminalManager {
-  create(opts?: { name?: string; cwd?: string; shell?: string; cols?: number; rows?: number }): Promise<TerminalSession>;
-  list(): TerminalInfo[];                              // id / name / state / command / cwd / createdAt
+  readonly events: EventLog;                                   // 管理器事件流（__manager__）
+  create(opts?: CreateOptions): Promise<TerminalSession>;      // name/cwd/shell/cols/rows/env/profile/setup
+  list(): TerminalInfo[];                                      // id/name/state/command/cwd/createdAt/detectedBy/envFingerprint
   get(id: string): TerminalSession | undefined;
-  default(): TerminalSession;                          // 懒创建
-  kill(id: string, signal?: 'SIGINT' | 'SIGTERM' | 'SIGKILL'): Promise<void>;
+  default(): Promise<TerminalSession>;                         // 懒创建
+  peekDefault(): TerminalSession | null;
+  kill(id: string): Promise<boolean>;
   killAll(): Promise<void>;
-  on(type: 'created' | 'closed', fn: () => void): () => void;
+  resizeAll(cols: number, rows: number): boolean;
+  on(fn: (e: TermEvent) => void): () => void;                  // 管理器自身事件
+  watch(fn: (e: TermEvent) => void): () => void;               // 管理器 + 所有会话事件合流
 }
 ```
 
 Harness 手里只有 Manager，**拿不到 PTY 句柄，也拿不到 pid**。这是「解耦」的可检查判据。
 
-Harness 侧的 4 个工具是**极薄的适配器**（每个 ≈ 15 行）：
-
-| 工具 | 实现 |
-|---|---|
-| `term.send(text)` | `session.write('agent', text)` |
-| `term.submit()` | `session.submit('agent', '')` → 走 `BeforeSubmit` |
-| `term.read(opts)` | `session.read(opts)` |
-| `term.snapshot()` | `session.snapshot()` |
-
-**能把 4 个工具写成 4 行映射，就证明边界是对的。** 如果某个工具的实现超过 30 行，说明有逻辑漏到了错误的层。
+**Harness 侧的 5 个固定工具**（+ 可选第 6 个 `task`，见 [06](../harness/06-tool-surface.md)）是薄适配器：
+`bash` 的核心只有一行 `session.run(command)`（其余是格式与错误映射）；`terminal` 的
+create/list/read/keys/kill 分别映射到 Manager/Session 的公开方法（`src/harness/tools.ts`）。
+**如果某个工具的实现超过 30 行，说明有逻辑漏到了错误的层**（`tools.ts` 里最长的是 `terminal` 的五个 action
+与 `bash` 的 blocked 文案翻译——后者是策略文案、不是终端逻辑）。
 
 ---
 
@@ -184,18 +187,16 @@ cli  ──►  terminal
 
 **三条铁律**：
 
-1. `src/terminal/**` 不许 import `src/harness/**`（也不许出现 `openai`、`message`、`token` 这些词）。
-2. `src/harness/**` 不许 import `node-pty`、`@xterm/*`；只许 import `../terminal` 的公开 API。
+1. `src/terminal/**` 不许 import `src/harness/**` 或 `src/cli/**`（也不许出现 LLM / message / token 概念）。
+2. `src/harness/**` 不许 import `src/cli/**`；不许直接 import `node-pty` / `@xterm/*`，只经 `../terminal` 的公开 API。
 3. `src/terminal/index.ts` 是唯一导出面；跨部分引用不许深入内部文件。
 
-**检查方式**（成本 20 行，放 `test/arch.test.ts`）：
+**实际落地**：`test/arch.test.ts` 已把 `AGENTS §5` 的不变量变成 11 条可执行断言，覆盖：
+terminal 不 import harness/cli；harness 不 import cli；PTY 只在 `terminal/pty.ts` 创建；只有 `cli` 读 `process.stdin`；
+无 `console.log`（`print.ts` 例外）；厂商格式隔离（`anthropic.ts` 只被 provider 目录 import）；
+**工具面固定 5 个且顺序稳定**；MCP 工具只由 registry 组装；`mcp__` 前缀单一来源；capability 不碰 cli/PTY 实现。
 
-```ts
-// 读 src/terminal 下所有文件，断言不含 from '../harness'
-// 读 src/harness 下所有文件，断言不含 node-pty / @xterm
-```
-
-这条架构测试建议在 W1 就写——它会强制你在后面 12 周里不越界。**答辩时投这条测试，比说「我做了分层」有说服力。**
+> 答辩时直接投这条测试，比说「我做了分层」有说服力。
 
 ---
 
@@ -205,48 +206,46 @@ cli  ──►  terminal
 
 | 命令 | 依赖 API key | 依赖 PTY | 演示什么 |
 |---|---|---|---|
-| `npm run term -- --shell pwsh` | ❌ | ✅ | **纯终端工具**：直接给你一个共享 PTY 的 REPL，可 `/take`、可看状态机、可 dump `status()` |
-| `npm run dev -- --fake-provider` | ❌（假 provider） | ✅ | **纯 Harness**：用脚本化的模型响应驱动 loop，验证工具调用与上下文 |
+| `npm run term` | ❌ | ✅ | **纯终端工具**：无模型的 6 场景演示（状态机、OSC、接管、多终端），对比启发式用 `--no-si` |
+| `npm run dev -- --replay=<name>` | ❌（回放录像） | ✅ | **纯 Harness（断网）**：录制的模型事件驱动 loop，`bash`/MCP 仍真执行；先 `sandbox:reset` |
 | `npm run dev` | ✅ | ✅ | 合流：真实 agent + 真实终端 |
-| `npm run replay -- demo1.jsonl` | ❌ | ✅ | 回放，答辩兜底 |
+| `npm run check` / `demo:check` | ❌ | ✅ | 交付层自检：typecheck + 260 单测 + term-demo + 5 个演示 marker |
+
+> v1.0 设想的 `--fake-provider` 与 `npm run replay -- demo1.jsonl` **未实现**；实际断网演示用
+> `--record=<name>` 录制后 `--replay=<name>` 回放（见 [23](../harness/23-record-replay.md)）。
+> **工作区统一用 `--dir=<path>`**（`--workspace` 是 npm 自己的配置名，经 `npm run` 传会被吞，见 `AGENTS §10` 第 18 条）。
 
 `npm run term` 这条**非常重要**：它在 W4 就能跑，不依赖模型、不依赖选题，可以直接作为「交互终端工具」这个交付物的独立演示，也是最好的调试入口（不用每次等模型）。
 
 ---
 
-## 5. 模块归属与工作量
+## 5. 模块归属与工作量（口径与预算见 02 §2.2）
 
-| | 模块 | 行数 | 归属 |
+> 行数与测试规模的口径统一在 [02 §2.2](../overview/02-implementation-plan.md)；这里只强调**归属**：哪一块属于 Part 2 / Part 1 / 胶水。
+
+| | 模块 | v1.0 预算 | 实际（2026-11-03） |
 |---|---|---|---|
-| Part 2 | pty / screen / osc / state / detect / floor / events / session / types | ~1,650 | 第四 ~ 六周 |
-| Part 1 | loop / messages / context / prompt / policy / guard / store / subagent | ~1,500 | 五周（含 P0 与 P4） |
-| Part 1 | provider（3 个文件） | ~480 | 与 P0 并行 |
-| Part 1 | tools（registry + read / write / edit / bash / task） | ~720 | 分散在 P0 / P2 / P3 |
-| Part 1 | capability（mcp / skill） | ~530 | 两周 |
-| CLI | 5 个文件 | ~600 | 与 P2 并行 |
-| **合计** | | **≈ 5,650** | |
+| Part 2 | pty / screen / osc / state / floor / events / session / manager / env / types | ~1,650 | **≈ 2,280 行** |
+| Part 1 | loop / policy / guard / store / context / subagent / metrics / tools / provider / capability | ~4,230 | **≈ 3,290 行** |
+| CLI | repl / input-router / raw / print / prompt | ~600 | **≈ 1,080 行** |
+| 根文件 | `index.ts` + `config.ts` | ~240 | **≈ 190 行** |
+| **合计** | | **≈ 5,650** | **≈ 6,840 行** |
 
-> Part 2 占 **29%**、Part 1 占 **60%**、胶水 **11%**。
-> 论文里这个比例可以画成一张堆叠柱状图——「我做了 5,650 行，其中 1,650 行是一个可独立使用的终端库」。
+> 实际占比：Part 2 约 **33%**、Part 1 约 **48%**、胶水约 **16%**（另含根文件）。
+> 论文里可以画成堆叠柱状图——「我做了约 6,800 行，其中约 2,280 行是一个可独立使用的终端库」。
+> 注：v1.0 曾把 `terminal` 估到 1,650 行、CLI 估到 600 行；实际因为 `manager` / `env` / `events` 与多终端支持而增加。
 
 ---
 
-## 6. 开发顺序（双轨，尽早合流）
+## 6. 开发顺序（双轨，尽早合流）→ 完整周计划以 02 为准
 
-| 周 | 轨道 B（终端） | 轨道 A（Harness） | 合流点 |
-|---|---|---|---|
-| W1 | 工程骨架 + `pty.ts` + `screen.ts` + **架构测试** | — | — |
-| W2 | `osc.ts` + `state.ts` | — | 终端状态机可单测 |
-| W3 | `detect.ts` + `floor.ts` + `events.ts` + `session.ts` | `provider` + `loop`（假 provider） | — |
-| W4 | **`npm run term` 独立 REPL 可演示** | `tools/registry` + `fs` 工具 | **第一个可演示物** |
-| W5 | `guard` 钩子 + 错误处理 | `context` + `tools/term` 适配 | — |
-| W6–7 | — | `cli/` 接管 + 四档模式 + 提案预填 | — |
-| W8 | 稳定与 e2e | 稳定与 e2e | **M1 里程碑 ✅（tag `m1-accepted`）** |
-| W9–12 | （按需修补） | `capability`（MCP / Skill）+ `store` / `context` / `subagent` / `recorder` | **M2 ✅ / M3 ✅（tag `m2-accepted` / `m3-accepted`）** |
-| W13–14 | — | 指标导出 + 案例走查 + 稳定性打磨 | **M4（未开工）** |
-| W15–16 | — | 论文与答辩 | M5 |
+> 逐周排期、阶段验收与里程碑见 [02 §4/§6](../overview/02-implementation-plan.md)；本文只保留「双轨」这条结构原则与实际落点。
 
-**关键安排**：轨道 B 的 `npm run term` 在 **W4** 就必须能跑。它是整个项目的「可行性证明」——如果 W4 终端跑不通，后面的 12 周都是空谈，立刻改方案。
+| 轨道 | 起点 | 关键点 |
+|---|---|---|
+| B 终端 | W1 | **`npm run term` 在 W4 就必须能跑**——它是整个项目的「可行性证明」；W4 跑不通就立刻改方案 |
+| A Harness | W3 | 先用假 Provider 驱动 loop；W4 出第一个可演示物 |
+| 合流 | W8 | M1 ✅（tag `m1-accepted`）；此后 M2 / M3 / M4 按 02 推进（当前 M4 交付层收口、M5 未开始） |
 
 ---
 
@@ -274,14 +273,16 @@ cli  ──►  terminal
 | 风险 | 表现 | 对策 |
 |---|---|---|
 | **假分家**：两边互相 import，最后是一个大泥球 | W8 才发现 `session.ts` 里塞了 prompt 模板 | W1 就写 `test/arch.test.ts`，每次提交都跑 |
-| **串行开发**：先做完终端再做 harness，W8 才第一次合流 | 集成问题全堆到末期 | W4 起就有合流冒烟测试（`test/integration/smoke.test.ts`） |
+| **串行开发**：先做完终端再做 harness，W8 才第一次合流 | 集成问题全堆到末期 | W4 起就有合流冒烟测试（实际在 `test/e2e/scenarios.test.ts`） |
 | **契约漂移**：做着做着 `TerminalSession` 接口改了 5 次 | Part 2 反复返工 | 契约写在本文 §2，改契约要单独 commit 并同步本文 |
 | **Part 2 过度设计**：把 floor 做得比产品还复杂 | W5 还在改状态机 | floor 只做 3 个状态 + 2 个事件，够用即可 |
 
 ---
 
-## 9. 待确认
+## 9. v1.0 待确认（**均已拍板，保留为决策溯源**）
 
-1. 两部分命名：`src/terminal` + `src/harness`（我建议这个），还是你想叫 `packages/`？
-2. 是否要 W4 就发布 `npm run term` 这个独立演示？（我强烈建议要）
-3. 目录重构后，02 文档里的路径（`src/broker/`、`src/agent/`、`src/ui/`）需要按本文改名，我下一步统一改。
+| # | v1.0 问题 | 结果 |
+|---|---|---|
+| 1 | 两部分命名：`src/terminal` + `src/harness`，还是 `packages/`？ | **采用 `src/terminal` + `src/harness`**（另加 `src/cli`），不拆 monorepo |
+| 2 | 是否 W4 就发布 `npm run term` 独立演示？ | **是**：`npm run term` 无模型可跑，一直是终端层的可行性检查点 |
+| 3 | 02 文档里的旧路径（`src/broker/`、`src/agent/`、`src/ui/`）需统一改名 | **已改**：02 顶部已标「路径以 05 为准」；本文件 §1 为实际目录 |

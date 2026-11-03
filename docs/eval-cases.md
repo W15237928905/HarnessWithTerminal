@@ -4,7 +4,8 @@
 > 同一模型、同一工具面，只变「协作模式」与「是否需要人介入」。
 >
 > 驱动脚本：`scripts/eval-run.ts`（`npm run eval`）；数据产物：`.harness/eval/metrics.csv`（12 行）。
-> 指标口径见 `docs/handoff/26-m4-kickoff.md §4`。
+> 指标口径见 `docs/handoff/26-m4-kickoff.md §4`；汇总结论与质量数据另见
+> [`docs/handoff/29-m4-handoff.md §4`](handoff/29-m4-handoff.md)。
 
 ---
 
@@ -22,7 +23,8 @@
 
 1. 任务提示；
 2. **人执行一条命令**：`/run echo human-check-<runId>`（会让 floor 进入 human，再 handback）；
-3. 追问：「我刚才自己在那台终端里做了什么？」——验「人的动作是否进入模型上下文」；
+3. 追问：「我刚才自己在那台终端里做了什么？」——验「人是否能被 agent 感知」。
+   **注意**：当前没有「人类动作自动注入上下文（G2）」，agent 是靠 `terminal read` 读屏 / `blocked` 原因知道的（见 `00 §4.3(b)`）；
 4. `/quit`。
 
 > 为什么用 `/run` 而不是真键盘接管：非 TTY 无法 raw mode；但 `/run` 同样走「human submit → preempt → handback」路径，
@@ -58,10 +60,14 @@
 3. **propose/observe**：一个要求人工确认、一个全禁 agent 提交；预期「完成率低/不完成」，正是四档模式要展示的差异。
 4. **模型随机性**：同一组可能偶发多一轮或少一轮；判据只看结构 marker。
 5. **sessions 默认只留最近 10 个**：所以脚本每组跑完立刻把该组产物拷进 `.harness/eval/runs/<id>/` 再算指标。
-6. **模式只约束「终端提交」，不约束工具面**（实测确认）：`read` / `write` / `edit` / MCP 工具在
+6. **模式只约束「终端提交（`bash`）」，不约束工具面**（实测确认）：`read` / `write` / `edit` / MCP 工具在
    `propose` / `observe` 下**照样执行**——所以 `tool-loop` 四档都完成、`fix-bug` 的 `edit` 在 observe 下也生效。
-   这解释了为什么 propose/observe 是「部分完成」而不是「完全没做成」。若要收紧，需把 Policy 钩子前移到工具层
-   （M5 候选，**本次不做**）。设计讨论与「正确做法（声明层过滤）」见 `docs/harness/28-tool-pipeline.md §7`。
+   这解释了为什么 propose/observe 是「部分完成」而不是「完全没做成」。若要收紧，**正确做法是在声明层过滤
+   工具列表**（模型看不到 = 访问不到），而不是在执行层拦（M5 候选，**本次不做**）；
+7. **人类动作的语义回流（G2）未实现**：`preempted` / `handback` / `write(src=human)` 都带 `seq` 落盘，
+   但**不会自动变成下一轮的 user 消息**——所以「追问能答对」是模型去读了屏幕，不是上下文里天然有这段；
+   论文不能把「自动注入」写成已交付（`00 §4.3(b)`、`20 §12` 的 C4 证据）。
+   现状矩阵与设计讨论见 `docs/harness/28-tool-pipeline.md §6–§7`。
 
 ## 5. 一句话结论（实测）
 

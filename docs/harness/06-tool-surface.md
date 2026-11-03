@@ -7,6 +7,12 @@
 > 前四个与 pi 完全一致；第五个（`terminal`）是因为「终端是可创建/销毁的资源」而必然出现的，
 > 它只管**生命周期**，`bash` 只管**执行**。详见 [08-terminal-model.md](../architecture/08-terminal-model.md)。
 > 创新不在「多给了模型什么工具」，而在 **`bash` 同名、基底不同**。
+>
+> **三项支撑能力均为自实现**（不是接 SDK）：skill = 目录扫描 + frontmatter 解析（§5）、
+> MCP client = 手写 stdio JSON-RPC（§6）、subagent = 复用自研 loop + 独立 `TerminalManager`（§7）。
+> **工具级权限未实现**：四档模式只管 `bash`，其余工具不受模式约束（见 [28 §7](28-tool-pipeline.md)）。
+>
+> 状态（2026-11-03）：M1–M3 已验收，M4 交付层 T18–T20 完成，**260 单测 / 25 文件**。
 
 ---
 
@@ -18,7 +24,7 @@
 2. **凡是模型能靠读文件解决的问题，不要做成工具。** Skill 不需要 `skill.load` 工具——把 `SKILL.md` 的路径写进系统提示，模型自己 `read` 就行。
 3. **工具之间要能组合，而不是各自特化。** `read` + `bash` 已经能覆盖「看日志」「查报错」「跑验证」的组合需求。
 
-按这三条清理，我之前设计的 9 个工具会掉到 4 个。
+按这三条清理，最初设计的 9 个工具会掉到 4 个；后来因「终端变成资源」再加 1 个 `terminal`，**最终是 5 个**（见 §2）。
 
 ---
 
@@ -73,18 +79,25 @@ bash({ command?: string, action?: 'create'|'kill', terminal?: string })
 ```ts
 bash({
   command: string,        // 要键入的一行（不自动加 & 或 ;）
-  timeout_ms?: number,    // 默认 30_000，上限 120_000
-}): Promise<{
-  command: string,          // 实际执行的命令（可能被人改过）
-  state: 'completed' | 'running' | 'blocked',
-  exit_code: number | null,
-  output: string,           // 屏幕尾部（默认 200 行 / 8KB，超出截断）
-  output_log?: string,      // 完整输出落盘路径（见 3.4）
-  waiting_for_input: boolean,
-  cwd: string,
-  edited_by_human?: true,   // 命令被人改过（提案模式）
-}>
+  terminal?: string,      // 省略=默认；'new'=新建；或已有 id/name
+  timeout_ms?: number,    // 默认 30_000，上下限 [1_000, 120_000]
+}): Promise<ToolResult>
 ```
+
+**实际返回给模型的是文本块（不是 JSON）**，首行固定为：
+
+```
+terminal_id=s_xxx  state=prompt|running|done  exit_code=0|null
+waiting_for_input=true|false  cwd=...  output_log=.harness/logs/<id>-<ts>.log
+--- output ---
+<屏幕尾部（默认 120 行）>
+```
+
+- 超时 / 仍在跑：`state=running` + `waiting_for_input`，模型再调用一次 `bash` 即向同一进程续写输入；
+- 被拦：`state=blocked reason=...`（`guard:*` / `mode:propose` / `mode:observe` / `floor:*`），`isError=true`，
+  并附「不要用等价改写绕过」的提示（见 §3.5）；
+- **`edited_by_human` 字段最终未采用**：提案模式下命令**根本不执行**（返回 `blocked`），
+  人改完回车后，模型下一轮通过终端屏幕/工具结果看到结果，不需要一个额外的返回字段。
 
 ### 3.2 等待策略
 
@@ -92,9 +105,9 @@ bash({
 
 ```
 键入 + 回车
-  ├─ 收到 OSC 633;D  → completed，带 exit_code
-  ├─ 到达 timeout_ms → running，返回当前屏幕尾部
-  └─ 被 guard / 人拦截 → blocked，带原因
+  ├─ 收到 OSC 633;D  → state=done，带 exit_code
+  ├─ 到达 timeout_ms → state=running，返回当前屏幕尾部
+  └─ 被 guard / 人拦截 → state=blocked，带原因
 ```
 
 **超时不等于失败。** 返回 `running` 是正常语义：模型看到 `waiting_for_input: true` 就知道该给输入，看到 `state: 'running'` 就知道还在跑。
@@ -126,8 +139,8 @@ PTY 的屏幕是有界的，长输出会被覆盖。硬截断会丢信息，而�
 **解法：复用 `read`。**
 
 ```
-把本次 bash 的完整输出写进 .harness/logs/<session>/<seq>.log
-返回值里给 output_log 路径 + 尾部 200 行
+把本次 bash 的完整输出写进 <logDir>/<terminal_id>-<ts>.log   （默认 .harness/logs/）
+返回值里给 output_log 路径 + 尾部 120 行
 模型觉得不够 → read(output_log, offset=...)
 ```
 
@@ -135,9 +148,11 @@ PTY 的屏幕是有界的，长输出会被覆盖。硬截断会丢信息，而�
 
 ### 3.5 提案拦截对模型是透明的
 
-`propose` 模式下危险命令被拦 → 人编辑后执行 → `bash` 返回 `command: "改后的命令"`、`edited_by_human: true`。
+`propose` 模式下危险命令被拦 → **不会执行**（`state=blocked reason=mode:propose`，`isError=true`）→ 命令被预填到人的输入行，
+人可编辑后回车。模型收到的是「未执行 + 交给用户处理，不要重试、不要换等价命令」的提示。
 
-模型不需要知道「有一层审批」，它只看到「我发了 A，实际执行的是 B」。**这就是机制与策略分离的好处：策略不污染工具契约。**
+模型不需要知道背后是「审批通道」，它只看到「我发了 A，被拦下并交给用户」。**这就是机制与策略分离的好处：策略不污染工具契约。**
+（v1.0 设想的 `edited_by_human: true` 字段未采用，理由见 §3.1。）
 
 ---
 
@@ -223,7 +238,7 @@ Skill 的本质是「一段在特定场景该被读到的说明」，不是「�
 
 ## 6. MCP 工具是动态的，不进核心工具面
 
-MCP 进来的工具按 `server__tool` 命名动态注册，不占「我们的 4 个工具」名额。
+MCP 进来的工具按 `mcp__<server>__<tool>` 命名动态注册，不占「我们的 5 个工具」名额。
 
 关键是**权限与提示要统一**：MCP 工具和内置工具走同一个注册中心、同一套策略。答辩时可以说：「我的工具面是 5 个，但可扩展——MCP 工具会动态进入同一个注册中心，受同一套权限管辖」。
 
@@ -295,19 +310,25 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 
 ---
 
-## 10. 代码量变化
+## 10. 代码量（v1.0 估算 vs 实际）
 
-| 模块 | 原 | 现 |
+> 总量口径见 [02 §2.2](../overview/02-implementation-plan.md)；本节只记**工具面相关**部分。
+
+| 模块 | v1.0 估算 | 实际（2026-11-03） |
 |---|---|---|
-| 工具实现 | 890 行（9 个工具） | **~720 行（6 个：5 固定 + 1 可选）** |
-| 其中 `bash.ts` | — | ~180 行（含等待、落盘、状态映射） |
-| 终端层 | 1,650 行 | **1,520 行**（不再需要给模型暴露 send/submit/read/snapshot 的适配层，但状态机不变） |
-| 合计 | ~5,650 | **≈ 5,500** |
+| 工具实现（5 个固定 + `task`） | ~720 行（6 个） | `src/harness/tools.ts` **454 行** + `subagent.ts` **89 行** |
+| 其中 `bash` | ~180 行 | 约 95 行（等待/落盘/状态与 blocked 文案映射，`tools.ts` 内） |
+| 终端层 | 1,650 行 | **≈ 2,280 行**（含 manager / env / events） |
+| `src/` 合计 | ~5,650 | **≈ 6,840 行** |
+
+> 行数为含注释与空行的物理行数；数字会随代码变化，**以 `AGENTS §2` 的测试数为稳定基线**。
 
 ---
 
-## 11. 待确认
+## 11. v1.0 待确认（**均已落地，保留为决策溯源**）
 
-1. `bash` 的 `timeout_ms` 参数保留吗？我建议**保留**——没有它，长命令会把工具调用挂死。
-2. ~~`task` 默认关闭（`--subagents` 才注册），同意吗？~~ **已落地**：M3 默认关闭，`--subagents` 打开。
-3. 系统提示里要不要显式列出「输出过长时用 `read` 读 `output_log`」这条用法？我建议**要**，否则模型不会用。
+| # | 问题 | 结果 |
+|---|---|---|
+| 1 | `bash` 的 `timeout_ms` 保留吗？ | **保留**：默认 30_000，上下限 [1_000, 120_000]（`tools.ts`） |
+| 2 | `task` 默认关闭（`--subagents` 才注册）？ | **已落地**：M3 默认关闭，`--subagents` 打开 |
+| 3 | 系统提示里列「输出过长用 `read` 读 `output_log`」？ | **已写进系统提示**（`loop.ts` 第 7 条），否则模型不会用 |

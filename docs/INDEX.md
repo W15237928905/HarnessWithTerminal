@@ -1,4 +1,4 @@
-# Docs 索引 · 设计总览（v1.6）
+# Docs 索引 · 设计总览（v1.8）
 
 > **如果你只想读一份文档，读这份。**
 > 它把 `docs/overview` + `docs/architecture` 的结论收敛成一页，并标明每份文档「谁说了算」、
@@ -30,6 +30,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `harness/` | loop、provider、5 个工具、上下文 | **拿不到 PTY 句柄，也拿不到 pid** |
 | `cli/` | 读行、接管、渲染 | 唯一允许读 `process.stdin` 的层 |
 
+> 两部分边界、接口契约与 ARCH 测试的权威是 [05 项目结构](architecture/05-project-structure.md)；本节只放结论。
+
 ---
 
 ## 3. 五个工具（最终版）
@@ -43,6 +45,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `terminal` | **生命周期**：create / list / read / keys / kill | 执行与生命周期分开，避免参数形状含糊 |
 
 > 为什么是 5 个而不是 4 个：`08` 的结论——终端从单例变成资源集合后，「销毁终端」必须有语义。
+> 每个工具的取舍与边界详见 [06 工具面](harness/06-tool-surface.md)；`bash` 与 `terminal` 的分工见 [08 终端模型](architecture/08-terminal-model.md)。
 
 ---
 
@@ -53,10 +56,10 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | 一个还是多个终端 | **默认一个 + 按需新建**。默认会话常驻（cwd/env 跨调用保持），需要隔离时 `terminal create` |
 | 终端是子进程吗 | **不是**。PTY 是内核通道，shell 才是子进程，对外是「会话对象」 |
 | 对话与终端会不会混 | **不会**，靠两条：模态互斥（chat / attach）+ 对话流里永不出现原始 ANSI |
-| 要不要两个窗口 | 单窗口为主；`attach` 客户端做可选第二窗口（P5） |
+| 要不要两个窗口 | 单窗口为主；~~`attach` 客户端做可选第二窗口（P5）~~ **T21 已砍**（成本高且破坏「一个 TTY 一个 stdin」的可验证性）；第二视角用 `/screen` + `--events` + `--record`（见 `handoff/10-roadmap.md §5`） |
 
 **人的角色：轻度使用者。** Agent 是终端的主要使用者（大量执行命令），人只做三件事：
-**看**（`/screen`、`/attach`）、**敲一条**（`/take` 后输入）、**Ctrl+C**。
+**看**（`/screen`）、**敲一条**（`/take` 后输入）、**Ctrl+C**。
 所以：控制权默认在 AGENT；人的介入是「干预」，必须足够便宜。
 
 ---
@@ -72,9 +75,9 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 > ├── architecture/             终端与工程架构（03·05·08·09·11）
 > ├── harness/                  工具面 / API / 录制回放 / 工具供给（06·07·23·28）
 > ├── usage/                    CLI 规格与使用手册（04·12）
-> ├── testing/                  测试计划 / 缺陷总结 / 验证命令（13·14·16·20·24）
+> ├── testing/                  测试计划 / 缺陷总结 / 验证命令（13·14·16·20·24·27）
 > ├── demo/                     演示手册（17）
-> ├── handoff/                  路线图、M1/M2/M3/M4 交接与开工文档（10·15·18·19·21·22·25·26）
+> ├── handoff/                  路线图、M1–M4 交接与开工文档（10·15·18·19·21·22·25·26·29）
 > └── conversation_export.txt   原始需求讨论（只读）
 > ```
 
@@ -84,7 +87,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [01 需求溯源](overview/01-requirement-origin.md) | 需求从哪来（一次 ChatGPT 讨论的提炼） | 论文「研究动机」 | ✅ 有效 |
 | [02 实现计划](overview/02-implementation-plan.md) | 依赖清单、模块预算、16 周里程碑 | 排期与工作量口径 | ⚠️ **部分过期**，见 §6 |
 | [03 终端分层](architecture/03-terminal-layering.md) | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层前必读 | ✅ 有效 |
-| [04 CLI 交互规格](usage/04-cli-ux-spec.md) | 命令表、两种输入模态、四档模式、M1 验收 | 做 CLI 前必读 | ✅ 有效（多终端命令待补） |
+| [04 CLI 交互规格](usage/04-cli-ux-spec.md) | 命令表、两种输入模态、四档模式、M1 验收 | 做 CLI 前必读 | ✅ 有效（多终端见 `04 §3.2b`；`/attach`/`/popout` 已由 T21 砍，见 §6） |
 | [05 项目结构](architecture/05-project-structure.md) | 两部分边界、机制/策略分离、接口契约 | 动目录/接口前 | ✅ 有效 |
 | [06 工具面](harness/06-tool-surface.md) | 五个工具的取舍、`bash` 与 `terminal` 为何分开 | 想加工具前 | ✅ 有效 |
 | [07 API 与技术栈](harness/07-api-and-stack.md) | Messages vs Responses、Provider 契约、三层归一 | 动 provider 前 | ✅ 有效 |
@@ -97,7 +100,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [13 测试计划](testing/13-test-plan.md) | 26 个端到端用例、sandbox 重置协议、记录表、失败上报 | 验收 / 答辩自查 | ✅ 有效 |
 | [14 缺陷与修复总结](testing/14-fixes-summary.md) | 10 个缺陷的根因/修复/回归、过程教训、复测清单、答辩三条线 | 答辩 / 交接 | ✅ 有效 |
 | [15 M1 压缩交接](handoff/15-m1-handoff.md) | 任务清单、不变量、质量数据、命令、坑、M2 起点（一页） | 换上下文 / 接手 | ✅ 有效 |
-| [16 验证命令说明](testing/16-verification.md) | **测试三条**：typecheck / 单元测试 / sandbox 基线；预期、失败排查 | 验收 / 改动后自查 | ✅ 有效 |
+| [16 验证命令说明](testing/16-verification.md) | **一键 + 三条基础命令**：`npm run check` / typecheck / 单元测试 / sandbox 基线；预期、失败排查 | 验收 / 改动后自查 | ✅ 有效 |
 | [17 演示手册](demo/17-runbook.md) | 演示前准备、三个剧本（干活/接管/模式）、成功判据、常见意外 | 演示 / 答辩 | ✅ 有效 |
 | [18 M1 之前的上下文（还原版）](handoff/18-pre-m1-context.md) | 2026-10-30 那 3.5 小时的决策原话与出处（L0–L4、四档模式、工具面 4→5、env 四层、§17 约定…） | 写论文「设计依据」/ 探究某设计为何如此 | ✅ 有效 |
 | [19 M2 开工文档](handoff/19-m2-kickoff.md) | **M2 开工契约**：主线判据与偏离信号、14 条已拍板决策、接口契约、T10–T13 验收、降级顺序 | 做 M2 / 判断某改动算不算跑偏 | ✅ 已完成 |
@@ -107,10 +110,11 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [23 录制回放详解](harness/23-record-replay.md) | **T17 详解**：目的、数据格式、代码逐段读法、CLI 用法、设计取舍、限制、答辩 30 秒讲法 | 要改录制回放 / 答辩被问「断网怎么办」 | ✅ 有效 |
 | [24 M3 测试计划](testing/24-m3-test-plan.md) | **M3 手工验收**：9 个用例（记忆跨进程/跨 reset / 长会话 / 子代理隔离 / 录制回放）、判定口径与失败上报、D1/D2 缺陷与验收结论 | M3 验收 / 答辩前自查 | ✅ 有效 |
 | [25 M3 交接摘要](handoff/25-m3-handoff.md) | **M3 压缩交接（一页）**：交付 T14–T17、6 条不可破坏语义、4 个新坑、质量数据、M4 起点 | 换上下文 / 开 M4 前 | ✅ 有效 |
-| [26 M4 开工文档](handoff/26-m4-kickoff.md) | **M4 交付层契约**：T18 一键检查 / T19 离线指标 / T20 案例走查 / T21 砍 / T22 收口；指标口径固定 | 动 M4 之前 | ✅ 进行中 |
+| [26 M4 开工文档](handoff/26-m4-kickoff.md) | **M4 交付层契约**：T18 一键检查 / T19 离线指标 / T20 案例走查 / T21 砍 / T22 收口；指标口径固定 | 动 M4 之前 | ✅ 有效（T18–T20 已完成，T22 收口中） |
 | [27 演示自检清单](testing/27-demo-checklist.md) | **演示路径自检**：`npm run demo:check` 5 marker + 人工五剧本 ×3 记录表 | 答辩前 / 改完代码 | ✅ 有效 |
 | [案例走查](eval-cases.md) | **T20**：3 任务 × 4 模式 = 12 组协议、结果表、已知偏差 | 写论文评估章 | ✅ 有效 |
 | [28 工具供给与管控](harness/28-tool-pipeline.md) | **工具全链路（带行号）**：ToolDef → registry → specs → loop → run；模式只管 bash；工具级权限的设计方向（声明层过滤）+ 现状矩阵 | 答辩「工具怎么给」「observe 为何能改文件」 | ✅ 有效 |
+| [29 M4 交接摘要](handoff/29-m4-handoff.md) | **M4 压缩交接（一页）**：T18–T20 交付与命令、M4 新增 8 条决策、质量数据（260 单测 / 25 文件、12/12 走查）、已知边界、M5 起点 | 换上下文 / 开 M5 前 | ✅ 有效 |
 
 **建议阅读顺序**：AGENTS → 本文件 → 05 §0–2（契约）→ 03（终端怎么分层）→ 08（终端怎么建模）→ 04（UI 怎么做）。
 
@@ -126,8 +130,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `00 §6` 周计划 | TUI、`term.send/submit/read` | **已就地改为 CLI 与 `bash`** |
 | `05 §2` 契约 | 只有 `TerminalSession` | **`05 §2.2`**：`TerminalManager` + `TerminalSession` |
 | 环境变量 | 各处未系统说明 | **`11-env-model.md`**（L0–L3、不继承运行时 env、`setup` 重放） |
-| 多终端命令 | `04` 命令表只覆盖单终端 | **`04 §3.2b`**：`/term`、`/attach`、`/popout`(P5) |
-| `13/14/15/20/21` | 143 / 164 / 236 / 237 条等旧数字 | 各阶段快照；**当前 260**，以 `AGENTS §2` / `16` 为准 |
+| 多终端 / 第二窗口 | `04` 命令表只覆盖单终端；本页 §4 曾把 `/attach` 列为 P5 | **`04 §3.2b`：`/term`；attach 客户端 T21 已砍**，第二视角用 `/screen` + `--events` + `--record`（`handoff/10-roadmap.md §5`） |
+| `13/14/15/20/21/24/25` | 143 / 164 / 236 / 237 / 256 条等旧数字 | 各阶段快照；**当前 260 测试 / 25 文件**，以 `AGENTS §2` / `16` / `29 §4` 为准 |
 
 > 处理原则：**新增结论写进对应文档，并在本表登记**；不要四处复制同一段话。
 
@@ -156,6 +160,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.6 | 「M3 手工验收」 | 9/9 通过（`docs/testing/24`）；挖出并修复 2 个集成缺陷：D1 压缩泄漏进落盘（`mergeTurnDelta`）、D2 reset 删录像（双 `-e`）；单测 254→256；tag `m3-accepted` |
 | v1.6 | 「命令行参数坑」 | npm 11 吞自定义 flag（读 `npm_config_*` 兜底）；`--workspace` 是 npm 配置名 → 统一 `--dir`；手测窗口期要冻结环境（并发出 reset 会造假阴性） |
 | v1.7 | 「M4 交付层」 | T18 `npm run check` / `npm run demo:check`（5 marker）；T19 离线指标 `npm run metrics` + CSV；T20 `npm run eval` 12 组；T21 attach 砍；单测 256→260 |
+| v1.8 | 「T22 文档收口」 | 三份入口文档去重 + 删过期：AGENTS 补 11 号 env 与 29 号交接、入口基线统一 260/25；README 目录树与平台坑改为指针、补 M4 状态；本页接 29、修 attach 残留承诺、漂移表与变更史登记；三处 16 号标签同步为「一键 + 三条基础」 |
 
 ---
 
@@ -169,16 +174,22 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | DeepSeek 的 `/anthropic/v1/messages` 四项齐全 | `probe` 4/4：连通/流式/tool_use/回填 |
 | 端到端：模型在共享 PTY 里执行、可多终端 | `npm run agent` 实测（含 create/list/kill、skill、MCP 工具与拦截） |
 | 单测 260 个全绿 | `npm test`（25 个测试文件） |
+| 交付层可反复演 | `npm run check` 全绿、`npm run demo:check` PASS 5/5、`npm run eval` 12/12（`handoff/29-m4-handoff.md §4`） |
 
 ---
 
 ## 9. 现在到哪了
 
 进度、下一步任务与验收标准，唯一权威在 **[AGENTS.md §2 / §12](../AGENTS.md)**；
-**到答辩为止的完整清单在 [10-roadmap.md](handoff/10-roadmap.md)**。
-当前一句话：**M1 已完成并冻结**（tag `m1-accepted`，26 手工用例；当时 164 单测）；
-**M2 已验收**（14 用例 + tag `m2-accepted`）；**M3 已验收**（9 用例 + tag `m3-accepted`，修 D1/D2）；
-下一步 **M4（三剧本稳定化 / 指标导出 / 案例走查 / 文档收口）**。
+**到答辩为止的完整清单在 [10-roadmap.md](handoff/10-roadmap.md)**（M4 交接见
+[29-m4-handoff.md](handoff/29-m4-handoff.md)）。
+
+- **M1 已完成并冻结**（tag `m1-accepted`，26 手工用例；当时 164 单测）；
+- **M2 已验收**（14 用例 + tag `m2-accepted`）；
+- **M3 已验收**（9 用例 + tag `m3-accepted`，修 D1/D2；当时 256 单测）；
+- **M4 交付层**：T18–T20 已完成（`npm run check` / `demo:check` / `metrics` / `eval`，当前 **260 单测 / 25 文件**），
+  **T21 attach 已决定不做**，**T22 文档收口进行中，`m4-accepted` 尚未打**；
+- 下一步 **M5：论文与答辩**（T23–T26，见 `handoff/10-roadmap.md §6`）。
 
 ---
 

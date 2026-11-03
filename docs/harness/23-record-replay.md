@@ -1,7 +1,9 @@
 # 23 · 录制回放详解（T17）
 
 > 面向三种读者：**评审/老师**（它解决什么问题）、**接手的人**（怎么用）、**要改它的人**（代码怎么读）。
-> 实现只有一个文件：[`src/harness/provider/recorder.ts`](../src/harness/provider/recorder.ts)（≈120 行）。
+> 实现只有一个文件：[`src/harness/provider/recorder.ts`](../../src/harness/provider/recorder.ts)（101 行）。
+> 回放在**演示**里的用法归 [`demo/17 剧本 E`](../demo/17-runbook.md)；启动参数的完整列表归
+> [`usage/12 §2`](../usage/12-usage.md)。
 
 ---
 
@@ -23,7 +25,7 @@
 
 | 目的 | 具体场景 |
 |---|---|
-| **答辩兜底** | 现场断网 / 限流 / 额度用尽时，用录像完整重演三个剧本。这是唯一能对冲「现场网络」风险的手段 |
+| **答辩兜底** | 现场断网 / 限流 / 额度用尽时，用录像完整重演演示剧本（`demo/17` 的 A–E）。这是唯一能对冲「现场网络」风险的手段 |
 | **可复现** | 同一段录像可以反复重跑：评审能验证「同样的模型输出下，系统行为是否一致」；也是论文里对比实验的「同一输入」 |
 | **省钱调试** | 某个 bug 只在高频调用下出现时，录一次就能稳定复现，不花 token、不受模型随机性影响 |
 
@@ -91,7 +93,7 @@ export class ReplayProvider implements Provider {
   private cursor = 0;                 // 游标：当前读到第几行
 
   async *stream(_req) {
-    while (isMark(lines[cursor])) cursor += 1;      // ① 跳过本轮起点
+    while (cursor < lines.length && isMark(lines[cursor])) cursor += 1;  // ① 跳过本轮起点
     let emitted = 0;
     while (cursor < lines.length && !isMark(lines[cursor])) {
       const line = lines[cursor++];
@@ -108,7 +110,7 @@ export class ReplayProvider implements Provider {
    补一个 `stop(end_turn)` 就能干净结束；
 3. `isMark()` 用「含 `"__request"` 且含 `true`」判断，而不是完整 JSON 解析——一行一行解析太慢且没必要。
 
-### 4.3 CLI 接入（`src/cli/repl.ts`）
+### 4.3 CLI 接入（`src/cli/repl.ts:109/112`）
 
 ```ts
 let provider: Provider = replayFile ? new ReplayProvider(replayFile) : new AnthropicProvider(cfg!);
@@ -136,6 +138,8 @@ npm run dev -- --replay=demo-script
 ```
 
 启动横幅会显示 `录制：…` 或 `回放：…（模型不联网，工具仍真执行）`，一眼能看出当前模式。
+工作区不是默认 `./sandbox` 时，录制与回放要带**同一个** `--dir=<path>`（记忆/录像按工作区隔离）；
+`sandbox:reset` 只重置 `sandbox/`，换了工作区就自己清理现场。
 
 ## 6. 设计取舍（为什么不做更多）
 
@@ -164,6 +168,9 @@ npm run dev -- --replay=demo-script
 | 录制落盘 | 两轮 → 文件行数 = 2 个分隔行 + 5 个事件；上层收到的流与原始一致 |
 | 回放按轮还原 | 两次 `stream()` 分别等于两轮录制；第三次调用返回 `stop(end_turn)` |
 | 文件缺失 | 抛可读错误（`找不到录像文件`） |
+
+另外，M4 的演示自检里有一条**无模型的录制→离线回放 marker**（`npm run demo:check` 第 4 项，
+见 [`testing/27`](../testing/27-demo-checklist.md)），改 recorder 后先跑它。
 
 ## 9. 答辩时怎么讲（30 秒版）
 

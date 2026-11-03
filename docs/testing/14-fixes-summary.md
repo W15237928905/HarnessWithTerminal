@@ -1,5 +1,10 @@
 # 14 · 测试期间缺陷与修复总结（M1 验收收官）
 
+> **历史快照（M1 验收，2026-11-03）**：本文记录 M1 测试期的 10 个缺陷与当时的单测基线（164 条），
+> 数字与结论保留当时事实、不随代码更新。当前基线见 [`AGENTS.md §2`](../../AGENTS.md) 与
+> [`16-verification.md`](16-verification.md)（**260 passed / 25 files**，一键命令 `npm run check`）；
+> `sandbox:reset` 现在同时保留 `.harness/sessions/` 与 `.harness/records/`。
+>
 > 这一篇是**结果汇总**，写给三种人看：想快速知道「测了什么、修了什么」的评审；
 > 想复现的后来者；以及写论文时找素材的自己。
 > 测试计划与逐条判定见 [`docs/testing/13-test-plan.md`](13-test-plan.md)。
@@ -12,11 +17,11 @@
 |---|---|
 | 端到端用例 | **26 / 26 通过**（A 基础 5、B 模式 8、C 拦截 3、D 接管 6、E 交互 2、F 多终端 4、G 收尾 4） |
 | 手工验收发现缺陷 | **10 个**，全部修复（其中 #2 为缓解，#9 是 #8 引入的回归） |
-| 单测 | **164 passed**（16 个文件），`tsc --noEmit` 0 错误 |
+| 单测 | **164 passed**（16 个文件；M1 收口时基线，当前 260 见 16），`tsc --noEmit` 0 错误 |
 | 已知风险（记录不修） | 1 条：`bash` 可读工作区外路径（§16.1，设计边界） |
 | 回归复测 | **3 / 3 通过**（A3 edit 直接成功、B4 拦后不绕、E1 `waiting_for_input=true`） |
 | 自动化（T9） | 架构不变量 8 条（`test/arch.test.ts`）+ 三剧本 e2e 4 条（`test/e2e/scenarios.test.ts`），已并入 `npm test` |
-| 结论 | M1（「人接管终端 → Agent 知道并继续」）**可演示、可复现** |
+| 结论 | M1（「人接管终端 → Agent 知道并继续」）**可演示、可复现**（「知道」靠 `blocked` 原因与 `terminal read`；人类动作自动注入上下文 G2 未实现，见 `00 §4.3(b)`） |
 
 一句话：**这套测试不是走过场**——十个缺陷里有一半是「只靠单测永远发现不了」的行为层问题（终端字节流、控制权交接、模型反馈文案）。
 
@@ -113,7 +118,7 @@
 |---|---|---|
 | 26 个端到端用例 | `docs/testing/13-test-plan.md` | 照着做就能复现本次验收 |
 | 测试工作区 | `sandbox/`（`npm run sandbox:reset`） | 带 bug 的计算器、慢进程、交互程序、危险目录 |
-| 单测 152 条 | `npm test` | 覆盖机制层（屏幕/OSC/状态机/控制权/事件/模式/规则） |
+| 单测 164 条（M1 收口；当前 260，见 16） | `npm test` | 覆盖机制层（屏幕/OSC/状态机/控制权/事件/模式/规则） |
 | 缺陷证据 | 各 commit message + `docs/13 §15` | 答辩时可直接引用「现象 → 根因 → 修复 → 回归」 |
 
 ---
@@ -142,13 +147,13 @@
 
 | 改动 | 位置 | 原因 |
 |---|---|---|
-| 默认工作区 `sandbox/`、`--workspace=<dir>` | `src/index.ts`、`src/cli/repl.ts` | 防止 agent 改到自己的源码（自举风险） |
+| 默认工作区 `sandbox/`、`--dir=<path>` | `src/index.ts`、`src/cli/repl.ts` | 防止 agent 改到自己的源码（自举风险）；`--workspace` 是 npm 配置名会被吞，已弃用（`AGENTS §10` 陷阱 18） |
 | `npm run sandbox:reset`（`checkout + clean -fdx`） | `package.json` | 每个用例前可复现地回到基线 |
 | 接管提示改**窗口标题** + 光标对齐 | `src/cli/repl.ts`、`src/terminal/session.ts` | PTY 用绝对行号重绘，提示占行会导致退格错位（#10） |
 | `TerminalManager.resizeAll()`、`session.cols/rows/cursor()` | `terminal/manager.ts`、`terminal/session.ts` | PTY 尺寸跟随宿主窗口（#8），并提供接管对齐所需光标 |
 | 命令块显示 `reason=` | `src/cli/print.ts`、`src/cli/repl.ts` | 被拦时能直接看出 `guard:` / `floor:` / `mode:` 原因（#5） |
 | `/run` `/send` `/key` 后自动 handback | `src/cli/repl.ts` | 人操作完不交还，agent 会永久 blocked（#5） |
-| `/term` 列表：`*`=当前、`[default]`=默认、`last:`=上次命令 | `src/cli/repl.ts` | 避免把 id / 名字 / 标记互相误读 |
+| `/term` 列表：`▶`=当前、`*`=默认、行尾=上一次命令 | `src/cli/repl.ts` | 避免把 id / 名字 / 标记互相误读（最终采用 `18b77a5`） |
 | `onToolResult` 增加 `input` 参数 | `src/harness/loop.ts` | 一轮多工具调用时命令块要按调用配对（#4） |
 | propose/observe/guard 三类 block 文案分开 | `src/harness/tools.ts` | 让模型知道「被拦之后该干什么」（#2/#3） |
 | `waiting_for_input` 识别普通问句 | `src/terminal/state.ts` | `ask.js` 的 `你的名字？` 之前漏判（#7） |

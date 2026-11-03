@@ -1,5 +1,9 @@
 # M1 之前的完整上下文（还原版）
 
+> **历史快照（M1 之前的设计上下文，2026-10-30）**：本文是当时的还原记录，保留原话、决策与计划，
+> 不随代码更新（个别「当时未实现/计划引入」的说法以当时为准）。
+> 当前状态见 [`29-m4-handoff.md`](29-m4-handoff.md) 与 [`AGENTS.md §2`](../../AGENTS.md)。
+>
 > **为什么有这份文件**：2026-11-03 的上下文压缩把「M1 之前」和「M1 之后」一起压成了一页，
 > 而 M1 之前那段（2026-10-30 11:21–14:55）恰恰是全部设计决策的来源——选题定位、分层取舍、
 > 工具面、API 格式、终端模型、环境变量模型、协作约定，全部在那 3.5 小时里定下。
@@ -260,6 +264,7 @@ Skill 不是工具：系统提示里只放目录（名字+一句话+路径），
 出错看得懂。**退路写在文档里：SSE + tool_use 增量拼接若 2 天没跑通，立刻换官方 SDK，不恋战。**
 `ProviderEvent` 是唯一归一化层（text/tool_use/usage/stop），录制回放包在这一层 → 换 API 格式不会让已录数据失效。
 依赖减到 4 个运行时：node-pty、@xterm/headless、zod、@modelcontextprotocol/sdk。
+（后按 `AGENTS §5.7` 收紧：**zod 与 MCP SDK 均不引入**，MCP client 手写——以当前 `AGENTS.md` 为准。）
 用户答复「国产大模型都正常支持工具调用，提供原生 Anthropic Messages 格式」→ 直接开工。
 
 ### 12:37 · 第一波交付（A 974）+ 12:41 密钥与端到端（A 1194）
@@ -421,7 +426,7 @@ T6 CLI 基础 1d、T7 主循环 1.5d、T8 接管 1.5d、T9 集成验证 1.5d。
 | 模态互斥 + InputRouter 单点串行化 + 对话流无 ANSI | 1344 | `cli/input-router.ts`、`cli/print.ts` |
 | 默认一个终端 + 按需新建 + 优雅关闭 | 1344、1570 | `terminal/manager.ts` |
 | 人机不对称（控制权默认 agent、人的三个动词） | 1570 | `harness/loop.ts` 系统提示、`docs/INDEX §4` |
-| env 四层模型（L0–L3）、cwd 继承、env_fingerprint、setup 重放 | 1581 | `docs/architecture/11-env-model.md`（T13 未实现） |
+| env 四层模型（L0–L3）、cwd 继承、env_fingerprint、setup 重放 | 1581 | `docs/architecture/11-env-model.md`（T13 已实现，M2） |
 | 单窗口 + 模态切换；popout 留 P5 | 1591、1646 | `docs/architecture/08`、`docs/usage/04` |
 | 「提建议先评估、别直接改代码」 | 1598 | `AGENTS.md §17`、`docs/architecture/09 §8` |
 | M0–M5 / T1–T26 计划与砍功能顺序 | 1691 | `docs/handoff/10-roadmap.md` |

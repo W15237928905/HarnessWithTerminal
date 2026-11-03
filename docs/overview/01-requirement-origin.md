@@ -1,8 +1,9 @@
 # 01 · 需求溯源（提炼自 2026-10 的一次 ChatGPT 讨论）
 
 > 原文：`docs/conversation_export.txt`（2,798 行，由你从 ChatGPT 分享页导出）
-> 原始链接 `https://chatgpt.com/share/6ae4049f-...` 在我这边**网络层不可达**（TLS 握手失败，见 00 文档附录），因此以导出文件为准。
+> 原始链接 `https://chatgpt.com/share/6ae4049f-...` 在写作时**网络层不可达**（TLS 握手失败），因此以导出文件为准，不依赖链接。
 > 本文是提炼版，用于论文「1.1 研究动机」与答辩开场，**不替代原文**。
+> 需求如何落成系统，见 [00](00-thesis-architecture.md)（论证与分级）、[02](02-implementation-plan.md)（计划）、[05](../architecture/05-project-structure.md)（契约）；本文只负责「出处」。
 
 ---
 
@@ -52,7 +53,7 @@
 | **pi-unified-exec**（0.13.1） | Codex 风格 `unified_exec`：长驻 shell + `write_stdin` 轮询（Ctrl-C、方向键、REPL、ssh、dev server） |
 | **Claude Code / Codex + tmux** | 外部 workaround：观察 agent 所在终端并可接管 |
 
-> 以上除 tmux 外我都核实过 npm 上确实存在（见 §5 的修正）。
+> 以上除 tmux 外都在 npm 上核实过确实存在（见 §5 对结论的修正）。
 
 ## 5. 对话结论的「过期点」——这条最重要
 

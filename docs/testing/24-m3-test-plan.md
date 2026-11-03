@@ -1,5 +1,10 @@
 # 24 · M3 测试计划与执行手册（会话记忆 / 压缩 / 子代理 / 录制回放）
 
+> **历史快照（M3 验收，2026-11-03）**：本文记录 M3 的 9 条手工用例与当时的单测基线（254→256 条），
+> 数字与结论保留当时事实、不随代码更新。当前基线见 [`AGENTS.md §2`](../../AGENTS.md) 与
+> [`16-verification.md`](16-verification.md)（**260 passed / 25 files**，一键命令 `npm run check`）；
+> `sandbox:reset` 现在同时保留 `.harness/sessions/` 与 `.harness/records/`。
+>
 > 和前两份一样是**给人照着做的**。但 M3 的性质不同，见 §1。
 >
 > **M3 只有 9 条（M1 26、M2 14）**：M3 是工程能力，机制层已被 256 条自动化覆盖，
@@ -40,7 +45,7 @@ npm run term                        # detectedBy=osc
 npm run sandbox:reset
 ```
 
-注意 M3 的新行为：**reset 不删 `.harness/sessions/` 与 `.harness/records/`**。所以：
+通用语义见 [`16-verification.md §3`](16-verification.md)。M3 的新行为：**reset 不删 `.harness/sessions/` 与 `.harness/records/`**。所以：
 
 | 你想 | 命令 |
 |---|---|
@@ -318,7 +323,7 @@ npm run term               # 应仍 detectedBy=osc
 | # | 发现于 | 现象 | 根因 | 影响 | 状态 |
 |---|---|---|---|---|---|
 | **D1** | F1 | 长会话后**落盘的 messages 是被压缩过的**：`turn16=64 条` → `turn17=42 条`（首条是「已省略 24 条较早的对话」），之后每轮都在这个被截断的基底上追加；`--resume` 会丢早期轮次 | `repl.ts runTurn`：`history = result.messages` 与 `store.appendTurn(sessionId, result.messages)` 用的都是「以压缩数组为基底」的结果（`loop.ts` 在 `opts.messages` 后追加），违反 D9「落盘永远是完整历史」 | **medium**：不影响 F1 判定口径（只看「不炸」），但 `--resume` 在长会话后丢历史；且注入提示语「完整历史保存在 .harness/sessions/ 里」在 resume 路径下不成立 | **✅ 已修**：`runTurn` 只取本轮增量拼回全量 `history`（新函数 `mergeTurnDelta`，**+2 条回归**）；落盘恢复完整 |
-| **D2** | H2/H3 | `sandbox:reset` 把 `sandbox/.harness/records/` 一起删了 → **「录一次 → reset 现场 → 回放」的标准流程跑不通**，`--replay` 报「找不到录像文件」 | `package.json` 的 `sandbox:reset` 只排除 `sessions`，没排除 `records` | **medium**：答辩断网演示的标准流程失效；H3 的「reset 后回放验证副作用」无法按文档步骤执行 | **✅ 已修**：`sandbox:reset` 加第二个 `-e sandbox/.harness/records`；**回归待做**：`录 → reset → replay` 应跑通（修复后的手工复测项） |
+| **D2** | H2/H3 | `sandbox:reset` 把 `sandbox/.harness/records/` 一起删了 → **「录一次 → reset 现场 → 回放」的标准流程跑不通**，`--replay` 报「找不到录像文件」 | `package.json` 的 `sandbox:reset` 只排除 `sessions`，没排除 `records` | **medium**：答辩断网演示的标准流程失效；H3 的「reset 后回放验证副作用」无法按文档步骤执行 | **✅ 已修 + 已回归**：`sandbox:reset` 加第二个 `-e sandbox/.harness/records`；`录 → reset → replay` 复测通过（H2/H3，见 §13） |
 
 **修法（diff 级，约 3 行，`runTurn` 内）**
 
@@ -331,7 +336,7 @@ store.appendTurn(sessionId, history);                    // 落盘 = 全量快�
 ```
 
 无压缩时 `forModel === history`（同一引用），`slice` 取增量 → 行为不变；压缩时 `history` 保留全量、落盘完整。
-**修复后要补一条单测**：REPL 层「压缩后 appendTurn 仍是完整快照」（现有 `context.test.ts` 只测纯函数，254 全绿没拦住）。
+**已补回归**：`context.test.ts` +2（`mergeTurnDelta`）——254 全绿时没拦住，正是分层测试必要性的例子（见 §13）。
 
 > 另一个非缺陷：F1 中途出现过一次 `fetch failed`，属 DeepSeek 网关网络抖动（REPL 打印「这一轮失败」后继续可用），与压缩无关。
 
@@ -343,7 +348,7 @@ store.appendTurn(sessionId, history);                    // 落盘 = 全量快�
 ```
 
 `git clean` 支持多个 `-e`；加第二个排除后 dry-run 不再列出 `records/`，实际执行后 sessions 与 records 都保留。
-**修复后回归**：`录一段 → reset → replay` 必须能跑通（并把它写进 `docs/harness/23 §5` 的标准流程）。
+**已回归**：`录一段 → reset → replay` 跑通（H2/H3 复测，见 §13），并已写进 `docs/harness/23 §5` 的标准流程。
 
 ---
 

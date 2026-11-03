@@ -1,5 +1,8 @@
 # 15 · M1 交接摘要（压缩版）
 
+> **历史快照（M1 验收，2026-11-03）**：本文保留当时的叙述、命令与数字（164 条单测等），不随代码更新。
+> 当前状态见 [`29-m4-handoff.md`](29-m4-handoff.md) 与 [`AGENTS.md §2`](../../AGENTS.md)。
+>
 > 把「T1 → M1 验收」这段开发+测试压成一页。要细节看 `docs/00`–`docs/14` 与 commit message；
 > 这一篇只保证：**换个上下文也能立刻接着干**。
 > 冻结标记：`git tag m1-accepted`（= `10cf479`，与当时的 master 同点）。
@@ -26,7 +29,7 @@
 | T5 拦截 | 20 条命令规则（deny/danger/warn）、`--force-with-lease` 改写 | `harness/guard.ts` |
 | T6–T8 CLI | 三类输出块、readline/非 TTY 双后端、raw mode、输入路由、REPL 九命令 | `cli/print.ts` `prompt.ts` `raw.ts` `input-router.ts` `repl.ts` |
 | T9 自动化 | 架构不变量 8 条 + 三剧本 e2e 4 条 | `test/arch.test.ts`、`test/e2e/scenarios.test.ts` |
-| 配套 | `sandbox/` 测试工作区 + `--workspace` + `npm run sandbox:reset` | `sandbox/`、`src/index.ts` |
+| 配套 | `sandbox/` 测试工作区 + `--dir=<path>` + `npm run sandbox:reset` | `sandbox/`、`src/index.ts` |
 
 ---
 
@@ -67,7 +70,7 @@ npm run typecheck        # tsc --noEmit
 npm test                 # 164 tests
 npm run term             # 终端层 6 场景（detectedBy=osc）
 npm run agent -- "<任务>" # 一次性真实模型任务
-npm run dev              # 交互 REPL（--mode= --workspace= --events）
+npm run dev              # 交互 REPL（--mode= --dir= --events）
 npm run sandbox:reset    # 测试区恢复基线（pass 1 / fail 2）
 ```
 

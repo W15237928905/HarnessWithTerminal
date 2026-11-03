@@ -7,22 +7,26 @@
 
 ## 0. 演示前 2 分钟准备
 
+**第 0 步永远是自检**——一条命令确认「还能演」：
+
 ```powershell
 cd E:\HarnessWithTerminal
-npm run sandbox:reset              # 工作区回到基线（mul 的 bug 在位）
-git switch --detach m3-accepted    # 用验收过的版本（M3 演示必须用 m3-accepted）
+npm run check                # typecheck + 260 单测 + term-demo + demo:check；全绿才继续
+npm run demo:check           # 期望 PASS 5/5（无模型，~10s；5 个 marker 见 docs/testing/27）
+```
+
+然后：
+
+```powershell
+npm run sandbox:reset        # 工作区回到基线（mul 的 bug 在位；保留 sessions/records）
+# 需要与验收版本一致时：git switch --detach m4-accepted（T22 收口后打 tag）
+# 没打 tag 之前用当前工作树；别切回 m3-accepted——那个版本还没有 npm run check
 ```
 
 **M2 额外准备**：**不需要**（MCP 用仓库自带的本地 fixture server，无需装依赖、无需联网）。
 
 窗口要求：**Windows Terminal 独立窗口**（不要 VSCode 面板、不要管道），这样 `Ctrl+T` 接管才可用。
-
-先跑一次自检，确认环境没坏：
-
-```powershell
-npm test                     # 256 passed
-npm run term                 # 看到 detectedBy=osc
-```
+单测/终端演示的读法见 [`testing/16`](../testing/16-verification.md)。
 
 ---
 
@@ -82,40 +86,6 @@ npm run dev -- --mode=propose
 
 一句话总结：**delegate 信它、share 看着它、propose 按着它、observe 只是看**。
 
-### 剧本 E：M3 工程能力（1 分钟）—— 记忆 / 回放
-
-**幕 1 · 它记得上一轮（20 秒）**
-
-```powershell
-npm run dev -- --dir=sandbox     # 聊两句，例如「记住：项目代号是 Kestrel」，然后 /quit
-npm run dev -- --dir=sandbox --resume
-# 问「项目代号是什么？」→ 它答 Kestrel
-```
-
-讲：记忆在 `<workspace>/.harness/sessions/`（工作区级、append-only、`sandbox:reset` 不删）；
-恢复的是**对话**，终端是新开的。
-
-**幕 2 · 断网也能演（30 秒）**
-
-```powershell
-npm run dev -- --dir=sandbox --record=demo     # 正常演一段，/quit
-# 断网（或把 .env 挪走）后：
-npm run dev -- --dir=sandbox --replay=demo     # 模型按录像走，bash 仍真跑
-```
-
-讲：录的是 `ProviderEvent`（归一化层），所以**不需要模型、不需要网络**，但终端和工具是真的；
-细节见 `docs/harness/23-record-replay.md`。
-
-**幕 3 · 子代理（可选，20 秒）**
-
-```powershell
-npm run dev -- --subagents
-# 「用 task 工具让子代理数一下 app 下有几个文件，只回结论」
-```
-
-讲：`task` 默认不在工具面（保持「5 个工具」），开启后子代理有**独立上下文 + 独立终端**，
-工具面裁到 `read/write/edit/bash`（不可递归），且**复用同一套 Policy**。
-
 ### 剧本 D：M2 能力扩展（4 分钟）—— skill / MCP / 权限 / env
 
 > M2 的新东西。**不需要联网**：MCP 用仓库自带的本地 fixture server（`scripts/mcp-demo-server.mjs`），
@@ -163,12 +133,49 @@ npm run dev
 讲：`L0 快照`（**默认剔除名字像密钥的变量**）← `L1 profile` ← `L2 显式覆盖`；
 cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量的**存在性**，**不暴露任何值**。
 
+### 剧本 E：M3 工程能力（1 分钟）—— 记忆 / 回放
+
+**幕 1 · 它记得上一轮（20 秒）**
+
+```powershell
+npm run dev -- --dir=sandbox     # 聊两句，例如「记住：项目代号是 Kestrel」，然后 /quit
+npm run dev -- --dir=sandbox --resume
+# 问「项目代号是什么？」→ 它答 Kestrel
+```
+
+讲：记忆在 `<workspace>/.harness/sessions/`（工作区级、append-only、`sandbox:reset` 不删）；
+恢复的是**对话**，终端是新开的。
+
+**幕 2 · 断网也能演（30 秒）**
+
+```powershell
+npm run dev -- --dir=sandbox --record=demo     # 正常演一段，/quit
+# 断网（或把 .env 挪走）后：
+npm run dev -- --dir=sandbox --replay=demo     # 模型按录像走，bash 仍真跑
+```
+
+讲：录的是 `ProviderEvent`（归一化层），所以**不需要模型、不需要网络**，但终端和工具是真的；
+细节见 `docs/harness/23-record-replay.md`。
+
+**幕 3 · 子代理（可选，20 秒）**
+
+```powershell
+npm run dev -- --subagents
+# 「用 task 工具让子代理数一下 app 下有几个文件，只回结论」
+```
+
+讲：`task` 默认不在工具面（保持「5 个工具」），开启后子代理有**独立上下文 + 独立终端**，
+工具面裁到 `read/write/edit/bash`（不可递归），且**复用同一套 Policy**。
+
 ---
 
 ## 2. 其他可跑的命令
 
+> 命令与产物的完整说明在 [`handoff/29 §2`](../handoff/29-m4-handoff.md)；这里只列演示会用到的。
+
 | 命令 | 用途 |
 |---|---|
+| `npm run check` / `npm run demo:check` | 演示前自检（全检 / 5 marker 无模型）；清单见 [`testing/27`](../testing/27-demo-checklist.md) |
 | `npm run term` | 终端层 6 场景演示（无模型，最稳的兜底演示） |
 | `npm run agent -- "<任务>"` | 一次性任务（不进 REPL，适合"跑完就看结果"） |
 | `npm run agent -- --dir=<dir> "<任务>"` | 一次性任务，但在**别的目录**里干活（工作区外的目录也支持） |
@@ -176,7 +183,7 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 | `npm run dev -- --dir=<dir>` | 换工作区（默认 `./sandbox`；`--workspace` 会被 npm 吞，别用） |
 | `npm run dev -- --resume` | 续上次对话（同工作区；记忆在 `.harness/sessions/`） |
 | `npm run dev -- --record=demo` / `--replay=demo` | 录制 / 回放（回放不联网，工具仍真执行） |
-| `npm run dev -- --subagents` | 打开 `task` 工具（`/tools` 变 12 个） |
+| `npm run dev -- --subagents` | 打开 `task` 工具（sandbox 里 `/tools` 变 12 = 5 内置 + 6 MCP + task） |
 
 > `sandbox:reset` **保留** `.harness/sessions/` 与 `.harness/records/`，所以「录 → reset → 回放」的标准流程可用；想清空记忆/录像自己删对应目录。
 
@@ -186,6 +193,7 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 
 | 级别 | 判据 |
 |---|---|
+| 自检 | `npm run check` 全绿；`npm run demo:check` 期望 `PASS 5/5`（marker 清单见 `docs/testing/27`） |
 | 启动 | 首屏出现 `工作区：...\sandbox`、`mode=share(共享)`、`❯` |
 | 干活 | 命令块有 `$ 命令`、输出、`└─ exit N`（不是它自己说的） |
 | 接管 | `Ctrl+T` 后标题变化、可直接敲命令、`Ctrl+]` 恢复 |
@@ -220,13 +228,13 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 ## 5. 一页速查卡
 
 ```
-准备   npm run sandbox:reset → npm test → npm run term
+准备   npm run check（全绿）→ npm run sandbox:reset
 启动   npm run dev [--mode=…] [--dir=] [--events] [--resume|--record=|--replay=|--subagents]
 说话   直接输入中文任务
 接管   Ctrl+T 进入（标题变化）→ 操作 → Ctrl+] 交还
 清行   Ctrl+U（Ctrl+C 是给终端发 SIGINT）
 模式   /mode propose|share|delegate|observe
-终端   /term（* = 当前）、/screen、/run <cmd>
+终端   /term（▶ = 当前、* = 默认）、/screen、/run <cmd>
 技能   /skill（列目录）、/skill <name>（看正文）
 MCP    /mcp（状态）、/mcp restart demo、/mcp stderr demo
 工具面 /tools（内置 + MCP 来源，技能不占名额）

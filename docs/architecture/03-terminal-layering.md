@@ -46,16 +46,24 @@ PTY（复用 node-pty）
 ScreenModel（复用 @xterm/headless）  ← 字节流变屏幕
   ↕
 ┌──────────────────────────────────────────┐
-│  TerminalBroker（自己写）                 │
-│   ├─ OscScanner    解析 OSC 633/133       │
-│   ├─ SessionState  Prompt / Running / Idle │
-│   ├─ FloorControl  持有者 / 租约 / 抢占    │
-│   ├─ CommandGuard  submit 前拦截           │
-│   └─ EventLog      带 seq 的全量事件       │
+│  会话编排（自己写，实际在 src/terminal/）  │
+│   ├─ session.ts    TerminalSession 门面    │
+│   ├─ manager.ts    生命周期（资源集合）     │
+│   ├─ osc.ts        解析 OSC 633/133         │
+│   ├─ state.ts      两级输入检测             │
+│   ├─ floor.ts      持有者 / 租约 / 抢占     │
+│   ├─ events.ts     带 seq 的全量事件        │
+│   └─ env.ts        L0–L2 环境模型           │
 └──────────────────────────────────────────┘
-  ↕ dispatch(Action) / Event
-UI（自己写，Ink 文本渲染）
+  ↕
+cli/（自己写，纯 CLI，无 TUI 框架）
+harness/ 的策略（CommandGuard / 四档模式）经 BeforeSubmit 钩子注入，不放进终端层
 ```
+
+> **实际命名**：v1.0 原图叫 `TerminalBroker`，落地为 `TerminalManager` + `TerminalSession`
+> （见 [05 §2.2](05-project-structure.md)、[08](08-terminal-model.md)）；`CommandGuard` 在 `harness/guard.ts` + `policy.ts`，
+> 通过 `BeforeSubmit` 注入——这正是「机制在终端、策略在 harness」。
+> 原图的 `PromptDetector` 不是一个独立类，两级检测落在 `state.ts`（shell 级 OSC 状态机 + 进程级启发式）。
 
 **分工判据：能买到成熟实现的（VT 解析、平台 PTY 差异、协议注入）一律复用；只有在「人机共享一个会话」这件事上没有任何成熟实现，所以自己写。**
 
@@ -68,8 +76,8 @@ UI（自己写，Ink 文本渲染）
 | PTY | [`node-pty`](https://www.npmjs.com/package/node-pty) 1.1.0 | MIT | `npm i`，**自带 win32-x64 预编译**（已在你这台机器验证） |
 | PTY 备选 | `@homebridge/node-pty-prebuilt-multiarch` 0.15 | MIT | 若某平台缺预编译时替换 |
 | VT 解析 + 缓冲 | [`@xterm/headless`](https://www.npmjs.com/package/@xterm/headless) 6.0.0 | MIT | `new Terminal({cols,rows})` + `term.write(chunk)` |
-| 屏幕快照 | `@xterm/addon-serialize` 0.14 | MIT | 导出纯文本 / HTML，用于「保存现场」 |
-| **shell integration 脚本** | VS Code 内置脚本 | **MIT**（文件头明确写着） | 见 §4.5，可 vendor |
+| 屏幕快照 | `@xterm/addon-serialize` 0.14（**未引入**） | MIT | 快照直接从 buffer 取行文本（`translateToString`）；依赖清单只允许 `node-pty` + `@xterm/headless`（AGENTS §5） |
+| **shell integration 脚本** | VS Code 内置脚本 | **MIT**（文件头明确写着） | 见 §4.5，可 vendor；**实际不 vendor**，运行时用 `code --locate-shell-integration-path` 定位 |
 | 协议规范 | OSC 633（VS Code）/ OSC 133（FinalTerm）/ OSC 1337（iTerm2） | 公开 | 自己写解析（~150 行） |
 
 **已在你机器上确认可用**（不是推测）：
@@ -79,7 +87,7 @@ code --locate-shell-integration-path pwsh
 → c:\Program Files\Microsoft VS Code\...\terminal\common\scripts\shellIntegration.ps1
 ```
 
-本机现有脚本（可直接复制进仓库 `vendor/shell-integration/`）：
+本机现有脚本（v1.0 曾规划复制进仓库 `vendor/shell-integration/`；**实际不 vendor**——`pty.ts` 运行时定位并注入，结果缓存）：
 
 | 文件 | 大小 |
 |---|---|
@@ -166,15 +174,20 @@ type SessionState =
 2. **自己写最小注入**：pwsh 包装 `function prompt {}`；bash 用 `PROMPT_COMMAND` + `DEBUG` trap。约 100–150 行/种 shell，完全自主，论文可写成「自己实现的 shell integration」。
 3. **setUp 在 shell 的 rc 里**，但用户环境不可控，不推荐默认。
 
-**建议**：默认路线 1（vendor，保证 W3–W5 的进度），把路线 2 作为「论文里的参考实现」写一节，时间富余再替换。
-注意 VS Code 脚本里有 `$TERM_PROGRAM == "vscode"` 之类的判断，vendor 后需要改成一个自己的标识（MIT 允许修改，保留声明即可）。
+**建议**：默认路线 1，把路线 2 作为「论文里的参考实现」写一节，时间富余再替换。
+注意 VS Code 脚本里有 `$TERM_PROGRAM == "vscode"` 之类的判断，若 vendor 需改成一个自己的标识（MIT 允许修改，保留声明即可）。
+
+> **实际落地（M1，2026-10-30 验证）**：走的是**路线 1 的变体**——不把脚本复制进仓库，
+> 而是启动时用 `code --locate-shell-integration-path pwsh` 定位 VS Code 安装内的脚本并注入（结果缓存）；
+> `HARNESS_SI=0` 可强制关闭，缺 `code` 或 `cmd.exe` 时自动降级为启发式。见 [AGENTS §3](../../AGENTS.md)、`src/terminal/pty.ts`。
 
 ### 4.6 已在本机验证（2026-10-30）
 
-不是推测，已跑通：
+不是推测，已跑通（**默认就注入 shell integration**；想对比启发式时用 `--no-si`）：
 
 ```powershell
-npm run term -- --si
+npm run term
+npm run term -- --no-si   # 强制启发式，对比两条路径
 ```
 
 输出关键行：
@@ -205,8 +218,8 @@ shell integration 已生效（检测来源为 OSC）
 | Shell 进程 | 复用 | 无可替代 |
 | PTY / ConPTY | 复用 `node-pty` | 平台差异 + 原生绑定，自己写不值 |
 | VT 解析、缓冲、光标、宽字符、alt-screen | 复用 `@xterm/headless` | **20 年坑，自己写必翻车** |
-| 屏幕快照 | 复用 `@xterm/addon-serialize` | — |
-| 渲染到 TUI | 自研（文本层） | 我们不是图形终端，只需把 buffer 变 `string[]` |
+| 屏幕快照 | 自研（读 buffer 行文本） | 不引入 `addon-serialize`（依赖清单固定为 `node-pty` + `@xterm/headless`） |
+| 渲染到 CLI | 自研（文本层） | 我们不是图形终端，只需把 buffer 变 `string[]`；无 TUI 框架（见 04） |
 | shell integration 脚本 | 复用（MIT）+ 可选自研最小版 | 省 2 周 |
 | OSC 633/133 解析 | 自研（~150 行） | 极简，且是后续一切语义的基础 |
 | **会话状态机 / 命令边界** | **自研** | 复用协议，但状态机是我们的 |
@@ -217,23 +230,21 @@ shell integration 已生效（检测来源为 OSC）
 
 ---
 
-## 6. 对 02 计划的增量（模块与工期微调）
+## 6. 对 02 计划的增量（模块与工期微调）→ **已落地，路径以实际为准**
 
-新增一个文件、修改一个文件的职责：
-
-| 文件 | 变化 | 行数 |
+| v1.0 计划文件 | 实际落地 | 说明 |
 |---|---|---|
-| `src/broker/osc.ts` | **新增**：增量 OSC 扫描器（633 + 133），输出 `OscEvent[]` | ~150 |
-| `src/broker/prompt-detect.ts` | 改为**两级检测**：先看 OSC 状态机，无集成时退化为启发式 | ~180（不变） |
-| `src/broker/session-state.ts` | **新增**：`prompt / running / done` 状态机 + 命令边界事件 | ~120 |
-| `vendor/shell-integration/*` | vendor VS Code 脚本（ps1 / bash） | 外部代码，不计入 |
+| `src/broker/osc.ts` | `src/terminal/osc.ts` | 增量 OSC 扫描器（633 + 133 + 1337），输出 `OscEvent[]` ✅ |
+| `src/broker/session-state.ts` | `src/terminal/state.ts` | `prompt / running / done` 状态机 + 命令边界事件 ✅ |
+| `src/broker/prompt-detect.ts` | **并入 `state.ts`** | 进程级启发式（`inferWaitingForInput`）不再单列文件 ✅ |
+| `vendor/shell-integration/*` | **不 vendor** | 运行时定位 VS Code 脚本（见 §4.5） ✅ |
 
-P1（W3–W5）的任务顺序相应调整为：
+P1（W3–W5）实际任务顺序：
 
-1. `pty.ts` + `screen.ts`（已有计划）
-2. **`osc.ts` + `session-state.ts`** ← 新增，且**先于** prompt-detect
-3. `prompt-detect.ts`（进程级启发式）
-4. `term.*` 四工具
+1. `pty.ts` + `screen.ts`
+2. **`osc.ts` + `state.ts`** ← 先于启发式
+3. `state.ts` 内的进程级启发式
+4. **`bash` + `terminal` 两工具**（v1.0 写的 `term.*` 四工具未采用，见 [06](../harness/06-tool-surface.md)）
 
 **这不是加工作量，是减工作量**：有了 OSC，`read({until:'prompt'})` 不必再靠「静默 400ms」猜，多数场景直接等事件。
 

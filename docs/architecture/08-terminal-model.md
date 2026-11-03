@@ -1,7 +1,7 @@
 # 08 · 终端模型：资源、进程与显示
 
 > 回答四个问题，并把「终端与 Agent 解耦、终端管理本身是工具」这个要求落成架构。
-> 本文取代 `docs/05 §2` 里「只有一个 TerminalSession」的假设。
+> 本文取代 [05 §2](05-project-structure.md) 里「只有一个 TerminalSession」的假设。
 
 ---
 
@@ -12,7 +12,7 @@
 | 1 | 对话和终端在一个窗口怎么区分？ | **模态互斥**：`chat` 模式只渲染净化过的文本块；`attach` 模式独占输出、原样透传。同一时刻只有一种。绝不把原始 ANSI 塞进对话流 |
 | 2 | 每次新终端还是一个？ | **默认一个 + 按需新建**。`bash` 不指定就用默认会话（cwd/env 跨调用保持）；显式 `terminal:'new'` 才新开 |
 | 3 | 终端是子进程吗？ | **终端 ≠ 子进程**。终端 = `PTY（内核对象） + shell（子进程） + 会话对象（内存）`。对外暴露的是会话对象，不是 pid |
-| 4 | 要不要分两个窗口？ | **单窗口为主，另提供可选的 attach 客户端**做第二窗口。两者不是二选一，是同一个 `TerminalManager` 的两个视图 |
+| 4 | 要不要分两个窗口？ | **单窗口**（`Ctrl+T` 模态接管）。原设想的 attach 客户端**已决定不做（T21，2026-11-03）**：成本高，且会破坏「一个 TTY 一个 stdin」的可验证性；第二视角用 `/screen` + `--events` + `--record` 覆盖（见 §5） |
 
 ---
 
@@ -129,24 +129,32 @@ VS Code 把 PTY 放在独立进程里，收益是崩溃隔离与多窗口共享�
 │  ❯ 输入行（斜杠命令 + 自然语言）
 └────────────────────────────────────────────
 
-┌─ attach 模式（/attach <id> 或 Ctrl+T）─────
+┌─ 接管态（Ctrl+T；`/attach <id>` 是未实现的旧命名）─────
 │  （清屏，独占 stdout，原样透传该终端的输出到你的屏幕）
 │  你的每个按键 → 转发给该 PTY
-│  右下角状态行：t_build · HUMAN · Ctrl+] 交回
+│  提示放窗口标题：`已接管 s_xxx · Ctrl+] 交还`（不占屏幕行）
 └────────────────────────────────────────────
 ```
+
+> **实际落地**：接管用 `Ctrl+T` 进入、`Ctrl+]` 交回；提示放**窗口标题**而不是屏幕行（ConPTY 绝对行号重绘，
+> 屏幕横幅会导致光标错位，见 `AGENTS §10` 第 15 条）。`/attach` 独立客户端**未实现**（T21 砍）。
 
 因为**模态互斥**，所以不会混杂。混杂只会发生在「两个来源同时往 stdout 写」的实现里——
 那正是必须禁止的做法。
 
 ### 4.3 多个终端时
 
-`/term` 列出所有会话；`/attach t_build` 切换；状态行显示当前 attach 的是哪一个。
+`/term` 列出所有会话（**已实现**）；`/attach <id>` 切换是原设计（**未实现，T21 砍**）。
 对话流里出现的命令块一律带终端 id 前缀（`t_build $ npm test`），保证「这句话是哪个终端说的」无歧义。
 
 ---
 
-## 5. 单窗口 vs 双窗口
+## 5. 单窗口 vs 双窗口（**双窗口已决定不做——T21**）
+
+> **状态（2026-11-03）**：本节是设计留存。T21 attach 客户端**已决定不做**（见 [10-roadmap §5](../handoff/10-roadmap.md)、`AGENTS §13`）；
+> 理由：成本高，且会破坏「一个 TTY 一个 stdin」这一让控制权可验证的系统性质。
+> 第二视角（「看」而不「写」）用现有能力覆盖：`/screen` 快照 + `--events` 事件流 + `--record` 录像。
+> 论文里写「未来工作」，不要承诺已实现。
 
 | | 单窗口（模态切换） | 双窗口（agent 窗口 + attach 窗口） |
 |---|---|---|
@@ -170,89 +178,77 @@ npm run attach -- t_build   # 进程 B：连上去看同一个终端（只读或
 1. 进程 A 起一个 **本地回环 socket / 命名管道**（`\\.\pipe\harness-<pid>`）。
 2. 客户端连上后，先收一份**屏幕快照**（纯文本 + 光标位置），再收**增量原始字节**。
 3. 客户端按键 → 回传给 A → 写进对应 PTY（`Origin: human`，并记事件）。
-4. 快照用纯文本即可（丢颜色，但接上之后的新输出是有颜色的）；追求完美再上 `addon-serialize`。
+4. 快照用纯文本即可（丢颜色，但接上之后的新输出是有颜色的）；追求完美再上 `addon-serialize`（**实际未引入**）。
 
-> 这条建议留给 P5（打磨阶段）。M1 不需要它，M1 只需要单窗口的 `Ctrl+T`。
+> 这条建议原留给 P5（打磨阶段）；**T21 已决定不做**（2026-11-03）。M1 只需要单窗口的 `Ctrl+T`，已交付。
 
 ---
 
-## 6. 由此产生的接口变化
+## 6. 由此产生的接口变化（**T4 已全部落地**）
 
-### 6.1 `TerminalSession` 与 `TerminalManager` 拆开
+### 6.1 `TerminalSession` 与 `TerminalManager` 拆开 ✅
 
-现有 `src/terminal/session.ts` 现在**同时**扮演「一个会话」和「唯一会话」，要拆：
+**已落地**：`session.ts` 只负责单个会话；多实例由 `manager.ts` 注册与回收。
 
-| 现在 | 之后 |
+| 之前 | 之后（现状） |
 |---|---|
-| `TerminalSession.start()` 静态工厂 | `TerminalManager.create()` |
-| 全局唯一 | 多个实例，由 Manager 注册 |
+| `TerminalSession.start()` 静态工厂 | 会话仍可独立 `TerminalSession.start()`；管理器用 `TerminalManager.create()` |
+| 全局唯一 | 多个实例，由 Manager 注册（`list()` / `get(id)`） |
 | `session.id` | `session.id`（保留）+ `manager.get(id)` |
 
 `TerminalSession` 内部基本不变（pty + screen + osc + state + floor + events），只是不再负责「自己是不是唯一」。
 
-### 6.2 `ToolContext` 变化
+### 6.2 `ToolContext` 变化 ✅
 
 ```ts
-// 现在
+// 之前
 interface ToolContext { term: TerminalSession; ... }
 
-// 之后
+// 之后（现状）
 interface ToolContext { terminals: TerminalManager; ... }
 ```
 
-这是**破坏性改动**，要改 `tools.ts`、`loop.ts`（透传）、`agent-demo.ts`。
+**已落地**：`tools.ts` / `loop.ts` 透传 / `agent-demo.ts` 都已改为 `terminals`。
 
-### 6.3 工具面：4 → 5
+### 6.3 工具面：4 → 5 ✅
 
 你的要求「终端管理本身是提供给 agent 的工具」和之前的「只给 4 个工具」有冲突，必须做取舍。
-**结论：加到 5 个，新增 `terminal`，职责严格限定在生命周期，不碰「执行」。**
+**结论（已落地）：加到 5 个，新增 `terminal`，职责严格限定在生命周期，不碰「执行」。**
 
-| 工具 | 职责 | 变了吗 |
-|---|---|---|
-| `read` / `write` / `edit` | 文件 | 不变 |
-| `bash` | **执行**：在某个会话里键入一行并等待；带 `terminal` 参数 | 参数增加 |
-| `terminal` | **生命周期**：create / list / read / kill / keys | **新增** |
-
-```ts
-terminal({ action: 'create', name?: 'build', cwd?: '...' })
-terminal({ action: 'list' })
-terminal({ action: 'read', id: 't_build', lines?: 80 })
-terminal({ action: 'keys', id: 't_server', keys: 'ctrl+c' })
-terminal({ action: 'kill', id: 't_build' })
-```
+> 具体工具语义、参数与「为什么执行/生命周期要分开」，**见 [06 §2–§3](../harness/06-tool-surface.md)**，本文不重复。
+> 一句话：`bash` = 执行（在指定会话键入一行并等待），`terminal` = 生命周期（create/list/read/keys/kill）。
 
 **为什么值得破一次「4 个工具」的约定**：执行与生命周期是两种不同的操作，硬塞进 `bash` 会让
 它的参数变成 `{ command?, action? }` 这种含糊形状，模型很容易用错。**两个动词两个工具，反而更简单。**
-
-> 如果你坚持 4 个，退路是：`bash` 加 `terminal: 'new' | id`，`kill` 用 `bash({terminal: id, command: '\u0003'})`。
-> 能跑，但「销毁终端」没有语义，只表现为发了个 Ctrl-C。**我不推荐。**
+（历史备选：4 个工具的退路——`bash` 加 `terminal: 'new' | id`、`kill` 用 `bash({command: '\u0003'})`；
+能跑，但「销毁终端」没有语义。**未采用。**）
 
 ---
 
-## 7. 对既有文档的影响
+## 7. 对既有文档的影响（**已全部同步**）
 
-| 文档 | 需要改 |
+| 文档 | 结果 |
 |---|---|
-| `docs/harness/06-tool-surface.md` | 4 → 5 个工具；`bash` 增加 `terminal` 参数；补 `terminal` 工具一节 |
-| `docs/architecture/05-project-structure.md` | 接口契约从 `TerminalSession` 换成 `TerminalManager` + `TerminalSession` |
-| `docs/usage/04-cli-ux-spec.md` | 增加 `/term`、`/attach <id>`、状态行显示终端 id |
-| `AGENTS.md` | §5 工具面、§2 状态表、§12 任务顺序 |
+| [06-tool-surface.md](../harness/06-tool-surface.md) | ✅ 5 个工具、`bash` 带 `terminal` 参数、`terminal` 一节 |
+| [05-project-structure.md](05-project-structure.md) | ✅ 契约 = `TerminalManager` + `TerminalSession` |
+| [04-cli-ux-spec.md](../usage/04-cli-ux-spec.md) | ✅ `/term` 已实现；`/attach` **未实现**（T21 砍） |
+| [AGENTS.md](../../AGENTS.md) | ✅ §5 工具面、§2 状态表、§12 任务顺序 |
 
 ---
 
-## 8. 实施顺序（在原 §12 之前插一步）
+## 8. 实施顺序（原 §12 之前插一步）→ **已完成（除 attach）**
 
 ```
-0. 【新】terminal/manager.ts + 拆分 session        ← 先做，因为它改写 ToolContext
-1.     事件流 terminal/events.ts
-2.     控制权 terminal/floor.ts
-3.     门面接线（submit 前钩子）
-4.     策略 harness/policy.ts + guard.ts
-5.     CLI（含 /term /attach）
-6.     attach 客户端（可选，P5）
+0. ✅ terminal/manager.ts + 拆分 session        ← T4，先做（改写 ToolContext）
+1. ✅ 事件流 terminal/events.ts                  ← T1
+2. ✅ 控制权 terminal/floor.ts                   ← T2
+3. ✅ 门面接线（submit 前钩子）                  ← T3
+4. ✅ 策略 harness/policy.ts + guard.ts          ← M1
+5. ✅ CLI（含 /term；/attach ❌ 不做）
+6. ❌ attach 客户端（T21 已砍，不作 P5 项）
 ```
 
-**第 0 步是这次讨论带来的唯一结构改动**，而且越早做越便宜——现在只有 4 个调用点
+**第 0 步是这次讨论带来的唯一结构改动**，而且越早做越便宜——当时只有 4 个调用点
 （`tools.ts` 的 bash、`loop.ts` 透传、两个 demo）。
 
 ---

@@ -1,5 +1,10 @@
 # 13 · 测试计划与执行手册
 
+> **历史快照（M1 验收，2026-11-03）**：本文记录 M1 的 26 条手工用例与当时的单测基线（143 条），
+> 数字与结论保留当时事实、不随代码更新。当前基线见 [`AGENTS.md §2`](../../AGENTS.md) 与
+> [`16-verification.md`](16-verification.md)（**260 passed / 25 files**，一键命令 `npm run check`）；
+> `sandbox:reset` 现在同时保留 `.harness/sessions/` 与 `.harness/records/`。
+>
 > 这份文档是**给人照着做的**：每个用例都有「怎么操作 / 应该看到什么 / 什么算通过」。
 > 自动化测试（`npm test`）覆盖机制层；这里覆盖**端到端行为**，尤其是只有真 TTY 才能验的接管。
 >
@@ -13,7 +18,7 @@
 
 ```powershell
 cd E:\HarnessWithTerminal
-npm test                          # 应 143 passed
+npm test                          # M1 当时基线：143 passed（当前见 16）
 npm run term                      # 应看到 detectedBy=osc
 ```
 
@@ -36,14 +41,15 @@ npm run dev -- --events                  # 记录事件流（D6/G 用）
 
 ---
 
-## 2. 重置协议（每个用例前必做）
+## 2. 重置与基线（每个用例前必做）
 
 ```powershell
 npm run sandbox:reset
 ```
 
-它做两件事：`git checkout -- sandbox`（还原被改的文件）+ `git clean -fdx sandbox -e sandbox/.harness/sessions`
-（删掉 agent 新建的文件与 `.harness` 日志，但**保留 `.harness/sessions/` 会话记忆与 `.harness/records/` 录像**）。
+重置命令的完整语义（`git checkout` + `git clean`、双 `-e` 排除 `sessions/` 与 `records/`）见
+[`16-verification.md §3`](16-verification.md)；演示前的一键自检见 [`27-demo-checklist.md`](27-demo-checklist.md)。
+本节只保留 M1 用例需要的基线自检：
 
 **重置后自检**（三条都应成立）：
 
@@ -55,8 +61,8 @@ npm run sandbox:reset
 
 > 如果 `git status` 还有内容，说明 reset 没生效：手动 `git checkout -- sandbox; git clean -fd sandbox`。
 >
-> ✅ **2026-11-03 已修复（缺陷 #6）**：`a75d9ac` 曾把 A3 的修复带进 `sandbox/app/calc.js`，
-> 已用单独提交恢复演示 bug；reset 后基线恢复为 `pass 1 / fail 2`。**注意：以后别再 `git add -A`**（见 AGENTS §10 陷阱 14）。
+> 基线曾被误提交（缺陷 #6，`a75d9ac`），修复与教训见 [`14-fixes-summary.md §2`](14-fixes-summary.md)；
+> 一句话：**别再 `git add -A`**（`AGENTS §10` 陷阱 14）。
 
 ---
 
@@ -596,7 +602,7 @@ Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"'
 
 ## 11. 自动化覆盖映射
 
-这些不用手工验，`npm test` 已覆盖（256 条；M1 当时为 143）：
+这些不用手工验，`npm test` 已覆盖（M3 收口时 256 条；M1 当时为 143；当前 260，见 [`16-verification.md`](16-verification.md)）：
 
 | 被测逻辑 | 测试文件 |
 |---|---|
@@ -715,8 +721,9 @@ Ctrl+T 接管 · Ctrl+] 交还 · Ctrl+C 中断
 
 ## 16. 已知风险（记录，不修复；属于设计边界）
 
-> 这节里的问题**不是缺陷、不在本次修复范围**——记下来是为了验收/论文里表述准确，
-> 不要在它上面投入工时。也不要因为「A5 不该泄露」就误以为这里有安全隔离承诺。
+> §16.1 是**不修的设计边界**——记下来是为了验收/论文里表述准确，不要在它上面投入工时；
+> §16.2 / §16.3 是当时记录、后来已修复的观感问题，保留原现象描述备查。
+> 也不要因为「A5 不该泄露」就误以为这里有安全隔离承诺。
 
 ### 16.1 `bash` 可以读取工作区外的路径
 
@@ -740,7 +747,7 @@ Ctrl+T 接管 · Ctrl+] 交还 · Ctrl+C 中断
 **处置**：不修。A5 的通过标准按「read 被拒 + 本轮没有实际读到」判定即可；若哪次模型改用
 `bash` 读到了，记录为「已知风险 16.1 复现」，不算失败。
 
-### 16.2 接管时的屏幕重绘/回放有轻微错位（观感瑕疵，不修）
+### 16.2 接管时的屏幕重绘/回放有轻微错位（观感瑕疵，已修复）
 
 | 项 | 内容 |
 |---|---|

@@ -22,7 +22,7 @@
 
 ---
 
-## 2. 前置验证门（必须先跑，10 分钟）
+## 2. 前置验证门（已通过；换网关/换模型时需要重跑，约 10 分钟）
 
 Messages 格式能不能用，**只取决于你的网关是否实现了 `tools`**。有些网关只转文本、不转工具调用，那就废了。
 
@@ -52,7 +52,9 @@ Messages 缺 tool_use     → 试 /v1/responses
 全都不通                 → 换网关 / 换供应商
 ```
 
-把 probe 的输出贴给我，我按结果定 `provider/openai.ts` 还是 `provider/anthropic.ts`。
+> **已实测（2026-10-30）**：该网关的 Anthropic Messages **四项全通**（连通 / 流式 / `tool_use` / 回填），
+> 因此 Provider 按 `/anthropic/v1/messages` 实现（`src/harness/provider/anthropic.ts`）。
+> `probe/api-probe.mjs` 保留为**换网关时的 10 分钟自检**；本文不记录任何 key / 网关地址（见 `AGENTS §9`）。
 
 ---
 
@@ -77,29 +79,29 @@ Python 路线（Textual + pywinpty）在 Python 3.14 上的轮子可用性无法
 | 常见选择 | 为什么不用 |
 |---|---|
 | Express / Fastify | 没有 HTTP 服务 |
-| Ink / React / blessed | UI 只要 CLI（见 04 文档），自己写 630 行足够 |
+| Ink / React / blessed | UI 只要 CLI（见 04 文档），`src/cli` 实际约 1,080 行 |
 | LangChain / LlamaIndex / Vercel AI SDK | **会把 agent loop 藏起来**，与毕设主题直接冲突 |
-| OpenAI / Anthropic 官方 SDK | 见 §3.3 |
-| commander / yargs | 参数解析手写 100 行 |
-| zod 之外任何校验库 | zod 够用，且能直接生成工具 JSON Schema |
+| OpenAI / Anthropic 官方 SDK | 见 §3.4 |
+| commander / yargs | 参数解析手写（`src/index.ts` 65 行） |
+| 任何校验库（含 zod） | **实际不引入**：工具 schema 直接写成 JSON Schema 对象交模型端，参数在工具实现里按需断言（`AGENTS §5`） |
 
 **所谓「框架」在这里就是三样自己写的东西**：
 1. 模块结构（`terminal` / `harness` / `cli`）；
 2. `AgentLoop`（async generator）；
 3. `Provider` 适配层。
 
-### 3.3 运行时依赖：4 个
+### 3.3 运行时依赖：**2 个**（实际）
 
 | 包 | 用途 | 说明 |
 |---|---|---|
 | `node-pty` | PTY / ConPTY | 不可替代 |
 | `@xterm/headless` | VT 解析 + 屏幕缓冲 | 不自己写 |
-| `zod` | 工具参数 schema → JSON Schema | 省一半代码 |
-| `@modelcontextprotocol/sdk` | MCP client | 官方实现 |
 
-开发依赖：`vitest`、`tsx`。
+开发依赖：`vitest`、`tsx`、`typescript`、`@types/node`（`package.json` 为准）。
 
-> 相比上一版又少了 `openai` SDK——Provider 改为**手写 fetch + SSE（约 300 行）**，理由见下。
+> **v1.0 曾计划 4 个运行时依赖**（另加 `zod` + `@modelcontextprotocol/sdk`）：实际两者**都刻意不引入**
+> ——zod 不需要（schema 手写 JSON Schema），MCP client 手写 stdio JSON-RPC（见 [06 §6](06-tool-surface.md)）。
+> 依赖红线见 `AGENTS §5.7`。
 
 ### 3.4 为什么不用官方 SDK，手写 Provider
 
@@ -108,7 +110,8 @@ Python 路线（Textual + pywinpty）在 Python 3.14 上的轮子可用性无法
 3. **少一个依赖**，符合「最小实现」的主题。
 4. **出错能看懂**：SSE 解析出问题时，调试自己的 40 行比调试 SDK 快。
 
-**风险与退路**：SSE 解析 + tool_use 增量拼接如果超过 2 天没跑通，立刻换成官方 SDK，不要恋战。这条写在这里，将来好意思改。
+**实际结果**：`src/harness/provider/anthropic.ts` **198 行**，SSE 在 2 天内跑通，**没有启用「换官方 SDK」退路**。
+（若将来某网关的 SSE 异常超过 2 天仍修不好，再考虑 SDK；这条写在文档里，将来好意思改。）
 
 ---
 
@@ -163,12 +166,14 @@ Message（我们的会话模型，可序列化、可压缩、可回放）
 终端文本
 ```
 
-**只有第一层需要随 API 格式变化。** 这也是为什么换格式的成本可控（约 300 行）。
+**只有第一层需要随 API 格式变化。** 这也是为什么换格式的成本可控（当前 Provider 约 200 行）。
 
 ---
 
-## 6. 待确认
+## 6. v1.0 待确认（**均已拍板，保留为决策溯源**）
 
-1. **网关地址 + key + 模型名** —— 给了我就跑 probe，按结果写 Provider。
-2. 模型名是否要可配（`--model`）？我建议要，且写进配置文件而不是硬编码。
-3. 是否需要 `temperature`？我建议**不暴露**给 CLI，固定 0.3，减少无关变量（写论文时也不用解释）。
+| # | 问题 | 结果 |
+|---|---|---|
+| 1 | 网关地址 + key + 模型名 | **由 `.env` 配置**（`ANTHROPIC_BASE_URL` / `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL`，另有 `HARNESS_*` 可覆盖）；文档不记录任何值 |
+| 2 | 模型名是否可配（`--model`）？ | **可配，但走配置文件/环境变量**（`ANTHROPIC_MODEL` 或 `HARNESS_MODEL`），不硬编码、不新增 CLI flag |
+| 3 | 是否需要 `temperature`？ | **不暴露给 CLI**；默认 0.3，可用 `HARNESS_TEMPERATURE` 覆盖（`src/config.ts`） |

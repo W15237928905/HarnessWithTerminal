@@ -1,5 +1,9 @@
 # 19 · M2 开工文档（能力扩展：Skill / MCP / 注册表 / env）
 
+> **历史快照（M2 开工契约，2026-11-03）**：本文保留当时的契约、决策与验收标准，不随代码更新。
+> M2 已完成并冻结为 `m2-accepted`；当前状态见 [`29-m4-handoff.md`](29-m4-handoff.md) 与
+> [`AGENTS.md §2`](../../AGENTS.md)。
+>
 > **地位**：M2 的**开工契约**。`docs/handoff/10-roadmap.md §3` 只给排期，本文给执行细则。
 > 两者冲突时**以本文为准**；本文改动必须在 §12 记一笔。
 >
@@ -373,7 +377,7 @@ setup  = 创建后等 prompt → submit 一次 → 失败要把原因带回来�
 ## 9. 验收证据（交给用户/答辩的三条）
 
 1. **Skill**：说「跑一下测试」→ 轨迹含 `read ..../SKILL.md` → 按步骤执行；`/skill` 列出 3 个。
-2. **MCP**：`/mcp` → `demo: connected, 3 tools` → 让它列目录 → `mcp__demo__list_dir` 返回结果。
+2. **MCP**：`/mcp` → `demo: connected, 6 tools`（fixture 实际工具数）→ 让它列目录 → `mcp__demo__list_dir` 返回结果。
 3. **权限**：`delegate` 模式下让它 `mcp__demo__write_file`（在 `ask` 名单）→ **被拦**，输出含 `reason`。
 
 **DoD 命令**

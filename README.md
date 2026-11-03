@@ -16,6 +16,10 @@
                 真实 Shell / OS
 ```
 
+**当前基线**：M1 已冻结、M2–M3 已验收（tag `m1-accepted` / `m2-accepted` / `m3-accepted`）；M4 交付层 T18–T20 已完成
+（260 单测 / 25 文件），T21 attach 已砍，T22 文档收口中，**`m4-accepted` 尚未打**。
+详见 [AGENTS.md](AGENTS.md) §12 与 [docs/handoff/29-m4-handoff.md](docs/handoff/29-m4-handoff.md)。
+
 ## 快速开始
 
 ```bash
@@ -29,13 +33,17 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 260 个单元测试（无需模型、无需网络）
+npm test                        # 260 个单元测试 / 25 个测试文件（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
 npm run dev                      # 交互式 REPL（工作区默认 ./sandbox，Ctrl+T 接管终端）
 npm run dev -- --resume           # M3：续对话；也支持 --record=x / --replay=x / --subagents（工作区用 --dir=）
-npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复
+npm run check                    # M4 一键全检：typecheck + 单测 + term-demo + demo:check（无模型）
+npm run demo:check               # M4 演示自检：5 个 marker，无模型，约 10s
+npm run metrics                  # M4 离线指标：解析 .harness/ 出 CSV（无模型）
+npm run eval                     # M4 案例走查：3 任务 × 4 模式 = 12 组（需要模型）
+npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（保留 sessions/records）
 ```
 
 `npm run term` 会输出 `detectedBy=osc`，说明命令边界与退出码来自 OSC 633 事件
@@ -43,35 +51,13 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复
 
 ## 目录结构
 
-```
-src/
-├── terminal/          交互终端工具（不依赖 LLM，Part 2）
-│   ├── pty.ts         node-pty 封装（全项目唯一允许创建 PTY 的地方）
-│   ├── screen.ts      @xterm/headless → 可读/可 diff 的屏幕
-│   ├── osc.ts         OSC 633 / 133 / 1337 增量扫描器
-│   ├── state.ts       会话状态机 + 两级「是否在等输入」
-│   ├── session.ts     TerminalSession（单个会话）
-│   ├── manager.ts     TerminalManager（多终端生命周期：create/list/kill）
-│   ├── env.ts         L0–L2 环境模型（profile / setup / 指纹）
-│   ├── types.ts       公共类型
-│   └── index.ts       唯一对外出口
-├── harness/           Agent Harness（Part 1）
-│   ├── loop.ts        AgentLoop（async generator）
-│   ├── tools.ts       五个工具：read / write / edit / bash / terminal
-│   ├── store.ts       会话记忆（--resume）
-│   ├── context.ts     上下文压缩 + mergeTurnDelta
-│   ├── subagent.ts    task 子代理（--subagents）
-│   └── provider/      Anthropic 适配（手写 fetch + SSE）+ recorder（录制回放）
-└── config.ts          .env 加载 + 密钥脱敏
+单包三分：`src/terminal/`（交互终端，**不依赖 LLM**，Part 2）、`src/harness/`（Agent Harness，Part 1）、
+`src/cli/`（交互层，唯一读 stdin 的地方）；另有 `scripts/`（演示 / 检查 / 指标 / 走查）、`test/`、
+`sandbox/`（agent 的测试工作区，可改坏再 reset）、`probe/`。
 
-scripts/
-├── term-demo.ts       终端层可行性演示
-├── agent-demo.ts      端到端演示（真实模型 + 共享 PTY）
-└── mcp-demo-server.mjs  本地 MCP fixture（演示 + 测试）
-
-probe/
-└── api-probe.mjs      API 兼容性探针（零依赖）
-```
+每个文件的职责与完整目录树见 [AGENTS.md](AGENTS.md) §6；两部分边界、接口契约与依赖规则见
+[05 项目结构](docs/architecture/05-project-structure.md)；工具面为何是 5 个见
+[06 工具面设计](docs/harness/06-tool-surface.md)。
 
 ## 当前进度
 
@@ -83,7 +69,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 260 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 19 + M4 4 + 其它） | ✅ |
+| 单元测试 **260 个 / 25 个文件**（架构 / e2e / 安全回归 / 各模块纯逻辑） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -104,28 +90,31 @@ probe/
 | **M3（最小版）**：会话记忆 `--resume`、上下文压缩、`task` 子代理、录制回放 `--record/--replay` | ✅ |
 | **M3 验收：9 个手工用例全过**（过程中修 2 个集成缺陷 D1/D2，`docs/testing/24`） | ✅ |
 | **M4 T18/T19/T20**：一键检查 `npm run check`、离线指标 CSV（`npm run metrics`）、12 组案例走查（`npm run eval`） | ✅ |
+| **M4 T21**：attach 客户端 | ❌ 已决定不做（成本高且破坏「一个 TTY 一个 stdin」的可验证性） |
+| **M4 T22**：文档收口 | 🔄 进行中；`m4-accepted` 尚未打 |
 | 自动化 e2e + 架构测试（T9） | ✅ |
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
 | **能力注册表**（内置 + MCP 单一组装；MCP `ask` 名单走同一确认通道；`/tools` 看来源） | ✅ |
 
-## 已知平台坑
+## 已知限制
 
-1. **npm 11 拦截 install scripts**：新克隆后必须 `npm approve-scripts node-pty` 与
-   `npm approve-scripts esbuild`，否则原生绑定缺失、`tsx`/`vitest` 起不来。
-2. **`pty.kill()` 的 ConPTY 噪音**：退出时 `conpty_console_list_agent` 可能抛
-   `AttachConsole failed`，`pty.ts` 已 try/catch。
-3. **`@xterm/headless` 只有 CJS 构建**：Node ESM 里 `import { Terminal }` 会报
-   "does not provide an export named 'Terminal'"，所以 `screen.ts` 用 `createRequire` 取。
-4. **`cmd.exe` 没有 shell integration**：自动降级到启发式（`detectedBy=heuristic`），功能不减，只慢。
-5. **PowerShell 的 OSC 633;D 只上报 0/1**（成功/失败），不是原生命令的精确退出码
-   （`cmd /c exit 7` 会报 1）。判断「跑没跑挂」够用；要精确码需额外一次
-   `bash("$LASTEXITCODE")`。这是 VS Code shell integration 脚本的行为，不是我们的 bug。
-6. **`-NoExit -Command ". <脚本>"` 会多花约 1 秒启动**（定位脚本要跑一次 `code`）。
-   可用 `HARNESS_SI=0` 关闭注入。
-7. **M3 的几处「刻意」限制**：记忆按**工作区**隔离（换 `--dir` 就换一份记忆）；
-   压缩对屏幕**不可见**（只影响喂给模型的那份）；`--replay` 只替换模型，**工具仍真执行**
-   （录像里的写文件/删文件会真的发生，回放前先 reset）；子代理单层、串行、只回结论。
+**范围 / 产品限制**（写论文「局限」时直接用，完整清单见
+[29 M4 交接 §5](docs/handoff/29-m4-handoff.md)）：
+
+1. **四档模式只约束终端提交**（`session.submit`），不约束 `read/write/edit/terminal/MCP` 工具面——
+   `observe` 模式下仍可用工具改文件。工具级权限 M4 明确不做；若将来做，方向是**声明层过滤工具列表**
+   （模型看不到 = 访问不到），见 [28 工具供给 §7](docs/harness/28-tool-pipeline.md)。
+2. `terminal create` 的 `cwd` 未做工作区校验（可在工作区外起 shell）；`resolveInside` 是字符串校验，
+   不解析 symlink / junction。
+3. 记忆按**工作区**隔离（换 `--dir=` 就换一份记忆）；压缩只影响喂给模型的那份，对屏幕不可见。
+4. `--replay` 只替换模型，**工具仍真执行**（录像里的写/删会真的发生，回放前先 `npm run sandbox:reset`）；
+   子代理单层、串行、只回结论。
+5. attach 客户端已砍（T21）；第二视角用 `/screen` + `--events` + `--record` 覆盖。
+
+**平台坑**（21 条完整清单与处理方式见 [AGENTS.md](AGENTS.md) §10）：npm 11 拦截 install scripts、
+ConPTY 退出噪音、`@xterm/headless` 只有 CJS 构建、PowerShell 的 OSC 633;D 只报 0/1、
+shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自动降级启发式，功能不减只慢）。
 
 ## 文档
 
@@ -148,7 +137,7 @@ probe/
 - [13 测试计划（26 个端到端用例）](docs/testing/13-test-plan.md)
 - [14 测试期间缺陷与修复总结](docs/testing/14-fixes-summary.md)
 - [15 M1 压缩交接](docs/handoff/15-m1-handoff.md)
-- [16 验证命令说明（测试三条）](docs/testing/16-verification.md)
+- [16 验证命令说明（一键 + 三条基础）](docs/testing/16-verification.md)
 - [17 演示手册（runbook）](docs/demo/17-runbook.md)
 - [18 M1 之前的完整上下文（还原版）](docs/handoff/18-pre-m1-context.md)
 - [19 M2 开工文档（Skill / MCP / 注册表 / env）](docs/handoff/19-m2-kickoff.md)
@@ -161,5 +150,5 @@ probe/
 - [26 M4 开工文档（交付层）](docs/handoff/26-m4-kickoff.md)
 - [27 演示自检清单](docs/testing/27-demo-checklist.md)
 - [28 工具供给与工具管控](docs/harness/28-tool-pipeline.md)
-- [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
+- [29 M4 交接摘要（一页）](docs/handoff/29-m4-handoff.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)

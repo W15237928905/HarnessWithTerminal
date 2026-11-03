@@ -5,7 +5,7 @@
 > 2. **「为什么四档模式管不住 `write/edit`？工具层面的权限呢？」**（§6–§7，含人类协作者定的方向）
 >
 > 相关：工具面取舍见 `docs/harness/06-tool-surface.md`；MCP 细节见 `docs/harness/07`；
-> 现状矩阵与实测见 `docs/eval-cases.md §4.6`。
+> 12 组走查的实测证据见 `docs/eval-cases.md §4`（第 6 条）与 §5。
 
 ---
 
@@ -54,7 +54,7 @@ loop.ts:69    provider.stream({ system, messages, tools: specs })
                      ▼  模型返回 tool_use { id, name, input }
 loop.ts:103   const def = findTool(call.name, tools)    ← 本地按名字找 ToolDef
 loop.ts:109   const result = await def.run(input, ctx)  ← 执行；ctx = {cwd, terminals, logDir}
-loop.ts:116   messages 追加 { role:'user', content:[{ type:'tool_result', tool_use_id:id, content }] }
+loop.ts:123   messages 追加 { role:'user', content:[{ type:'tool_result', tool_use_id:id, content }] }
                      └──────────────► 下一轮（直到 stop=end_turn 或 maxTurns）
 ```
 
@@ -78,7 +78,7 @@ loop.ts:116   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 **为什么 Skill 不做成工具**：技能的本质是「文档 + 脚本 + 资源」，用 `read`/`bash` 就能用；
 做成工具会让工具面随技能数量膨胀（见 `docs/harness/06` 的取舍）。
 
-**为什么 `task` 默认不注册**：保持「固定 5 个工具」这条主线不被稀释（`AGENTS §5.5`）。
+**为什么 `task` 默认不注册**：保持「固定 5 个工具」这条主线不被稀释（`AGENTS §5` 第 5 条）。
 
 ---
 
@@ -113,16 +113,21 @@ loop.ts:116   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 
 | 工具 | delegate | share | propose | observe | 实际把关的层 |
 |---|---|---|---|---|---|
-| `bash` | ✅（deny/danger 拦） | ✅（danger 问人） | ⛔（预填提案） | ⛔ | floor + 模式 + guard |
+| `bash` | ✅（deny/danger 直接拦） | ✅（danger 问人） | ⛔（预填提案） | ⛔ | floor + 模式 + guard |
 | `read` | ✅ | ✅ | ✅ | ✅ | 仅路径边界（`resolveInside`，tools.ts:43） |
 | `write` / `edit` | ✅ | ✅ | ✅ | ✅ | **仅路径边界** |
 | `terminal`（create/list/read/keys/kill） | ✅ | ✅ | ✅ | ✅ | **无**（`create` 的 `cwd` 未做工作区校验） |
 | MCP `write_file`（ask 名单） | ⛔ | 问人 | ⛔ | ⛔ | registry + `confirmTool` |
 | MCP 其它工具 | ✅ | ✅ | ✅ | ✅ | 仅 server 自己的路径校验 |
-| `task` 子代理 | 子代理的 `bash` **同一 Policy**；其 `read/write/edit` 与主 agent 同缺口 | | | | |
+| `task` 子代理 | — | — | — | — | 子代理的 `bash` **同一 Policy**；其 `read/write/edit` 与主 agent 同缺口 |
 
-**结论**：模式控制的是**终端提交权（能否按回车执行命令）**，不是「能否改工作区」。
-实测证据（observe 下 `edit` 生效、bash 被拦）在 `docs/eval-cases.md §4.6`。
+**结论（一句话）**：**四档模式只管 `bash` 的终端提交权（能否按回车执行命令）；
+`read` / `write` / `edit` / `terminal` / MCP 工具构成的是另一层面——工具面，不受模式约束。**
+
+- `observe` / `propose` 下 agent 仍然能改文件（`edit` 生效）——这不是 bug，是这条语义边界；
+- 实测证据：`observe` 下 `edit` 生效而 `bash` 被拦，`tool-loop` 任务四档全部完成——
+  数据在 `docs/eval-cases.md §3`（run-11 / run-12）与 §4（第 6 条）；
+- 工具面的**正确收紧方式**与「为什么这版不做」见 §7。
 
 > 为什么最小实现这样做：`read/write/edit` 没有「提交」动作，M1 的四档模式只围绕
 > 「谁在按回车」设计；M2 的 MCP 权限另起了一条 `trust + ask` 通道。两条通道没有合并。
@@ -162,7 +167,8 @@ loop.ts:116   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 
 - 粒度二选一：**按模式**（如 `observe` 只给 `read/terminal read`）或**按名单**（`--tools=read,bash`）；
 - 与 `task` 子代理的关系：子代理的工具面是 `ALL_TOOLS` 过滤出来的，过滤函数要复用；
-- 需要同步：`/tools` 展示、`16` 验证、`24/27` 测试用例、`AGENTS §5.5`（固定 5 个工具的表述要区分「内置数量」与「本轮可见数量」）。
+- 需要同步：`/tools` 展示、`16` 验证、`13/20/24` 手工用例与 `27` 自检、
+  `AGENTS §5` 第 5 条（「固定 5 个工具」的表述要区分「内置数量」与「本轮可见数量」）。
 
 ### 7.4 当前不做
 
@@ -197,7 +203,7 @@ loop.ts:116   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 | `src/harness/loop.ts:69` | `provider.stream({ tools: specs })` |
 | `src/harness/loop.ts:103` | `findTool(call.name, tools)` |
 | `src/harness/loop.ts:109` | `def.run(input, ctx)` |
-| `src/harness/loop.ts:116` | `tool_result` 回填 |
+| `src/harness/loop.ts:123` | `tool_result` 回填 |
 | `src/harness/capability/registry.ts:46` | `CapabilityRegistry` |
 | `src/harness/capability/registry.ts:56` | `init()`（mcp.init → rebuild） |
 | `src/harness/capability/registry.ts:92` | `rebuild()`（builtin + mcp，去重） |
@@ -208,6 +214,6 @@ loop.ts:116   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 | `src/harness/capability/mcp.ts:426` | MCP tool → `inputSchema` 映射 |
 | `src/harness/capability/mcp.ts:751/759` | MCP 工具对象（name / run → `call`） |
 | `src/harness/capability/mcp.ts:653` | `tools()`（当前可用 MCP 工具） |
-| `src/harness/subagent.ts` | `makeTaskTool()`（默认不注册） |
+| `src/harness/subagent.ts:36` | `makeTaskTool()`（默认不注册） |
 | `src/cli/repl.ts:182` | `new CapabilityRegistry({...})` |
 | `src/cli/repl.ts:321` | `tools: registry.list()`，每轮喂给 `runAgent` |
