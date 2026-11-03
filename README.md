@@ -29,11 +29,12 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 164 个单元测试（无需模型、无需网络）
+npm test                        # 256 个单元测试（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
 npm run dev                      # 交互式 REPL（工作区默认 ./sandbox，Ctrl+T 接管终端）
+npm run dev -- --resume           # M3：续对话；也支持 --record=x / --replay=x / --subagents（工作区用 --dir=）
 npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复
 ```
 
@@ -51,17 +52,22 @@ src/
 │   ├── state.ts       会话状态机 + 两级「是否在等输入」
 │   ├── session.ts     TerminalSession（单个会话）
 │   ├── manager.ts     TerminalManager（多终端生命周期：create/list/kill）
+│   ├── env.ts         L0–L2 环境模型（profile / setup / 指纹）
 │   ├── types.ts       公共类型
 │   └── index.ts       唯一对外出口
 ├── harness/           Agent Harness（Part 1）
 │   ├── loop.ts        AgentLoop（async generator）
 │   ├── tools.ts       五个工具：read / write / edit / bash / terminal
-│   └── provider/      Anthropic Messages 适配（手写 fetch + SSE）
+│   ├── store.ts       会话记忆（--resume）
+│   ├── context.ts     上下文压缩 + mergeTurnDelta
+│   ├── subagent.ts    task 子代理（--subagents）
+│   └── provider/      Anthropic 适配（手写 fetch + SSE）+ recorder（录制回放）
 └── config.ts          .env 加载 + 密钥脱敏
 
 scripts/
 ├── term-demo.ts       终端层可行性演示
-└── agent-demo.ts      端到端演示（真实模型 + 共享 PTY）
+├── agent-demo.ts      端到端演示（真实模型 + 共享 PTY）
+└── mcp-demo-server.mjs  本地 MCP fixture（演示 + 测试）
 
 probe/
 └── api-probe.mjs      API 兼容性探针（零依赖）
@@ -77,7 +83,7 @@ probe/
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 256 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 17 + 其它） | ✅ |
+| 单元测试 256 个（架构 11 + e2e 4 + skill 17 + mcp 21 + registry 11 + env 21 + M3 19 + 其它） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -101,7 +107,6 @@ probe/
 | **Skill**（目录即技能：系统提示列目录，模型自己 `read` 正文；`/skill`） | ✅ |
 | **MCP client**（手写 stdio JSON-RPC：initialize → tools/list → tools/call；`/mcp`；fixture server 演示） | ✅ |
 | **能力注册表**（内置 + MCP 单一组装；MCP `ask` 名单走同一确认通道；`/tools` 看来源） | ✅ |
-| Subagent | ⬜ |
 
 ## 已知平台坑
 
@@ -117,6 +122,9 @@ probe/
    `bash("$LASTEXITCODE")`。这是 VS Code shell integration 脚本的行为，不是我们的 bug。
 6. **`-NoExit -Command ". <脚本>"` 会多花约 1 秒启动**（定位脚本要跑一次 `code`）。
    可用 `HARNESS_SI=0` 关闭注入。
+7. **M3 的几处「刻意」限制**：记忆按**工作区**隔离（换 `--dir` 就换一份记忆）；
+   压缩对屏幕**不可见**（只影响喂给模型的那份）；`--replay` 只替换模型，**工具仍真执行**
+   （录像里的写文件/删文件会真的发生，回放前先 reset）；子代理单层、串行、只回结论。
 
 ## 文档
 

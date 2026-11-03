@@ -1,4 +1,4 @@
-# Docs 索引 · 设计总览（v1.3）
+# Docs 索引 · 设计总览（v1.6）
 
 > **如果你只想读一份文档，读这份。**
 > 它把 `docs/overview` + `docs/architecture` 的结论收敛成一页，并标明每份文档「谁说了算」、
@@ -70,7 +70,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 > ├── INDEX.md                  ← 本页（总索引）
 > ├── overview/                 选题 / 需求 / 计划（00–02）
 > ├── architecture/             终端与工程架构（03·05·08·09·11）
-> ├── harness/                  工具面与 API（06·07）
+> ├── harness/                  工具面 / API / 录制回放（06·07·23）
 > ├── usage/                    CLI 规格与使用手册（04·12）
 > ├── testing/                  测试计划 / 缺陷总结 / 验证命令（13·14·16·20·24）
 > ├── demo/                     演示手册（17）
@@ -123,6 +123,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `05 §2` 契约 | 只有 `TerminalSession` | **`05 §2.2`**：`TerminalManager` + `TerminalSession` |
 | 环境变量 | 各处未系统说明 | **`11-env-model.md`**（L0–L3、不继承运行时 env、`setup` 重放） |
 | 多终端命令 | `04` 命令表只覆盖单终端 | **`04 §3.2b`**：`/term`、`/attach`、`/popout`(P5) |
+| `13/14/15/20/21` | 143 / 164 / 236 / 237 条等旧数字 | 各阶段快照；**当前 256**，以 `AGENTS §2` / `16` 为准 |
 
 > 处理原则：**新增结论写进对应文档，并在本表登记**；不要四处复制同一段话。
 
@@ -148,6 +149,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.4 | 「M2 手工验收」 | 14 用例全过（`docs/testing/20`）；产品缺陷 0；修 1 条 `terminal create` cwd 竞态；单测 236→237 |
 | v1.5 | 「会话记忆放哪」 | **工作区级** `<workspace>/.harness/sessions/`（不同工作区=不同会话）；`sandbox:reset` 保留它 |
 | v1.5 | 「M3 最小版」 | 持久化/压缩/子代理/录制回放四项最小实现（+4 文件、+4 CLI 开关、+17 单测，共 254）；新增「npm 11 不转发自定义 flag」等 4 个坑 |
+| v1.6 | 「M3 手工验收」 | 9/9 通过（`docs/testing/24`）；挖出并修复 2 个集成缺陷：D1 压缩泄漏进落盘（`mergeTurnDelta`）、D2 reset 删录像（双 `-e`）；单测 254→256；tag `m3-accepted` |
+| v1.6 | 「命令行参数坑」 | npm 11 吞自定义 flag（读 `npm_config_*` 兜底）；`--workspace` 是 npm 配置名 → 统一 `--dir`；手测窗口期要冻结环境（并发出 reset 会造假阴性） |
 
 ---
 
@@ -160,7 +163,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | VS Code 的 `shellIntegration.ps1` 可脱离 VS Code 使用 | `npm run term` → `detectedBy=osc`、`exit_code` 有值 |
 | DeepSeek 的 `/anthropic/v1/messages` 四项齐全 | `probe` 4/4：连通/流式/tool_use/回填 |
 | 端到端：模型在共享 PTY 里执行、可多终端 | `npm run agent` 实测（含 create/list/kill、skill、MCP 工具与拦截） |
-| 单测 237 个全绿 | `npm test`（20 个测试文件） |
+| 单测 256 个全绿 | `npm test`（24 个测试文件） |
 
 ---
 
@@ -168,8 +171,8 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 
 进度、下一步任务与验收标准，唯一权威在 **[AGENTS.md §2 / §12](../AGENTS.md)**；
 **到答辩为止的完整清单在 [10-roadmap.md](handoff/10-roadmap.md)**。
-当前一句话：**M1 已完成并冻结**（tag `m1-accepted`，26 手工用例 + 164 单测）；
-**M2 已验收**（14 用例 + tag `m2-accepted`）；**M3 最小版已完成**（会话记忆 / 压缩 / 子代理 / 录制回放，254 单测）；
+当前一句话：**M1 已完成并冻结**（tag `m1-accepted`，26 手工用例；当时 164 单测）；
+**M2 已验收**（14 用例 + tag `m2-accepted`）；**M3 已验收**（9 用例 + tag `m3-accepted`，256 单测，修 D1/D2）；
 下一步 **M4（三剧本稳定化 / 指标导出 / 案例走查 / 文档收口）**。
 
 ---

@@ -21,6 +21,8 @@
 
 ## 1. 目录结构（单包，两个平级目录）
 
+> 下图是**目标**结构；当前实现以 `AGENTS.md §6` 为准（`tools.ts` 单文件、`capability/` 已落地、无 `detect.ts`/`messages.ts`/`prompt.ts`/`provider/openai.ts`）。
+
 ```
 src/
 ├── index.ts                 # CLI 入口：装配两部分、解析参数
@@ -239,9 +241,9 @@ cli  ──►  terminal
 | W4 | **`npm run term` 独立 REPL 可演示** | `tools/registry` + `fs` 工具 | **第一个可演示物** |
 | W5 | `guard` 钩子 + 错误处理 | `context` + `tools/term` 适配 | — |
 | W6–7 | — | `cli/` 接管 + 四档模式 + 提案预填 | — |
-| W8 | 稳定与 e2e | 稳定与 e2e | **M1 里程碑** |
-| W9–12 | （按需修补） | `capability`（MCP / Skill）+ `subagent` + `store` | M2 / M3 |
-| W13–14 | — | 录制回放 + 打磨 | **M4** |
+| W8 | 稳定与 e2e | 稳定与 e2e | **M1 里程碑 ✅（tag `m1-accepted`）** |
+| W9–12 | （按需修补） | `capability`（MCP / Skill）+ `store` / `context` / `subagent` / `recorder` | **M2 ✅ / M3 ✅（tag `m2-accepted` / `m3-accepted`）** |
+| W13–14 | — | 指标导出 + 案例走查 + 稳定性打磨 | **M4（未开工）** |
 | W15–16 | — | 论文与答辩 | M5 |
 
 **关键安排**：轨道 B 的 `npm run term` 在 **W4** 就必须能跑。它是整个项目的「可行性证明」——如果 W4 终端跑不通，后面的 12 周都是空谈，立刻改方案。

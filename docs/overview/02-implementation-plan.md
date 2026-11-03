@@ -321,11 +321,11 @@ scripts/record-fixture.ts --cmd "npm test" --out test/fixtures/npm-test.bin
 
 ## 6. 里程碑验收清单
 
-- [ ] **M0（W2）**：`npm run dev -- "<任务>"` 能完成一次真实的多工具任务
-- [ ] **M1（W8）**：CLI 可接管（`Ctrl+T`/`Ctrl+]`）；四档模式生效；提案模式预填可编辑；抢占事件进入 Agent 上下文
-- [ ] **M2（W10）**：MCP server 接入并在 skill 中被调用
-- [ ] **M3（W12）**：subagent 独立终端；`--resume` 可用；长会话不爆
-- [ ] **M4（W14）**：断网可完整演示三个剧本；`vitest` 全绿
+- [x] **M0（W2）**：`npm run dev -- "<任务>"` 能完成一次真实的多工具任务
+- [x] **M1（W8）**：CLI 可接管（`Ctrl+T`/`Ctrl+]`）；四档模式生效；提案模式预填可编辑；抢占事件进入 Agent 上下文（tag `m1-accepted`）
+- [x] **M2（W10）**：MCP server 接入并在 skill 中被调用（tag `m2-accepted`，14 用例）
+- [x] **M3（W12）**：subagent 独立终端；`--resume` 可用；长会话不爆（tag `m3-accepted`，9 用例；压缩=确定性截断、subagent=单层）
+- [ ] **M4（W14）**：断网可完整演示三个剧本；`vitest` 全绿（**待开工**，任务表见 `docs/handoff/10-roadmap.md §5`）
 - [ ] **M5（W16）**：论文 + 视频 + 现场 demo 三次彩排通过
 
 ---

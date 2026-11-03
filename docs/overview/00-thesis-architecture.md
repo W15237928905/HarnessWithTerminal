@@ -378,6 +378,10 @@ interface Capability {
 
 **M1 在 W8 达成**是这条计划的关键假设：如果 W8 还演示不出来，说明架构错了，要立刻砍 P2 保 M1。
 
+> **实际进度（2026-11-03）**：M1 / M2 / M3 已完成并验收（tag `m1-accepted` / `m2-accepted` / `m3-accepted`，
+> 单测 256）；M4 未开工。实际 M3 是**最小版**：压缩为确定性截断（不调模型）、subagent 单层串行（**没有**「会话矩阵」）、
+> 回放只替换模型（工具仍真执行）。任务与验收见 `docs/handoff/10-roadmap.md`、`docs/testing/24-m3-test-plan.md`。
+
 ---
 
 ## 7. 风险与对策

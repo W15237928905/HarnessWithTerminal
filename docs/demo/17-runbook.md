@@ -10,7 +10,7 @@
 ```powershell
 cd E:\HarnessWithTerminal
 npm run sandbox:reset              # 工作区回到基线（mul 的 bug 在位）
-git switch --detach m2-accepted    # 用验收过的版本（可选；M2 演示必须用 m2-accepted 及之后）
+git switch --detach m3-accepted    # 用验收过的版本（M3 演示必须用 m3-accepted）
 ```
 
 **M2 额外准备**：**不需要**（MCP 用仓库自带的本地 fixture server，无需装依赖、无需联网）。
@@ -20,13 +20,13 @@ git switch --detach m2-accepted    # 用验收过的版本（可选；M2 演示�
 先跑一次自检，确认环境没坏：
 
 ```powershell
-npm test                     # 237 passed
+npm test                     # 256 passed
 npm run term                 # 看到 detectedBy=osc
 ```
 
 ---
 
-## 1. 三个演示剧本（按需选）
+## 1. 五个演示剧本（A/B/C 基础，D=M2 能力，E=M3 工程能力）
 
 ### 剧本 A：它能在真终端里干活（2 分钟，最稳）
 
@@ -171,9 +171,14 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 |---|---|
 | `npm run term` | 终端层 6 场景演示（无模型，最稳的兜底演示） |
 | `npm run agent -- "<任务>"` | 一次性任务（不进 REPL，适合"跑完就看结果"） |
-| `npm run agent -- --workspace=<dir> "<任务>"` | 一次性任务，但在**别的目录**里干活（工作区外的目录也支持） |
+| `npm run agent -- --dir=<dir> "<任务>"` | 一次性任务，但在**别的目录**里干活（工作区外的目录也支持） |
 | `npm run dev -- --events` | 交互 REPL + 事件流落盘 |
-| `npm run dev -- --workspace=<dir>` | 换工作区（默认 `./sandbox`） |
+| `npm run dev -- --dir=<dir>` | 换工作区（默认 `./sandbox`；`--workspace` 会被 npm 吞，别用） |
+| `npm run dev -- --resume` | 续上次对话（同工作区；记忆在 `.harness/sessions/`） |
+| `npm run dev -- --record=demo` / `--replay=demo` | 录制 / 回放（回放不联网，工具仍真执行） |
+| `npm run dev -- --subagents` | 打开 `task` 工具（`/tools` 变 12 个） |
+
+> `sandbox:reset` **保留** `.harness/sessions/` 与 `.harness/records/`，所以「录 → reset → 回放」的标准流程可用；想清空记忆/录像自己删对应目录。
 
 ---
 
@@ -188,6 +193,8 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 | M2·skill | `/skill` 三个技能；说「按 run-tests 跑测试」轨迹里出现 `read …/SKILL.md` |
 | M2·权限 | `write_file` 弹 `mcp:ask(demo/write_file)` → `y` → 文件落地；`delegate` 下不弹确认、直接拦 |
 | M2·env | create 返回值有 `env_fingerprint=<8 hex>`；`profile=demo` 时屏幕有 `env-profile-ready` 且打印 `demo` |
+| M3·记忆 | `--resume` 首屏出现「已恢复 N 轮」且 id 与上次一致；问上一轮的事能答上 |
+| M3·回放 | 首屏「回放：…（模型不联网，工具仍真执行）」；断网可跑；命令块真的重跑 |
 | 收尾 | `/quit` 打印 `已退出。`，PowerShell 无乱码/光标错位 |
 
 ---
@@ -214,7 +221,7 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 
 ```
 准备   npm run sandbox:reset → npm test → npm run term
-启动   npm run dev [--mode=share|delegate|propose|observe] [--events]
+启动   npm run dev [--mode=…] [--dir=] [--events] [--resume|--record=|--replay=|--subagents]
 说话   直接输入中文任务
 接管   Ctrl+T 进入（标题变化）→ 操作 → Ctrl+] 交还
 清行   Ctrl+U（Ctrl+C 是给终端发 SIGINT）

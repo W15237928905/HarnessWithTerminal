@@ -67,7 +67,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 事件流 | `src/terminal/events.ts` | ✅ `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink` 落盘 |
 | 控制权 | `src/terminal/floor.ts` | ✅ `FloorControl`：agent 租约 / 人可强占 / 自动过期 / 事件进流（已接线 T3） |
 | 策略/拦截 | `src/harness/policy.ts` / `guard.ts` | ✅ 四档模式（delegate/share/propose/observe）+ 20 条命令规则 + ask/block/rewrite |
-| CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort /skill`、`Ctrl+T` 接管、提案预填 |
+| CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort /skill /mcp /tools`、`Ctrl+T` 接管、提案预填 |
 | Skill | `src/harness/capability/skill.ts` | ✅ **T10**：扫描 `<workspace>/.harness/skills/`（`SKILL.md` 优先、单 `.md` 回退）→ 系统提示只列「名字+描述+路径」；正文/代码/资源由模型用 `read` / `bash` 自己用；`/skill` 可列可看 |
 | MCP | `src/harness/capability/mcp.ts` | ✅ **T11**：手写 stdio JSON-RPC client（initialize → tools/list → tools/call、分页、超时、崩溃摘除、大结果落盘）；工具名 `mcp__<server>__<tool>` 动态并入工具面；`/mcp` 可看状态 / 重连 / 看 stderr；fixture server 兼作演示与测试 |
 | 能力注册表 | `src/harness/capability/registry.ts` | ✅ **T12**：工具面的**唯一组装点**（内置 + MCP）与**唯一裁决点**（`ask` 名单走 `policy.confirmTool`，fail-closed）；权限靠包装 `ToolDef` 实现，**`loop.ts` 一行未改**；`/tools` 可看来源 |
@@ -113,7 +113,8 @@ cp .env.example .env     # 然后填入真实 key
 | `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
 | `npm run agent -- "<任务>"` | 一次性任务：真实模型 + 共享 PTY | ✅ |
 | `npm run dev` | **交互式 REPL**（`Ctrl+T` 接管、斜杠命令） | ✅ |
-| `npm run sandbox:reset` | 把 `sandbox/` 恢复到初始状态 | ❌ |
+| `npm run dev -- --resume` / `--record=x` / `--replay=x` / `--subagents` | M3：续对话 / 录制 / 回放 / 子代理（工具面 +task）；工作区统一 `--dir=<path>` | 部分 ❌ |
+| `npm run sandbox:reset` | 把 `sandbox/` 恢复到初始状态（保留 `sessions/`、`records/`） | ❌ |
 
 ---
 
@@ -130,8 +131,7 @@ cp .env.example .env     # 然后填入真实 key
    `docs/harness/06-tool-surface.md` 里论证现有 5 个表达不了。`task`（子代理）是唯一预留的可选工具，默认不注册。
 6. **`ProviderEvent` 是唯一的归一化层**：`loop` 及以上不许出现任何 Anthropic 格式。换 API 格式只改
    `provider/*.ts`，且**不能让已录制的回放数据失效**。
-7. **依赖清单固定**：运行时 `node-pty` / `@xterm/headless`（**当前已装**）+ `zod` / `@modelcontextprotocol/sdk`
-   （按计划在 MCP / Skill 阶段才引入）；开发 `vitest` / `tsx` / `typescript` / `@types/node`。
+7. **依赖清单固定**：运行时 `node-pty` / `@xterm/headless`（当前已装）；`zod` 与官方 MCP SDK **刻意不引入**（MCP 手写）。开发 `vitest` / `tsx` / `typescript` / `@types/node`。
    **不要引入 SDK、Web 框架、TUI 框架、state 库、DI 容器**（理由见 §13）。
 8. **不拆 monorepo**。单包 + 目录边界，`src/terminal` 可以整体搬走。
 
@@ -152,11 +152,17 @@ src/
 │   ├── manager.ts         TerminalManager（多终端生命周期，见 docs/08）
 │   ├── events.ts          EventLog：带 seq 的事件流 + JSONL 落盘/回放
 │   ├── floor.ts           FloorControl：agent 租约 / 人可强占 / 自动过期
+│   ├── env.ts             L0–L2 环境模型（profile / setup / fingerprint）
 │   └── types.ts           公共类型
 ├── harness/
+│   ├── capability/       skill / mcp / registry / types（M2）
 │   ├── provider/types.ts  Message / ProviderEvent / ToolSpec
 │   ├── provider/anthropic.ts
+│   ├── provider/recorder.ts  录制回放（M3/T17：RecordingProvider / ReplayProvider）
 │   ├── loop.ts            AgentLoop + buildSystemPrompt
+│   ├── store.ts           会话记忆（M3/T14：SessionStore，工作区级 JSONL）
+│   ├── context.ts         上下文压缩（M3/T15：compactMessages / mergeTurnDelta）
+│   ├── subagent.ts        task 子代理（M3/T16：默认不注册，独立 messages + 独立 PTY）
 │   ├── guard.ts           危险命令规则（deny / danger / warn + 改写建议）
 │   ├── policy.ts          四档模式 + BeforeSubmit 钩子装配
 │   └── tools.ts           read / write / edit / bash / terminal
@@ -168,8 +174,8 @@ src/
     └── print.ts           三类输出块 + 状态行
 
 sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
-scripts/                   term-demo.ts / agent-demo.ts（演示脚本，允许 console）
-test/                      terminal/ · config.test.ts · security/
+scripts/                   term-demo.ts / agent-demo.ts / mcp-demo-server.mjs（演示 + 测试夹具，允许 console）
+test/                      terminal/ · harness/ · capability/ · e2e/ · config.test.ts · tools.test.ts · security/
 docs/                      按功能分文件夹（overview/architecture/harness/usage/testing/demo/handoff），见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）
 ```
@@ -254,21 +260,19 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 
 ---
 
-## 12. 下一步任务（按顺序，带验收）
+## 12. 已完成里程碑与下一步
 
-**目标 M1：能演示「人接管终端 → Agent 知道并继续」**（对应 `docs/usage/04-cli-ux-spec.md` §7）。
+**M1（教学主线，已冻结 tag `m1-accepted`）**：终端资源化 / 事件流 / 控制权 / 门面接线 / 策略拦截 / CLI / 集成验证
+（T0–T6 + T9 自动化）；26 条手工用例见 `docs/testing/13`、`docs/testing/14`。
 
-| # | 任务 | 文件 | 验收 |
-|---|---|---|---|
-| **0** | ~~终端资源化~~ **✅ 已完成** | `terminal/manager.ts` + `session.ts` 拆分 | `TerminalManager` create/list/get/kill；`ToolContext.terminals`；`bash` 支持 `terminal` 参数；`terminal` 工具；优雅关闭（先 `exit` 再兜底 kill） |
-| 1 | ~~事件流~~ **✅ 已完成** | `terminal/events.ts` | `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink`；`npm run agent -- --events` 可导出 |
-| 2 | ~~控制权~~ **✅ 已完成** | `terminal/floor.ts` | `FloorControl`：`request/release/preempt/handback/tick`；租约过期；事件进事件流；16 条单测 |
-| 3 | ~~门面接线~~ **✅ 已完成** | `terminal/session.ts` | submit 前自动 `floor.request`；`BeforeSubmit` 钩子 allow/block/rewrite；人写入自动 preempt；`submit` 改为 async 返回 `SubmitResult` |
-| 4 | ~~策略与拦截~~ **✅ 已完成** | `harness/policy.ts`、`guard.ts` | 四档模式（含 propose 预填回调、observe 全禁）；20 条命令规则；share 询问人、delegate 直接拦；31 条单测 |
-| 5 | ~~CLI~~ **✅ 已完成** | `src/cli/` | `npm run dev` 可交互；`Ctrl+T`/`/take` 接管、`Ctrl+]` 交还；斜杠命令齐全；propose 预填 |
-| 6 | ~~集成验证~~ **✅ 已完成** | `test/e2e/`、`test/arch.test.ts` | 手工 26 用例全过（`docs/13`/`docs/14`）+ **T9 自动化**：架构不变量 8 条 + 三剧本 e2e 4 条（共 164 tests） |
+**M2（能力扩展，已验收 tag `m2-accepted`）**：Skill（T10）/ MCP client（T11）/ 能力注册表（T12）/ env 模型（T13）；
+14 条手工用例见 `docs/testing/20`，契约见 `docs/handoff/19`、`docs/handoff/21`。
 
-**捷径提示**：任务 1–3 完全不依赖模型，可以先做完再一起验证；任务 5 是唯一需要真机敲键盘的部分。
+**M3（工程收口，已验收 tag `m3-accepted`）**：会话记忆（T14）/ 确定性压缩（T15）/ `task` 子代理（T16）/
+录制回放（T17）；9 条手工用例见 `docs/testing/24`，契约见 `docs/handoff/22`、`docs/handoff/25`。
+
+**下一步 M4**（三剧本稳定化 T18 / 指标导出 T19 / 案例走查 T20 / attach 客户端 T21 可选 / 文档收口 T22）：
+详细任务表见 `docs/handoff/10-roadmap.md §5`。**M4 尚未开工，先定架构再动手。**
 
 ---
 
@@ -284,6 +288,10 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 | VT 解析 | 复用 `@xterm/headless` | 宽字符/备用屏/bracketed paste 是 20 年的坑，自己写必翻车 |
 | shell integration | 复用 VS Code 的 MIT 脚本 | 已实测可脱离 VS Code 使用；协议（OSC 633/133）自己解析 |
 | 目录结构 | 单包，`terminal` / `harness` / `cli` 三分 | 对应毕设两部分划分，且能各自独立演示 |
+| 会话记忆位置 | **工作区级** `<workspace>/.harness/sessions/` | 对话与代码仓库解耦；不同工作区就是不同会话（用户定的） |
+| 压缩方式 | **确定性截断，不调模型** | 多一次调用 = 多一份不确定性（费用/延迟/摘要抽风）；最小版可预测、可单测 |
+| 子代理形态 | `task` 默认不注册；独立 messages + 独立 PTY；不可递归；复用同一 Policy | 保持「5 个工具」的主线不被稀释；最小版单层串行 |
+| 回放范围 | 只替换**模型**，`bash`/MCP 仍真执行 | 断网可演的前提；不把终端与文件系统也「假掉」 |
 
 ---
 

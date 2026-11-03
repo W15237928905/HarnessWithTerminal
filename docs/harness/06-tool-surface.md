@@ -248,7 +248,7 @@ MCP 进来的工具按 `server__tool` 命名动态注册，不占「我们的 4 
 
 ---
 
-## 7. `task`：唯一的第 5 个工具
+## 7. `task`：唯一的**可选**（第 6 个）工具
 
 > **状态：M3 已实现**（`src/harness/subagent.ts`）。默认不注册，`--subagents` 才进工具面；
 > 工具面裁剪为 `read/write/edit/bash`（无 `task`，不可递归）；独立 `messages` + 独立 `TerminalManager`；
@@ -264,7 +264,7 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 - 工具面裁剪为 `read` / `write` / `edit` / `bash`（不给它 `task`，禁止递归）；
 - 只回摘要，不回完整轨迹。
 
-**默认不注册**：`--subagents` 打开才出现。这样基础工具面严格是 4 个。
+**默认不注册**：`--subagents` 打开才出现。固定工具面严格是 5 个，加上 `task` 共 6 个。
 
 ---
 
@@ -299,7 +299,7 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 
 | 模块 | 原 | 现 |
 |---|---|---|
-| 工具实现 | 890 行（9 个工具） | **~720 行（5 个，其中 1 个可选）** |
+| 工具实现 | 890 行（9 个工具） | **~720 行（6 个：5 固定 + 1 可选）** |
 | 其中 `bash.ts` | — | ~180 行（含等待、落盘、状态映射） |
 | 终端层 | 1,650 行 | **1,520 行**（不再需要给模型暴露 send/submit/read/snapshot 的适配层，但状态机不变） |
 | 合计 | ~5,650 | **≈ 5,500** |
@@ -309,5 +309,5 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 ## 11. 待确认
 
 1. `bash` 的 `timeout_ms` 参数保留吗？我建议**保留**——没有它，长命令会把工具调用挂死。
-2. `task` 默认关闭（`--subagents` 才注册），同意吗？
+2. ~~`task` 默认关闭（`--subagents` 才注册），同意吗？~~ **已落地**：M3 默认关闭，`--subagents` 打开。
 3. 系统提示里要不要显式列出「输出过长时用 `read` 读 `output_log`」这条用法？我建议**要**，否则模型不会用。

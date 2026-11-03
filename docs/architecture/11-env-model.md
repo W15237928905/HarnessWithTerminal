@@ -156,7 +156,7 @@ terminal create({
 关键变量 = `VIRTUAL_ENV` / `CONDA_PREFIX` / `NODE_OPTIONS` / `PYTHONPATH` / `JAVA_HOME` /
 `GOPATH` / `RUSTUP_HOME` / `TERM_PROGRAM`。**只看存在性、只看 PATH 的值，从不回显任何变量值。**
 
-未实现（M3/M4，如实写进「局限」）：
+未实现（M4，如实写进「局限」）：
 
 - `terminal env --capture --from <id>` 的侧信道同步（§5）——隐式继承的风险大于收益，暂不做；
 - L3 的可复现性：会话里 `export` / `activate` 出来的东西**不由我们追踪**，也就无法回放。

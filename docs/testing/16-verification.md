@@ -13,7 +13,7 @@
 | # | 命令 | 验证什么 | 需要模型？ | 耗时 | 通过标准 |
 |---|---|---|---|---|---|
 | 1 | `npm run typecheck` | 类型系统一致性 | ❌ | ~5s | **无输出**（0 错误） |
-| 2 | `npm test` | 行为正确性（164 条） | ❌ | ~25s | `Tests 164 passed` |
+| 2 | `npm test` | 行为正确性（256 条） | ❌ | ~35s | `Tests 256 passed` |
 | 3 | `npm run sandbox:reset` → `cd sandbox; node --test` | 演示工作区基线 | ❌ | ~2s | **pass 1 / fail 2** |
 
 > `npm run typecheck` 等价 `tsc -p tsconfig.json --noEmit`。
@@ -44,7 +44,7 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 
 ---
 
-## 2. `npm test` —— 自动化测试（164 条 / 16 文件）
+## 2. `npm test` —— 自动化测试（256 条 / 24 文件）
 
 ### 2.1 三种测法
 
@@ -54,11 +54,11 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 | **真 PTY 集成** | 真 spawn `pwsh`，写命令读屏幕 | 秒级、依赖本机 PowerShell、跑完自动 kill |
 | **静态扫描** | 读源码解析 import | 毫秒级，把架构规则变成断言 |
 
-### 2.2 文件清单（164 条怎么分）
+### 2.2 文件清单（256 条怎么分）
 
 | 文件 | 条数 | 管什么 |
 |---|---|---|
-| `test/arch.test.ts` | 8 | 架构不变量：依赖方向、`node-pty` 唯一入口、只有 cli 读 stdin、provider 隔离、工具面 5 个 |
+| `test/arch.test.ts` | 11 | 架构不变量：依赖方向、`node-pty` 唯一入口、只有 cli 读 stdin、provider 隔离、工具面 5 个、M3 新文件的依赖方向 |
 | `test/terminal/state.test.ts` | 19 | 状态机、两级「是否在等输入」（含中文问句） |
 | `test/terminal/floor.test.ts` | 19 | 控制权：租约 / 抢占 / handback / 过期 / 事件 |
 | `test/terminal/submit.test.ts` | 10 | `submit` + `BeforeSubmit` 钩子（allow/block/rewrite/异常/人绕过） |
@@ -74,13 +74,21 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 | `test/config.test.ts` | 10 | `.env` 解析、端点拼接、`redact` |
 | `test/security/no-secrets.test.ts` | 4 | **密钥安全回归**：`.env` 被忽略/未跟踪/无 key 形态/模板占位符 |
 | `test/e2e/scenarios.test.ts` | 4 | 三剧本：改文件闭环、人接管→blocked→handback、propose/delegate 策略 |
+| `test/capability/skill.test.ts` | 17 | **M2**：frontmatter / allowed-tools / 扫描 / 系统提示段 / refresh |
+| `test/capability/mcp.test.ts` | 21 | **M2**：分页、大结果落盘、崩溃摘除、base64 不进上下文、工具名 |
+| `test/capability/registry.test.ts` | 11 | **M2**：唯一组装点 + 唯一裁决点、ask 走 policy、fail-closed |
+| `test/terminal/env.test.ts` | 21 | **M2**：L0 快照/剔除密钥、profile 合并、指纹、setup 重放 |
+| `test/harness/store.test.ts` | 6 | **M3**：会话 JSONL 读写、latest、坏行跳过、prune |
+| `test/harness/context.test.ts` | 6 | **M3**：确定性截断、边界不拆 tool 对、`mergeTurnDelta`（D1 回归） |
+| `test/harness/subagent.test.ts` | 4 | **M3**：工具面裁剪、独立终端、策略钩子、不可递归 |
+| `test/harness/recorder.test.ts` | 3 | **M3**：录制落盘、按轮回放、文件缺失 |
 
 ### 2.3 预期输出
 
 ```
-Test Files  16 passed (16)
-     Tests  164 passed (164)
-  Duration  ~25s
+Test Files  24 passed (24)
+     Tests  256 passed (256)
+  Duration  ~35s
 ```
 
 中途 2 次 `AttachConsole failed` 堆栈是 node-pty 子进程噪音（`AGENTS §10` 陷阱 6），不影响结果。
@@ -115,7 +123,8 @@ npx vitest                                     # watch 模式
 
 ```powershell
 git checkout -- sandbox    # 还原被 agent 改过的文件
-git clean -fdx sandbox     # 删掉 agent 新建的文件与 .harness 日志
+git clean -fdx sandbox -e sandbox/.harness/sessions -e sandbox/.harness/records
+# 删掉 agent 新建的文件与 .harness 日志；**保留会话记忆与录像**（想清空自己删对应目录）
 ```
 
 **基线验证**：
@@ -156,11 +165,11 @@ node --test          # 期望：pass 1 / fail 2
 cd E:\HarnessWithTerminal
 
 npm run typecheck                      # 1) 无输出 = 通过
-npm test                               # 2) 164 passed
+npm test                               # 2) 256 passed
 npm run sandbox:reset                  # 3a) 重置工作区
 cd sandbox; node --test; cd ..         # 3b) 应 pass 1 / fail 2
 
 # 演示版（见 demo/17-runbook.md）
-git switch --detach m1-accepted
+git switch --detach m3-accepted
 npm run sandbox:reset && npm run dev
 ```

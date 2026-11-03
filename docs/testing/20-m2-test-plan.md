@@ -6,6 +6,9 @@
 > M1（[`13-test-plan.md`](13-test-plan.md)）验的是**交互内核**，几乎每条都只有真 TTY 能验；
 > M2 验的是**能力扩展**，绝大多数是确定性的，已经被 `npm test`（236 条）覆盖。
 > 这里只测「自动化测不到的那部分」：**新能力 × 旧机制的组合**，和**只有人才能做的确认交互**。
+>
+> ⚠️ **本文是 M2 当日快照**（2026-11-03）：236/237 是当时基线；当前 `npm test` = **256**。
+> `sandbox:reset` 现在同时保留 `.harness/sessions/`（记忆）与 `.harness/records/`（录像）。
 
 ---
 
@@ -67,7 +70,7 @@ npm run sandbox:reset
 
 **注意 reset 只还原 tracked 文件**：`.harness/skills/`、`.harness/mcp.json`、`.harness/env.json`
 是本轮**要测的夹具**，已提交，不会被删；被删的只是 agent 新建的文件与 `.harness/logs/`；
-`.harness/sessions/`（M3 起的会话记忆）**有意保留**。
+`.harness/sessions/`（会话记忆）与 `.harness/records/`（录像）**有意保留**。
 
 重置后自检：
 

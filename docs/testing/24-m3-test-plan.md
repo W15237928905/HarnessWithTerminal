@@ -40,7 +40,7 @@ npm run term                        # detectedBy=osc
 npm run sandbox:reset
 ```
 
-注意 M3 的新行为：**reset 不删 `.harness/sessions/`**。所以：
+注意 M3 的新行为：**reset 不删 `.harness/sessions/` 与 `.harness/records/`**。所以：
 
 | 你想 | 命令 |
 |---|---|

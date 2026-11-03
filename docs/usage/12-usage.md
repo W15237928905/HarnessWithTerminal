@@ -33,8 +33,12 @@ npm run dev
 | 参数 | 说明 |
 |---|---|
 | `--mode=delegate\|share\|propose\|observe` | 启动时的协作模式，默认 `share` |
-| `--workspace=<dir>` | agent 的工作区（工具读写 + shell 的 cwd），默认 `./sandbox` |
+| `--dir=<dir>` | agent 的工作区（工具读写 + shell 的 cwd），默认 `./sandbox`。**用 `--dir` 而不是 `--workspace`**（后者是 npm 自己的配置名，会被吞） |
 | `--events` | 把事件流落盘到 `<workspace>/.harness/events/*.jsonl` |
+| `--resume[=<id>]` | 续上一次对话（省略 id = 最近一个会话；记忆在 `<workspace>/.harness/sessions/`） |
+| `--record=<name>` | 把模型事件录到 `<workspace>/.harness/records/<name>.jsonl` |
+| `--replay=<name>` | 用录像回放：**不联网、不需要 key**；`bash`/MCP 仍真执行 |
+| `--subagents` | 把 `task` 工具加入工具面（默认不加，保持「5 个工具」） |
 
 ⚠️ **必须在真正的终端里跑**（Windows Terminal / cmd 窗口）。VSCode 的终端面板、管道输入都不行——接管功能依赖 raw mode。
 
@@ -47,8 +51,9 @@ npm run dev
 - 默认工作区是 `sandbox/`：一个带 bug 的小项目，随便折腾，坏了 `npm run sandbox:reset`。
 - `read / write / edit` **只能**在工作区内读写（越界直接拒绝）。
 - shell 的 cwd 也在工作区；但 **bash 不是 OS 级沙箱**，理论上仍能访问外面——`guard` 会对 `cd ..`、绝对路径重定向做询问，但拦不住刻意为之。
-- 想换工作区：`npm run dev -- --workspace=E:\my-project`。
-- 把工作区指到项目根（`--workspace=.`）会打印警告：agent 可能改到自己的源码。
+- 想换工作区：`npm run dev -- --dir=E:\my-project`。
+- 把工作区指到项目根（`--dir=.`）会打印警告：agent 可能改到自己的源码。
+- **记忆与工作区绑定**：换 `--dir` = 换一份会话记忆；`sandbox:reset` 不会删记忆与录像。
 
 ---
 
@@ -296,10 +301,53 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 | bash 不是 OS 级沙箱 | 见 §3；真正隔离需要容器 |
 | 非 TTY 没有行编辑/接管 | 管道输入时退化成逐行读取，设计如此 |
 | `/popout` 开新窗口 | 未实现（P5 可选） |
+| 记忆按**工作区**隔离（M3） | 换 `--dir` 就换一份记忆；`--resume` 只恢复对话，**终端是新开的** |
+| 压缩对屏幕**不可见**（M3） | 只压「喂给模型」的那份；落盘与 `--resume` 仍是完整历史 |
+| `--replay` 时**工具仍真执行**（M3） | 录像里的写/删会真的发生；回放前先 `npm run sandbox:reset` |
+| 子代理单层、串行、只回结论（M3） | 不可递归；途中不能插话；看不到它的中间轨迹 |
 
 ---
 
-## 13. 排错
+## 13. M3 新能力：记忆 / 压缩 / 子代理 / 录制回放
+
+### 13.1 续上上一次对话
+
+```powershell
+npm run dev -- --resume          # 最近一个会话
+npm run dev -- --resume=20261103-172309   # 按 id 前缀
+```
+
+记忆在 `<workspace>/.harness/sessions/<id>.jsonl`（meta + 每轮完整 messages，append-only）；
+`sandbox:reset` **不会删**它。首屏会显示「已恢复 N 轮」。
+
+### 13.2 长会话自动压缩
+
+超过 60 条消息时，喂给模型的会裁到最近 40 条（在开头加一行「已省略 N 条较早的对话」）。
+**不调模型、不改落盘**，纯确定性截断。屏幕上看不到，属正常。
+
+### 13.3 子代理（`task`）
+
+```powershell
+npm run dev -- --subagents
+# 然后：「用 task 工具让子代理数一下 app 目录有几个文件，只回结论」
+```
+
+`task` 默认不在工具面（保持 5 个内置工具）；开启后 `/tools` 变 12 个。
+子代理有自己的对话与自己的终端，主会话只看到一行 `▸ task` 和最终结论。
+
+### 13.4 录制 / 回放（断网兜底）
+
+```powershell
+npm run dev -- --record=demo     # 录一段 → /quit
+npm run sandbox:reset            # 可选：让现场与录制时一致（录像不会被删）
+npm run dev -- --replay=demo     # 回放：不联网、不需要 key
+```
+
+回放只替换**模型**：`bash`/MCP 仍真执行（所以命令会真的跑）。细节见 `docs/harness/23`。
+
+---
+
+## 14. 排错
 
 | 现象 | 原因 / 处理 |
 |---|---|
@@ -307,14 +355,15 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 | 终端里等密码/确认 | agent 一般会自己答；答不了就 `Ctrl+T` 自己来 |
 | 启动显示 `detectedBy=heuristic` | 没有 shell integration（`cmd.exe` 或设了 `HARNESS_SI=0`），功能不减，只是命令边界靠推测 |
 | 退出后终端乱码 | raw mode 没恢复（异常退出）。新开一个终端窗口即可；正常 `/quit` 不会 |
-| 提示 `工作区：...\sandbox` 但你想改别的项目 | `npm run dev -- --workspace=<你的目录>` |
+| 提示 `工作区：...\sandbox` 但你想改别的项目 | `npm run dev -- --dir=<你的目录>` |
 
 ---
 
-## 14. 一页速查
+## 15. 一页速查
 
 ```
-启动        npm run dev [--mode=share] [--workspace=dir] [--events]
+启动        npm run dev [--mode=share] [--dir=] [--events]
+            [--resume] [--record=] [--replay=] [--subagents]
 退出        /quit 或 Ctrl+D
 接管        Ctrl+T  →  Ctrl+]         （= /take）
 执行命令    /run <cmd>                 （以你的身份）
@@ -329,7 +378,7 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 
 ---
 
-## 15. 想系统验收？看测试计划
+## 16. 想系统验收？看测试计划
 
 [docs/testing/13-test-plan.md](../testing/13-test-plan.md) 是一份可照着执行的端到端测试计划：
 
@@ -337,4 +386,4 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 - 每个用例都有「步骤 / 预期 / 通过标准 / 失败上报内容」
 - 开头写明了**每个用例前必须重置 sandbox** 的协议
 
-`npm test`（143 条）覆盖机制层；测试计划覆盖只有真 TTY 才能验的接管行为。
+`npm test`（256 条）覆盖机制层；M2/M3 手工用例另见 `docs/testing/20`、`docs/testing/24`。

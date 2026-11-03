@@ -43,7 +43,7 @@ npm run sandbox:reset
 ```
 
 它做两件事：`git checkout -- sandbox`（还原被改的文件）+ `git clean -fdx sandbox -e sandbox/.harness/sessions`
-（删掉 agent 新建的文件与 `.harness` 日志，但**保留 `.harness/sessions/` 里的会话记忆**）。
+（删掉 agent 新建的文件与 `.harness` 日志，但**保留 `.harness/sessions/` 会话记忆与 `.harness/records/` 录像**）。
 
 **重置后自检**（三条都应成立）：
 
@@ -596,7 +596,7 @@ Get-Content .\sandbox\.harness\events\s_*.jsonl | Select-String '"type":"write"'
 
 ## 11. 自动化覆盖映射
 
-这些不用手工验，`npm test` 已覆盖（143 条）：
+这些不用手工验，`npm test` 已覆盖（256 条；M1 当时为 143）：
 
 | 被测逻辑 | 测试文件 |
 |---|---|
