@@ -308,8 +308,9 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 
 | 限制 | 说明 |
 |---|---|
-| 接管只能在 `❯` 提示符处触发 | agent 正在跑时按 `Ctrl+T` 不生效；先等它这一轮结束，或 `Ctrl+C` |
+| 接管只能在 `❯` 提示符处触发 | agent 正在跑时按 `Ctrl+T` 不生效；先等它这一轮结束（`Ctrl+C` 只会中断终端里的命令，**不会结束这一轮**） |
 | `Ctrl+C` 只停终端命令，不停模型流 | 打断模型生成还没做 |
+| **`npm run dev` 里 `Ctrl+C` 不退出 REPL** | 被 readline 拦截并转发给终端（停当前命令），REPL 继续；退出用 `/quit` 或 `Ctrl+D`。一次性模式（`npm run agent` / `npm run term`）按 `Ctrl+C` 才会直接结束进程 |
 | bash 不是 OS 级沙箱 | 见 §3；真正隔离需要容器 |
 | 非 TTY 没有行编辑/接管 | 管道输入时退化成逐行读取，设计如此 |
 | `/attach` / `/popout` 第二窗口 | **已决定不做**（T21 砍，见 `docs/handoff/29-m4-handoff.md §3 D1`）；看别的终端用 `/screen` |

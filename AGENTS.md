@@ -248,10 +248,7 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 19 | **回放时工具有副作用** | `--replay` 只替换模型，`bash` 照常真执行——录像里的 `rm` 会真的删。**回放前先 `npm run sandbox:reset`**，否则模型台词对不上现场（`docs/harness/23 §7`） |
 | 20 | **`sandbox:reset` 不删记忆与录像** | `git clean` 带了 `-e sandbox/.harness/sessions -e sandbox/.harness/records`；想清空自己删对应目录。换 `--dir=` 换工作区 = 换一份记忆 |
 | 21 | **`cmd.exe` 没有 shell integration** | 自动降级到启发式（`detectedBy=heuristic`），功能不减、只慢；要稳定演 OSC 就统一用 `pwsh` |
-| 22 | **
-pm run dev 里 Ctrl+C 不退出** | 被 readline 拦截并转发给终端（停当前命令），REPL 存活；退出用 /quit 或 Ctrl+D。Ctrl+C 只在一次性模式（
-pm run agent / 
-pm run term）才会结束进程 |
+| 22 | **`npm run dev` 里 `Ctrl+C` 不退出** | 被 readline 拦截并转发给终端（停当前命令），REPL 存活；退出用 `/quit` 或 `Ctrl+D`。`Ctrl+C` 只在一次性模式（`npm run agent` / `npm run term`）才会结束进程 |
 
 ---
 
