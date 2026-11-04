@@ -2,8 +2,8 @@
 /**
  * 演示用的最小 MCP server（**fixture**，也是验收演示的主件）。
  *
- *   node scripts/mcp-demo-server.mjs                 # 手动跑：会往 stderr 打一行“就绪”
- *   node scripts/mcp-demo-server.mjs --emit-list-changed
+ *   node sandbox/mcp-demo-server.mjs                 # 手动跑：会往 stderr 打一行“就绪”
+ *   node sandbox/mcp-demo-server.mjs --emit-list-changed
  *
  * 为什么自己写一个：
  *   - 现场断网时 `npx @modelcontextprotocol/server-filesystem` 一定起不来；

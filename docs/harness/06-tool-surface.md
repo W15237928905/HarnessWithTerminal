@@ -259,7 +259,7 @@ MCP 进来的工具按 `mcp__<server>__<tool>` 命名动态注册，不占「我
 | Windows | `command:"node"` → `process.execPath`；`.cmd`/`.bat` 走 `cmd.exe /d /s /c`（Node ≥18.20 不能直接 spawn）；`args` 里相对路径按启动目录解析 |
 | 失败 | 超时只失败该次调用；server 退出 → 工具从工具面摘除、状态 dead、`/mcp restart` 可重连 |
 
-**演示与测试共用一个 server**：`scripts/mcp-demo-server.mjs`（6 个工具，含 `sleep` 测超时、`crash` 测崩溃恢复、`big_output` 测截断）。现场断网也能演——这正是「不把验收押在第三方 server 上」的原因。
+**演示与测试共用一个 server**：`sandbox/mcp-demo-server.mjs`（6 个工具，含 `sleep` 测超时、`crash` 测崩溃恢复、`big_output` 测截断）。现场断网也能演——这正是「不把验收押在第三方 server 上」的原因。
 
 ---
 

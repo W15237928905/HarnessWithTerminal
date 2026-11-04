@@ -470,7 +470,7 @@ npm run dev -- --mode=delegate
 2. **`delegate` 下不弹确认是设计**，不是 bug（`dangerPolicy=block`）。
 3. **`ask` 只对名单里的工具生效**：`write_file` 会问，`list_dir` / `read_file` 不问。
    想验证「不问」的行为，用 `read_file` 试一次即可（不单列用例）。
-4. **断网不影响本计划**：MCP 用的是本地 fixture server（`scripts/mcp-demo-server.mjs`）。
+4. **断网不影响本计划**：MCP 用的是本地 fixture server（`sandbox/mcp-demo-server.mjs`）。
    真实第三方 server 只在「加分项」里出现，失败不算 M2 不通过。
 5. **`.harness/logs/` 每次 reset 都会清空**：这是有意的，避免日志堆积污染演示。
 6. **skill 不改变工具面**：M2 明确「`allowed-tools` 只展示、不强制」，所以读 skill 后 `/tools`

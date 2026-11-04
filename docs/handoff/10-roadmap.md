@@ -73,7 +73,7 @@
 | # | 任务 | 产出 | 依赖 | 验收 | 估时 |
 |---|---|---|---|---|---|
 | **T10** | ~~Skill~~ **✅ 已完成** | `harness/capability/skill.ts` + `sandbox/.harness/skills/` 样例（run-tests / fix-bug / csv-summarize） | M1 | 系统提示列目录、模型用 `read` 加载正文；`/skill` 可列可看；`allowed-tools` **仅展示不强制**（决策 D5） | 1.5d |
-| **T11** | ~~MCP client~~ **✅ 已完成** | `harness/capability/mcp.ts` + `scripts/mcp-demo-server.mjs`（fixture）+ `sandbox/.harness/mcp.json` | M1 | 手写 stdio JSON-RPC：`initialize → tools/list → tools/call`、分页、超时、崩溃摘除、大结果落盘；工具名 `mcp__server__tool`；`/mcp` 可看状态/重连/stderr；21 条单测（含真子进程集成） | 2d |
+| **T11** | ~~MCP client~~ **✅ 已完成** | `harness/capability/mcp.ts` + `sandbox/mcp-demo-server.mjs`（fixture）+ `sandbox/.harness/mcp.json` | M1 | 手写 stdio JSON-RPC：`initialize → tools/list → tools/call`、分页、超时、崩溃摘除、大结果落盘；工具名 `mcp__server__tool`；`/mcp` 可看状态/重连/stderr；21 条单测（含真子进程集成） | 2d |
 | **T12** | ~~能力统一注册 + 权限~~ **✅ 已完成** | `harness/capability/registry.ts` | T10,T11 | 工具面**唯一组装点**（内置 + MCP）与**唯一裁决点**：`ask` 名单走 `policy.confirmTool`（share 问人 / delegate·observe 拦 / 无交互通道 fail-closed）；**`loop.ts` 未改**；3 条新架构断言 + 11 条单测（含真 server 拦截 e2e） | 0.5d |
 | **T13** | ~~环境变量模型落地~~ **✅ 已完成** | `terminal/env.ts` + `manager.ts`（profile/setup/fingerprint/cwd 继承）+ `docs/11` 补节 | M1 | L0 快照（剔除密钥类）← L1 profile ← L2 覆盖；`setup` 重放（以人的身份跑完 handback）；`env_fingerprint`；cwd 默认继承默认终端；20 条单测（含真 PTY） | 1.5d |
 

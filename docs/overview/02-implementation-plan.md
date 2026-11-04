@@ -217,7 +217,7 @@ MCP client（手写 stdio JSON-RPC，T11）、Skill（目录即技能，T10）�
 
 - 任务：stdio JSON-RPC client（initialize → tools/list → tools/call → list_changed）；**不引入 `Capability` 抽象，MCP 工具包装为 `ToolDef` 进注册表**；SKILL.md 两级加载（`allowed-tools` **仅展示不强制**）。
 - 验收：接一个真实 MCP server（如 filesystem），在 skill 里调用它；工具名带 server 前缀；断连可恢复。
-  **实际**：用仓库内 fixture server（`scripts/mcp-demo-server.mjs`）演示与测试，不把验收押在第三方 server 上。
+  **实际**：用仓库内 fixture server（`sandbox/mcp-demo-server.mjs`）演示与测试，不把验收押在第三方 server 上。
 
 **P4（W11–12）Subagent + 持久化** ✅ 已验收（M3 最小版，tag `m3-accepted`；9 用例见 [24](../testing/24-m3-test-plan.md)）
 

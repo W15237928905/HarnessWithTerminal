@@ -4,7 +4,7 @@
  * 角色对照（docs/handoff/19 §1）：
  *   host   = 我们的 harness 进程（M1 已有：loop + tools + policy）
  *   client = 这个文件（每个 server 一条 stdio 连接，1:1）
- *   server = 外部进程（验收用 `scripts/mcp-demo-server.mjs` 这个 fixture）
+ *   server = 外部进程（验收用 `sandbox/mcp-demo-server.mjs` 这个 fixture）
  *
  * 传输：**stdio + 换行分隔的 JSON-RPC 2.0**（不是 LSP 的 Content-Length）。
  * 只实现最小正确集：initialize → notifications/initialized → tools/list → tools/call，
@@ -208,7 +208,7 @@ export function resolveLaunch(
   }
 
   // args 里的相对路径按**启动目录**解析（`npm run dev` 的 cwd = 仓库根），
-  // 这样 `scripts/mcp-demo-server.mjs` 在 workspace=sandbox 时也能找到。
+  // 这样 `sandbox/mcp-demo-server.mjs` 在 workspace=sandbox 时也能找到。
   const args = (cfg.args ?? []).map((a) => {
     if (a.startsWith('-') || isAbsolute(a)) return a;
     const guess = resolve(base, a);

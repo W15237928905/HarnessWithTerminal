@@ -29,7 +29,7 @@ import type { ToolContext } from '../../src/harness/tools.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
-const DEMO_SERVER = join(REPO, 'scripts', 'mcp-demo-server.mjs');
+const DEMO_SERVER = join(REPO, 'sandbox', 'mcp-demo-server.mjs');
 
 // ───────────────────────── 纯逻辑（不 spawn） ─────────────────────────
 

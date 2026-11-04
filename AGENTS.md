@@ -180,8 +180,8 @@ src/
     ├── raw.ts             raw mode 进出
     └── print.ts           三类输出块 + 状态行
 
-sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset）
-scripts/                   term-demo.ts / agent-demo.ts / mcp-demo-server.mjs / check-all.ts / demo-check.ts / metrics.ts / eval-run.ts（演示、检查、指标、走查；允许 console）
+sandbox/                  **agent 的测试工作区**（默认工作目录，可随手改坏再 reset；MCP fixture 在 sandbox/mcp-demo-server.mjs）
+scripts/                   term-demo.ts / agent-demo.ts / check-all.ts / demo-check.ts / metrics.ts / eval-run.ts（演示、检查、指标、走查；允许 console）
 test/                      terminal/ · harness/ · capability/ · e2e/ · config.test.ts · tools.test.ts · security/
 docs/                      按功能分文件夹（overview/architecture/harness/usage/testing/demo/handoff），见 §14
 probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/回填）

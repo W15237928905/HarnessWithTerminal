@@ -13,7 +13,7 @@ import { ALL_TOOLS } from '../../src/harness/tools.js';
 import type { ToolContext } from '../../src/harness/tools.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DEMO_SERVER = join(HERE, '..', '..', 'scripts', 'mcp-demo-server.mjs');
+const DEMO_SERVER = join(HERE, '..', '..', 'sandbox', 'mcp-demo-server.mjs');
 
 /** 技能只提供名字给 `/tools` 用；这里给空实现（技能不占工具面）。 */
 const fakeSkills = {

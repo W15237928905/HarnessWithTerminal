@@ -49,7 +49,7 @@
 | 任务 | 产出 |
 |---|---|
 | **T10 Skill** | `capability/skill.ts`、系统提示列目录、3 个样例 skill、`/skill` 命令 |
-| **T11 MCP client** | `capability/mcp.ts`、`scripts/mcp-demo-server.mjs`、`.harness/mcp.json`、`/mcp` 命令 |
+| **T11 MCP client** | `capability/mcp.ts`、`sandbox/mcp-demo-server.mjs`、`.harness/mcp.json`、`/mcp` 命令 |
 | **T12 统一注册 + 权限** | `capability/registry.ts`（唯一组装点 + 唯一权限裁决点）、3 条新架构断言 |
 | **T13 env 模型** | `terminal/manager.ts` + `pty.ts` 的 L0–L2 合并、`setup` 重放、`env_fingerprint`、cwd 继承；`docs/11 §9` 状态更新 |
 | 收口 | 文档同步（§11）、`npm test` 全绿、三条演示跑通 |
@@ -259,7 +259,7 @@ setup  = 创建后等 prompt → submit 一次 → 失败要把原因带回来�
 | `src/terminal/manager.ts` | 改 | +60 | L1/L2 合并、fingerprint、cwd 继承、setup |
 | `src/terminal/pty.ts` | 改 | +5 | 透传 env（已有）+ cwd 默认 |
 | `src/cli/repl.ts` | 改 | +80 | 组装 registry、`/skill` `/tools` `/mcp` 命令、系统提示带 skills |
-| `scripts/mcp-demo-server.mjs` | 新增 | ~90 | fixture server（演示 + 测试共用） |
+| `sandbox/mcp-demo-server.mjs` | 新增 | ~90 | fixture server（演示 + 测试共用） |
 | `sandbox/.harness/skills/{run-tests,fix-bug}/SKILL.md` | 新增 | ~40 | 形态 A 样例 |
 | `sandbox/.harness/skills/csv-summarize/{SKILL.md,summarize.mjs,examples/sales.csv}` | 新增 | ~60 | 形态 B 样例（代码 + 说明 + 资源） |
 | `sandbox/.harness/mcp.json` | 新增 | ~12 | 接 demo server |
@@ -289,7 +289,7 @@ setup  = 创建后等 prompt → submit 一次 → 失败要把原因带回来�
 | # | 内容 | 验收 |
 |---|---|---|
 | T11.1 | 帧切分（跨 chunk / CRLF / 非 JSON 行 / 空行） | 纯逻辑单测 ≥5 条（喂字符串，不 spawn） |
-| T11.2 | fixture server：initialize / tools/list / tools/call / list_changed / `--crash-after=N` | 手工 `node scripts/mcp-demo-server.mjs` 能自报可用（stderr 打一行） |
+| T11.2 | fixture server：initialize / tools/list / tools/call / list_changed / `--crash-after=N` | 手工 `node sandbox/mcp-demo-server.mjs` 能自报可用（stderr 打一行） |
 | T11.3 | 握手 + list + call 往返 | 集成测（真子进程） |
 | T11.4 | 错误映射（协议错 / 工具错 / 超时 100ms / 崩溃后摘除） | 集成测 4 条 |
 | T11.5 | 命名、撞名跳过、>64 截断、schema 透传、结果 flatten + 大结果落盘 | 单测 4 条 |
@@ -425,7 +425,7 @@ npm run sandbox:reset && npm test
 |---|---|---|
 | 2026-11-03 | 立项。确定范围（T10–T13）、14 条决策、契约、验收 | 讨论后定稿 |
 | 2026-11-03 | **T10 完成**：`capability/{types,skill}.ts`、系统提示接入、`/skill`、3 个样例（run-tests / fix-bug / csv-summarize）、17 条单测；`npm test` 164→181 | 实现 |
-| 2026-11-03 | **T11 完成**：`capability/mcp.ts`（手写 stdio JSON-RPC）、`scripts/mcp-demo-server.mjs`（fixture，兼测试件）、`sandbox/.harness/mcp.json`、`/mcp` 命令；工具动态并入工具面（权限通道留给 T12）；21 条单测；`npm test` 181→202。顺带修 Windows 上 e2e 清理 EPERM 与套件并发导致的 PTY 误判（`maxWorkers: 3`） | 实现 |
+| 2026-11-03 | **T11 完成**：`capability/mcp.ts`（手写 stdio JSON-RPC）、`sandbox/mcp-demo-server.mjs`（fixture，兼测试件）、`sandbox/.harness/mcp.json`、`/mcp` 命令；工具动态并入工具面（权限通道留给 T12）；21 条单测；`npm test` 181→202。顺带修 Windows 上 e2e 清理 EPERM 与套件并发导致的 PTY 误判（`maxWorkers: 3`） | 实现 |
 | 2026-11-03 | **T12 完成**：`capability/registry.ts`（唯一组装点 + 唯一裁决点）、`policy.confirmTool`（share 问人 / 其余模式拦 / 无通道 fail-closed）、3 条架构断言、11 条单测（含真 server 拦截）；`repl`/`agent-demo` 改用 registry，新增 `/tools`；`loop.ts` 一行未改；`npm test` 202→216 | 实现 |
 | 2026-11-03 | **T13 完成**：`terminal/env.ts`（L0 快照 / 合并 / 指纹 / profile 解析）+ `manager`（profile/setup/指纹/cwd 继承/L0 过滤密钥）+ `pty`（`spec.env` 改为完整环境，不再叠 `process.env`）+ `terminal` 工具 create 参数；20 条单测（含真 PTY：L2/env、profile+setup、指纹、cwd 继承）；`npm test` 216→236 | 实现 |
 | 2026-11-03 | **M2 收口 + 手工验收**：按 `docs/testing/20-m2-test-plan.md` 跑 **14/14 通过**（0 失败/0 跳过）；产品缺陷 0，修 1 条 `terminal create` 返回值 cwd 竞态（+1 回归测试）；修正测试文档 5 处；`npm test` 236→237；`git status` 干净 | 验收 |

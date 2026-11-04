@@ -22,8 +22,9 @@ sandbox/
 │   ├── notes.md       用于测试 read / edit（把「未完成」改成「已完成」）
 │   ├── slow.js        每秒打印一次，直到 Ctrl+C —— 测试「接管 + 中断」
 │   └── ask.js         交互式提问 —— 测试「进程在等输入」与「二次 bash 输入」
-└── legacy/
-    └── old-config.json  用于测试危险操作（确认 / 提案 / 删除）
+├── legacy/
+│   └── old-config.json  用于测试危险操作（确认 / 提案 / 删除）
+└── mcp-demo-server.mjs  MCP fixture server（6 个工具；别删——删了 `/mcp` 起不来，reset 会还原它）
 ```
 
 ## 怎么用

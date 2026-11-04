@@ -26,7 +26,7 @@ M2 把 harness 从「五个固定工具」变成「**可扩展能力面**」，�
 | 任务 | 产出 | 关键决定 |
 |---|---|---|
 | **T10 Skill** | `capability/skill.ts`（扫描 + frontmatter + `promptSection`）、`/skill`、3 个样例（run-tests / fix-bug / csv-summarize） | 目录即技能；`SKILL.md` 优先、顶层单 `.md` 回退；**资源由正文自述**，harness 不枚举；`allowed-tools` **只展示不强制**（决策 D5） |
-| **T11 MCP client** | `capability/mcp.ts`（手写 stdio JSON-RPC）、`scripts/mcp-demo-server.mjs`（fixture，兼演示/测试）、`.harness/mcp.json`、`/mcp` | 只做 `tools`；工具名 `mcp__server__tool`；`trust` 默认 **false**；结果 flatten + 大结果落盘；子进程 env 用最小白名单 |
+| **T11 MCP client** | `capability/mcp.ts`（手写 stdio JSON-RPC）、`sandbox/mcp-demo-server.mjs`（fixture，兼演示/测试）、`.harness/mcp.json`、`/mcp` | 只做 `tools`；工具名 `mcp__server__tool`；`trust` 默认 **false**；结果 flatten + 大结果落盘；子进程 env 用最小白名单 |
 | **T12 注册表 + 权限** | `capability/registry.ts`、`policy.confirmTool`、`/tools`、3 条架构断言 | **唯一组装点 + 唯一裁决点**；权限用「包装 `ToolDef`」实现 → **`loop.ts` 一行未改**；`ask` 名单：share 问人 / 其余模式拦 / 无交互通道 fail-closed |
 | **T13 env 模型** | `terminal/env.ts`（L0 快照/合并/指纹/profile）、manager 的 profile·setup·指纹·cwd 继承、`terminal create` 新参数 | `L0 ← L1 ← L2`；**不隐式继承运行时 env**；setup 以「人的身份」重放后立即 handback；指纹只哈希 PATH + 8 个标志变量的存在性 |
 
@@ -123,7 +123,7 @@ src/harness/policy.ts        + confirmTool()（非终端工具的确认通道）
 src/harness/tools.ts         terminal create 支持 profile/setup/env；返回 env_fingerprint
 src/harness/loop.ts          buildSystemPrompt 支持 skillsText / mcpText（仅此改动）
 src/cli/repl.ts              组装 registry；/skill /tools /mcp；启动打印 MCP 状态
-scripts/mcp-demo-server.mjs  本地 fixture MCP server（6 工具，含 sleep/crash 测故障）
+sandbox/mcp-demo-server.mjs  本地 fixture MCP server（6 工具，含 sleep/crash 测故障）
 sandbox/.harness/            skills/{run-tests,fix-bug,csv-summarize} + mcp.json + env.json
 test/capability/*.ts         49 条（skill 17 / mcp 21 / registry 11）
 test/terminal/env.test.ts    21 条（含真 PTY）

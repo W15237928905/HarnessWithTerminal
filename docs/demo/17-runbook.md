@@ -88,7 +88,7 @@ npm run dev -- --mode=propose
 
 ### 剧本 D：M2 能力扩展（4 分钟）—— skill / MCP / 权限 / env
 
-> M2 的新东西。**不需要联网**：MCP 用仓库自带的本地 fixture server（`scripts/mcp-demo-server.mjs`），
+> M2 的新东西。**不需要联网**：MCP 用仓库自带的本地 fixture server（`sandbox/mcp-demo-server.mjs`），
 > 断网也能演。四幕各 1 分钟，可只挑其中两幕。
 
 ```powershell
