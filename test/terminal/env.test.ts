@@ -215,6 +215,14 @@ describe('TerminalManager（env 模型落地）', () => {
     expect(res.snapshot.text).toContain('after-setup');
   }, 40_000);
 
+  it('显式 setup 参数也会被重放（不只 profile 里的）', async () => {
+    const ws = mkWorkspace();
+    const m = mkManager(ws);
+    const s = await m.create({ setup: setEnvCmd('EXPLICIT_SETUP_FLAG', 'explicit-done') });
+    const res = await s.submitAndRead('human', echoEnv('EXPLICIT_SETUP_FLAG'), { maxWaitMs: 20_000 });
+    expect(res.snapshot.text).toContain('explicit-done');
+  }, 40_000);
+
   it('PATH 不同 → 指纹不同；相同 → 指纹相同', async () => {
     const ws = mkWorkspace();
     const m = mkManager(ws);

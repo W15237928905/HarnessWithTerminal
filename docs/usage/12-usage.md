@@ -55,8 +55,8 @@ npm run dev
   （`guard` 只会拦「把输出重定向到工作区外的绝对/上级路径」这类明显动作，拦不住刻意为之）。
 - 想换工作区：`npm run dev -- --dir=E:\my-project`。
 - 把工作区指到项目根（`--dir=.`）会打印警告：agent 可能改到自己的源码。
-- 已知边界：`terminal create` 的 `cwd` 已做工作区校验（M4/E3 修复，越界拒绝）；但 `bash` 仍可用
-  `Set-Location C:\` 之类离开工作区——见上一条「bash 不是沙箱」。
+- 已知边界：`terminal create` 的 `cwd` **未做工作区校验**（可在工作区外起 shell；M4/E3 曾加、M5 撤销——
+  单点校验挡不住 `cd`）；`bash` 仍可用 `Set-Location C:\` 离开工作区——见上一条「bash 不是沙箱」。
   另外四档模式**只约束终端提交**，不约束 `read/write/edit`/MCP 工具面（矩阵见 `docs/harness/28 §6`）。
 - **记忆与工作区绑定**：换 `--dir` = 换一份会话记忆；`sandbox:reset` 不会删记忆与录像。
 

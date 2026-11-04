@@ -74,14 +74,14 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 | `test/harness/guard.test.ts` | 17 | 20 条危险命令规则、级别、改写建议 |
 | `test/harness/policy.test.ts` | 14 | 四档模式、ask/block/rewrite、无人可问 fail-closed |
 | `test/harness/loop.test.ts` | 2 | 工具回调配对（一轮多命令不乱序） |
-| `test/tools.test.ts` | 14 | 路径越界、按键映射、工具注册表、`edit` 的 CRLF 兼容 |
+| `test/tools.test.ts` | 13 | 路径越界、按键映射、工具注册表、`edit` 的 CRLF 兼容 |
 | `test/config.test.ts` | 10 | `.env` 解析、端点拼接、`redact` |
 | `test/security/no-secrets.test.ts` | 4 | **密钥安全回归**：`.env` 被忽略/未跟踪/无 key 形态/模板占位符 |
 | `test/e2e/scenarios.test.ts` | 4 | 三剧本：改文件闭环、人接管→blocked→handback、propose/delegate 策略 |
 | `test/capability/skill.test.ts` | 17 | **M2**：frontmatter / allowed-tools / 扫描 / 系统提示段 / refresh |
 | `test/capability/mcp.test.ts` | 21 | **M2**：分页、大结果落盘、崩溃摘除、base64 不进上下文、工具名 |
 | `test/capability/registry.test.ts` | 11 | **M2**：唯一组装点 + 唯一裁决点、ask 走 policy、fail-closed |
-| `test/terminal/env.test.ts` | 21 | **M2**：L0 快照/剔除密钥、profile 合并、指纹、setup 重放 |
+| `test/terminal/env.test.ts` | 22 | **M2**：L0 快照/剔除密钥、profile 合并、指纹、setup 重放（含显式 setup） |
 | `test/harness/store.test.ts` | 6 | **M3**：会话 JSONL 读写、latest、坏行跳过、prune |
 | `test/harness/context.test.ts` | 6 | **M3**：确定性截断、边界不拆 tool 对、`mergeTurnDelta`（D1 回归） |
 | `test/harness/subagent.test.ts` | 4 | **M3**：工具面裁剪、独立终端、策略钩子、不可递归 |

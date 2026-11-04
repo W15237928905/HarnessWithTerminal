@@ -106,9 +106,9 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 1. **四档模式只约束终端提交**（`session.submit`），不约束 `read/write/edit/terminal/MCP` 工具面——
    `observe` 模式下仍可用工具改文件。工具级权限 M4 明确不做；若将来做，方向是**声明层过滤工具列表**
    （模型看不到 = 访问不到），见 [28 工具供给 §7](docs/harness/28-tool-pipeline.md)。
-2. `terminal create` 的 `cwd` 已在工作区内校验（越界拒绝）；但 `bash` 本身**不是 OS 沙箱**——
-   `cd ..` / `Set-Location C:\` 不在 guard 规则内（只有「输出重定向到工作区外」会被拦/问）；`resolveInside` 是字符串校验，
-   不解析 symlink / junction。
+2. `terminal create` 的 `cwd` **未做工作区校验**（可在工作区外起 shell；M4/E3 曾加、M5 评估后撤销——
+   单点校验挡不住 `cd`）；`bash` 本身不是 OS 沙箱——`cd ..` / `Set-Location C:\` 不在 guard 规则内
+   （只有「输出重定向到工作区外」会被拦/问）；`resolveInside` 是字符串校验，不解析 symlink / junction。
 3. 记忆按**工作区**隔离（换 `--dir=` 就换一份记忆）；压缩只影响喂给模型的那份，对屏幕不可见。
 4. `--replay` 只替换模型，**工具仍真执行**（录像里的写/删会真的发生，回放前先 `npm run sandbox:reset`）；
    子代理单层、串行、只回结论。

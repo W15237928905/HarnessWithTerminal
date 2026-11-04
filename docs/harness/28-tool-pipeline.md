@@ -116,7 +116,7 @@ loop.ts:123   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 | `bash` | ✅（deny/danger 直接拦） | ✅（danger 问人） | ⛔（预填提案） | ⛔ | floor + 模式 + guard |
 | `read` | ✅ | ✅ | ✅ | ✅ | 仅路径边界（`resolveInside`，tools.ts:43） |
 | `write` / `edit` | ✅ | ✅ | ✅ | ✅ | **仅路径边界** |
-| `terminal`（create/list/read/keys/kill） | ✅ | ✅ | ✅ | ✅ | **仅 `create` 的 `cwd` 校验**（越界拒绝；M4/E3 修复）；其余动作无闸 |
+| `terminal`（create/list/read/keys/kill） | ✅ | ✅ | ✅ | ✅ | **无**（`create` 的 `cwd` 不做校验；M4/E3 临时校验已在 M5 撤销） |
 | MCP `write_file`（ask 名单） | ⛔ | 问人 | ⛔ | ⛔ | registry + `confirmTool` |
 | MCP 其它工具 | ✅ | ✅ | ✅ | ✅ | 仅 server 自己的路径校验 |
 | `task` 子代理 | — | — | — | — | 子代理的 `bash` **同一 Policy**；其 `read/write/edit` 与主 agent 同缺口 |

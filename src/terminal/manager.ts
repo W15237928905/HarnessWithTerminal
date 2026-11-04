@@ -172,7 +172,9 @@ export class TerminalManager {
 
     // setup：以**人的身份**重放（它来自配置，不是 agent 的动作，不该被 policy 拦），
     // 跑完把控制权交还 agent，否则这个终端从创建起就归 human 了。
-    if (composed.setup !== undefined) await this.runSetup(session, composed.setup);
+    // 来源二选一：profile 里的 setup，或 create 时显式传的 setup（显式优先）。
+    const setup = o.setup ?? composed.setup;
+    if (setup !== undefined) await this.runSetup(session, setup);
 
     this.emit('session_created', { id: session.id, ...(o.name ? { name: o.name } : {}) });
     return session;

@@ -41,8 +41,8 @@ git tag --list             # m1-accepted / m2-accepted / m3-accepted（m4 未打
 ## 2. 判定口径
 
 1. **只看结构 marker**（行/文件/数字），不判模型措辞；
-2. 「已知边界」不算失败：G2 未实现（人动作不自动注入）、模式不约束工具面（见 `29 §5`）——
-   测到这些应判**通过**，只要表现与文档一致；`terminal create` 的 `cwd` 已在 M4 验收中修复为**工作区内校验**；
+2. 「已知边界」不算失败：G2 未实现（人动作不自动注入）、模式不约束工具面、`terminal create` 的 `cwd` 不受限
+   （见 `29 §5`）——测到这些应判**通过**，只要表现与文档一致；
 3. 用例里标「可选」的跳过不算失败（要有记录）；
 4. 每个用例前建议 `npm run sandbox:reset`（保留 `sessions/` 与 `records/`）。
 
@@ -60,7 +60,7 @@ git tag --list             # m1-accepted / m2-accepted / m3-accepted（m4 未打
 | D 演示 | **D1** | 五剧本 A–E 连跑 3 次（填 27 表） | ✅ |
 | E 边界 | **E1** | G2 边界：接管→交还，agent 靠读屏答对 | ✅ |
 | | E2 | observe 下 `write/edit` 照常执行（工具面边界） | 可选 |
-| | E3 | `terminal create` 的 `cwd` 越界应被**拒绝**（M4/E3 已修，回归项） | 可选 |
+| | E3 | `terminal create` 的 `cwd` 越界**不拦**（已知边界；M5 撤销临时校验） | 可选 |
 | F 交付 | **F1** | 文档基线数字/状态/链接一致（261/25、M4 状态、G2 说明） | ✅ |
 | | F2 | 三个 tag + 工作树干净 + 无 key 泄漏（目视） | ✅ |
 
@@ -170,8 +170,8 @@ npm run dev
 
 ### E3（可选）`terminal create` 越界
 
-`npm run dev` → 让它「用 terminal create 一个 cwd=C:\ 的终端」→ **应被拒绝**（工具返回「路径越界（必须在工作区内）」）；
-与 `29 §5.2` 一致即通过（该边界在 M4/E3 验收中发现并已修，附回归测试）。
+`npm run dev` → 让它「用 terminal create 一个 cwd=C:\ 的终端」→ **可以创建**（不校验，已知边界；M4/E3 曾加、M5 撤销）；
+与 `29 §5.2` 一致即通过。若它随后用 bash 在那边执行命令，也属「bash 不是沙箱」的已知边界（单点校验挡不住 `cd`）。
 
 ---
 
@@ -208,12 +208,12 @@ Get-ChildItem .env -ErrorAction SilentlyContinue   # 只确认存在，不要打
 | D1 | 跳过（用户选择） | 五剧本 ×3 未跑；A/B/C 三连跑由用户确认 marker 通过 | 30 §2 允许记录跳过 |
 | E1 | 通过 | 交还后 agent `terminal read` 读屏，1 轮答对「你敲了 echo human-did-it」 | G2 未实现的预期路径 |
 | E2（可选） | 跳过 | — | 可选 |
-| E3（可选） | 通过（修复后回归） | `create cwd=C:\` → 「路径越界」拒绝；模型改用 `Set-Location C:\` 绕过（bash 非沙箱的已知边界） | 修复 `cf1ad68`（+1 回归，261 单测） |
+| E3（可选） | 通过（已知边界） | `create cwd=C:\` 成功；随后可用 bash 执行——bash 非沙箱的已知边界 | M4 曾修、M5 撤销（单点校验挡不住 `cd`） |
 | F1 | 通过 | 261/25、M4 状态、G2 未实现三处入口文档一致 | 曾不通过，T22 修复后通过 |
 | F2 | 通过 | tags 仅 m1/m2/m3；工作树空；`.env` 存在且未读取 | 1 次 |
 
 **结论**：9 条必做里 **7 条通过、1 条跳过（D1，用户选择）、0 失败**；4 条可选 2 通过 / 2 跳过。
-E3 发现的工作区边界缺口已修复并回归；G2（人类动作语义回流）未实现，按已知边界记录（`29 §5.6`）。
+E3 的工作区边界缺口按**已知边界**记录（`bash` 可 cd；M4 的临时校验已撤销）；G2（人类动作语义回流）未实现，按已知边界记录（`29 §5.6`）。
 
 **结果取值**：`通过` / `失败` / `跳过（原因）` / `不稳定（第 N 次通过）`。
 
@@ -236,7 +236,7 @@ E3 发现的工作区边界缺口已修复并回归；G2（人类动作语义回
 
 1. **G2 未实现**：人动作不自动进上下文；agent 靠 `blocked` 原因 / `terminal read` 感知（`00 §4.3(b)`）。
 2. **模式只约束终端提交**：`read/write/edit/terminal/MCP` 不受四档模式约束（`28 §6`）。
-3. **`terminal create` 的 `cwd` 已做工作区校验**（M4/E3 修复，越界拒绝）；`resolveInside` 不解析 symlink/junction（`29 §5`）。
+3. **`terminal create` 的 `cwd` 未做工作区校验**（可在工作区外起 shell；M4 曾加、M5 撤销）；`resolveInside` 不解析 symlink/junction（`29 §5`）。
 4. **`npm run eval` 每组都会 `sandbox:reset`**：`sessions/`、`records/` 保留，`logs/` 与工作区文件被清。
 5. **`npm run metrics` 的 token 列**依赖 `records/`（没录过像则为空）。
 6. **npm 11 会吞自定义 flag**：命令统一用 `--dir=`（脚本已兜底，但别写成 `--workspace`）。

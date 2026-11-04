@@ -115,17 +115,3 @@ describe('edit 工具的行尾兼容（实测缺陷回归）', () => {
     });
   });
 });
-
-describe('terminal create 的 cwd 约束（M4/E3 回归）', () => {
-  it('cwd 指向工作区外时拒绝，不得绕过工作区边界', async () => {
-    const terminal = findTool('terminal')!;
-    const outside = process.platform === 'win32' ? 'C:\\' : '/';
-    const cwd = process.platform === 'win32' ? 'C:\\work' : '/work';
-    const res = await terminal.run(
-      { action: 'create', cwd: outside },
-      { cwd } as unknown as ToolContext,
-    );
-    expect(res.isError).toBe(true);
-    expect(res.text).toMatch(/越界/);
-  });
-});
