@@ -185,6 +185,8 @@ describe('loadMcpConfig', () => {
         servers: {
           a: { command: 'node', args: ['x.mjs'] },
           b: { command: 'node', trust: true, ask: ['write_file'], timeoutMs: 1234 },
+          // 相对 args / cwd 必须按工作区解析（与启动 cwd 无关）
+          c: { command: 'node', args: ['sub/server.mjs'], cwd: 'sub' },
         },
       }),
       'utf8',
@@ -195,6 +197,8 @@ describe('loadMcpConfig', () => {
     expect(servers['b']?.trust).toBe(true);
     expect(servers['b']?.ask).toEqual(['write_file']);
     expect(servers['b']?.timeoutMs).toBe(1234);
+    expect(servers['c']?.args).toEqual([join(dir, 'sub', 'server.mjs')]);
+    expect(servers['c']?.cwd).toBe(join(dir, 'sub'));
   });
 
   it('坏 JSON 不抛错，返回 warning', () => {

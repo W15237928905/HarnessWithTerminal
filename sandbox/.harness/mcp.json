@@ -2,7 +2,7 @@
   "servers": {
     "demo": {
       "command": "node",
-      "args": ["sandbox/mcp-demo-server.mjs"],
+      "args": ["mcp-demo-server.mjs"],
       "trust": true,
       "ask": ["write_file"],
       "timeoutMs": 15000

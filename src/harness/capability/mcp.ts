@@ -272,16 +272,17 @@ export function loadMcpConfig(workspace: string): LoadMcpConfigResult {
       warnings.push(`${name}: 缺少 command，跳过`);
       continue;
     }
+    // mcp.json 属于工作区：相对 args / cwd 一律相对**工作区根**解析，
+    // 与「从哪个目录启动」无关（2026-11-04 修正：原先按启动 cwd 解析是历史遗留）。
     const args = Array.isArray(cfg['args'])
       ? cfg['args'].map((a) => {
           const s = String(a);
-          if (s.startsWith('-') || isAbsolute(s)) return s;
-          // 相对路径优先按**工作区**解析：这样 mcp.json 可以写 `scripts/server.mjs`
-          // （工作区自包含，不依赖启动目录；2026-11-04 为了让 HWT_Test 独立可跑）。
-          const inWorkspace = resolve(workspace, s);
-          return existsSync(inWorkspace) ? inWorkspace : s;
+          return s.startsWith('-') || isAbsolute(s) ? s : resolve(workspace, s);
         })
       : undefined;
+    const cwdCfg = typeof cfg['cwd'] === 'string' ? cfg['cwd'] : undefined;
+    const cwd =
+      cwdCfg !== undefined && !isAbsolute(cwdCfg) ? resolve(workspace, cwdCfg) : cwdCfg;
     const env =
       cfg['env'] !== null && typeof cfg['env'] === 'object'
         ? Object.fromEntries(
@@ -291,7 +292,7 @@ export function loadMcpConfig(workspace: string): LoadMcpConfigResult {
     servers[name] = {
       command,
       ...(args !== undefined ? { args } : {}),
-      ...(typeof cfg['cwd'] === 'string' ? { cwd: cfg['cwd'] } : {}),
+      ...(cwd !== undefined ? { cwd } : {}),
       ...(env !== undefined ? { env } : {}),
       trust: cfg['trust'] === true,
       ...(Array.isArray(cfg['ask']) ? { ask: cfg['ask'].map(String) } : {}),
