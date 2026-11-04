@@ -72,6 +72,10 @@ class ReadlineBackend implements Backend {
     this.rl.on('SIGINT', () => {
       if (opts.onSigint) opts.onSigint();
       else this.rl.close();
+      // Ctrl+C 的回调通常要 print 一行反馈（"已向终端发送 SIGINT"），
+      // console.log 会把 readline 的提示符顶掉；这里重绘一次，否则要等下一次
+      // 输入/回车提示符才回来（2026-11-04 用户报告的显示问题）。
+      if (!this.closedState) this.rl.prompt(true);
     });
   }
 
