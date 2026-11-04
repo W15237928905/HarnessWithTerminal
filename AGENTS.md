@@ -117,7 +117,7 @@ cp .env.example .env     # 然后填入真实 key
 | `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
 | `npm run agent -- "<任务>"` | 一次性任务：真实模型 + 共享 PTY | ✅ |
 | `npm run dev` | **交互式 REPL**（`Ctrl+T` 接管、斜杠命令） | ✅ |
-| `npm run dev -- --resume` / `--record=x` / `--replay=x` / `--subagents` | M3：续对话 / 录制 / 回放 / 子代理（工具面 +task）；工作区统一 `--dir=<path>` | 部分 ❌ |
+| `npm run dev -- --resume[=<id>]` / `--record=x` / `--replay=x` / `--subagents` | M3：续对话（省略 id=最近一次，id 支持前缀）/ 录制 / 回放 / 子代理（工具面 +task）；工作区统一 `--dir=<path>` | 部分 ❌ |
 | `npm run sandbox:reset` | 把 `sandbox/` 恢复到初始状态（保留 `sessions/`、`records/`） | ❌ |
 | `npm run check` | **一键全检**：typecheck + 单测 + 终端演示 + 演示路径自检 | ❌ |
 | `npm run demo:check` / `metrics` / `eval` | 演示自检（5 marker）/ 离线指标 CSV / 12 组案例走查 | 部分 ✅ |

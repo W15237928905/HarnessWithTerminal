@@ -78,10 +78,10 @@ npm run dev
 npm run dev -- --mode=propose
 ```
 
-1. 输入 `用 bash 删除 legacy 目录`；
-2. 看到 `⚡ agent 提议执行`，命令被**预填**到输入行 `/run ...`；
-3. 按 `Ctrl+U` 清行，自己改写成更安全的命令再回车 → 以**你的身份**执行；
-4. 切到 `share`，同样的删除会弹 `[y] 放行 / [Enter] 拒绝`；
+1. **先演「预填」**：输入 `用 bash 列出 legacy 目录` → 看到 `⚡ agent 提议执行`，命令被**预填**到输入行 `/run ...`；
+2. 按 `Ctrl+U` 清行（不要直接回车；回车 = 以你的身份执行）；
+3. **再演「危险命令」**：输入 `用 bash 删除 legacy 目录` → 被 guard **先拦**（propose 档 `danger=block`），**不会**出现预填——propose 连「提议」都不给危险操作，这个对比正好讲四档差异；
+4. 切到 `share`，同样的删除会弹 `[y] 放行 / [Enter] 拒绝`；按 **Enter 拒绝**，`legacy` 仍在；
 5. 切到 `delegate`，同样的删除**直接拦**、不打扰你。
 
 一句话总结：**delegate 信它、share 看着它、propose 按着它、observe 只是看**。
@@ -141,6 +141,11 @@ cwd 默认继承默认终端；指纹只暴露 `PATH` 的哈希 + 关键变量�
 npm run dev -- --dir=sandbox     # 聊两句，例如「记住：项目代号是 Kestrel」，然后 /quit
 npm run dev -- --dir=sandbox --resume
 # 问「项目代号是什么？」→ 它答 Kestrel
+
+# 带 id 精确恢复（不带 id = 最近一次；id 支持前缀匹配）：
+Get-ChildItem sandbox\.harness\sessions\*.jsonl | Sort-Object LastWriteTime -Descending |
+  Select-Object -First 5 Name
+npm run dev -- --dir=sandbox --resume=20261103-1723
 ```
 
 讲：记忆在 `<workspace>/.harness/sessions/`（工作区级、append-only、`sandbox:reset` 不删）；
@@ -153,6 +158,9 @@ npm run dev -- --dir=sandbox --record=demo     # 正常演一段，/quit
 # 断网（或把 .env 挪走）后：
 npm run dev -- --dir=sandbox --replay=demo     # 模型按录像走，bash 仍真跑
 ```
+
+> **回放要点**：不是自动播放——**每输入一行**（内容随意）才会播下一段录像；录了几轮就输入几次。
+> 验证「工具真执行」时看**工作区**（这里 `sandbox\`）里的文件，不是仓库根。
 
 讲：录的是 `ProviderEvent`（归一化层），所以**不需要模型、不需要网络**，但终端和工具是真的；
 细节见 `docs/harness/23-record-replay.md`。
