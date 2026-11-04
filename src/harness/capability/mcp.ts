@@ -272,7 +272,16 @@ export function loadMcpConfig(workspace: string): LoadMcpConfigResult {
       warnings.push(`${name}: 缺少 command，跳过`);
       continue;
     }
-    const args = Array.isArray(cfg['args']) ? cfg['args'].map(String) : undefined;
+    const args = Array.isArray(cfg['args'])
+      ? cfg['args'].map((a) => {
+          const s = String(a);
+          if (s.startsWith('-') || isAbsolute(s)) return s;
+          // 相对路径优先按**工作区**解析：这样 mcp.json 可以写 `scripts/server.mjs`
+          // （工作区自包含，不依赖启动目录；2026-11-04 为了让 HWT_Test 独立可跑）。
+          const inWorkspace = resolve(workspace, s);
+          return existsSync(inWorkspace) ? inWorkspace : s;
+        })
+      : undefined;
     const env =
       cfg['env'] !== null && typeof cfg['env'] === 'object'
         ? Object.fromEntries(
