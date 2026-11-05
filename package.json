@@ -1,6 +1,7 @@
 {
   "name": "harness-with-terminal",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "A minimal agent harness whose bash tool runs in a shared PTY co-owned by human and agent.",
   "type": "module",

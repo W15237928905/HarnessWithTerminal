@@ -159,3 +159,7 @@ shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自�
 - [30 M4 验收测试计划（9 条）](docs/testing/30-m4-test-plan.md)
 - [M5 论文大纲与图表清单（T23）](docs/thesis-outline.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
+
+## 许可证
+
+[MIT](LICENSE) © 2026 W15237928905
