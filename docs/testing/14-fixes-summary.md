@@ -2,7 +2,7 @@
 
 > **历史快照（M1 验收，2026-11-03）**：本文记录 M1 测试期的 10 个缺陷与当时的单测基线（164 条），
 > 数字与结论保留当时事实、不随代码更新。当前基线见 [`AGENTS.md §2`](../../AGENTS.md) 与
-> [`16-verification.md`](16-verification.md)（**261 passed / 25 files**，一键命令 `npm run check`）；
+> [`16-verification.md`](16-verification.md)（**266 passed / 25 files**，一键命令 `npm run check`）；
 > `sandbox:reset` 现在同时保留 `.harness/sessions/` 与 `.harness/records/`。
 >
 > 这一篇是**结果汇总**，写给三种人看：想快速知道「测了什么、修了什么」的评审；
@@ -17,7 +17,7 @@
 |---|---|
 | 端到端用例 | **26 / 26 通过**（A 基础 5、B 模式 8、C 拦截 3、D 接管 6、E 交互 2、F 多终端 4、G 收尾 4） |
 | 手工验收发现缺陷 | **10 个**，全部修复（其中 #2 为缓解，#9 是 #8 引入的回归） |
-| 单测 | **164 passed**（16 个文件；M1 收口时基线，当前 261 见 16），`tsc --noEmit` 0 错误 |
+| 单测 | **164 passed**（16 个文件；M1 收口时基线，当前 266 见 16），`tsc --noEmit` 0 错误 |
 | 已知风险（记录不修） | 1 条：`bash` 可读工作区外路径（§16.1，设计边界） |
 | 回归复测 | **3 / 3 通过**（A3 edit 直接成功、B4 拦后不绕、E1 `waiting_for_input=true`） |
 | 自动化（T9） | 架构不变量 8 条（`test/arch.test.ts`）+ 三剧本 e2e 4 条（`test/e2e/scenarios.test.ts`），已并入 `npm test` |
@@ -118,7 +118,7 @@
 |---|---|---|
 | 26 个端到端用例 | `git history`（原 `docs/testing/13-test-plan.md`，已删除） | 照着做就能复现本次验收 |
 | 测试工作区 | `sandbox/`（`npm run sandbox:reset`） | 带 bug 的计算器、慢进程、交互程序、危险目录 |
-| 单测 164 条（M1 收口；当前 261，见 16） | `npm test` | 覆盖机制层（屏幕/OSC/状态机/控制权/事件/模式/规则） |
+| 单测 164 条（M1 收口；当前 266，见 16） | `npm test` | 覆盖机制层（屏幕/OSC/状态机/控制权/事件/模式/规则） |
 | 缺陷证据 | 各 commit message + `30` 验收总表 | 答辩时可直接引用「现象 → 根因 → 修复 → 回归」 |
 
 ---

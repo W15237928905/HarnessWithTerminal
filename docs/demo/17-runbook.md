@@ -11,7 +11,7 @@
 
 ```powershell
 cd E:\HarnessWithTerminal
-npm run check                # typecheck + 261 单测 + term-demo + demo:check；全绿才继续
+npm run check                # typecheck + 266 单测 + term-demo + demo:check；全绿才继续
 npm run demo:check           # 期望 PASS 5/5（无模型，~10s；5 个 marker 见 §0.1）
 ```
 
@@ -261,3 +261,4 @@ MCP    /mcp（状态）、/mcp restart demo、/mcp stderr demo
 子代理 npm run dev -- --subagents（task 工具进工具面）
 收尾   /quit
 ```
+

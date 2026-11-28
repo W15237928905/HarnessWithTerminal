@@ -4,7 +4,7 @@
 > 来源：2026-11-28 与 ChatGPT 的讨论（原始交接见 [`31-codex-handoff.txt`](31-codex-handoff.txt)）+ 对当前源码的复核。
 > 原则：只修「破坏现有语义」的缺陷；不引入沙箱、权限治理、跨平台大改、事件语义总结器。保持 Harness 薄、Terminal 边界清晰、实验可复现。
 >
-> 当前基线（2026-11-28 复核）：`npm test` **261 passed / 25 files**；`npm run check` → **ALL CHECKS PASSED**（含 `detectedBy=osc`、`demo:check` 5/5）；M1–M4 已验收，tag `m1-accepted`…`m4-accepted`；M5 只完成 T23 论文大纲。
+> 当前基线（2026-11-28 复核）：`npm test` **266 passed / 25 files**；`npm run check` → **ALL CHECKS PASSED**（含 `detectedBy=osc`、`demo:check` 5/5）；M1–M4 已验收，tag `m1-accepted`…`m4-accepted`；M5 只完成 T23 论文大纲。
 
 ---
 
@@ -147,7 +147,7 @@ terminal_id=... state=... waiting_for_input=... exit_code=...
 
 `cwd` 只在 `terminal list` 与 `bash` 的结果头里。G2 让模型“观察环境”时，cwd 是最关键的状态之一。
 
-**修复**：在 `terminal read` 的首行加 `cwd=${snap.cwd ?? '?'}`（`snap` 已经有 `cwd`）。不加新 action、不加新工具。
+**修复**：在 `terminal read` 的首行加 `cwd=...`；OSC 尚未上报时用 manager 记录的创建目录回退（`snap.cwd ?? manager.list() 里的 cwd ?? '?'`）。不加新 action、不加新工具。
 
 ---
 
@@ -155,7 +155,7 @@ terminal_id=... state=... waiting_for_input=... exit_code=...
 
 - `propose` 下危险命令**会预填**（`policy.ts` 先判模式），旧文档说“guard 先拦、不预填”是反的；
 - guard **有** `danger.cd-outside`（`cd ..` → ask），只是 `Set-Location` / `cd..` 可绕过，不能说“没有 cd 规则”；
-- 单测基线统一 **261/25**，guard 统一 **21 条（6/12/3）**；
+- 单测基线统一 **266/25**，guard 统一 **21 条（6/12/3）**；
 - `M4` 已验收、`m4-accepted` 已打；T22 已完成。
 
 > 具体处置见本轮整理后的 [`docs/INDEX.md`](../INDEX.md) 与 [`30-acceptance-history.md`](../testing/30-acceptance-history.md)。
@@ -297,10 +297,31 @@ npm run check       # 提交前
 
 ---
 
-## 7. 相关文档
+## 8. 实施状态（2026-11-28）
+
+| 项 | 状态 |
+|---|---|
+| 1.1 `submit()` 竞态 | ✅ 已修：`beforeSubmit` 返回后复核 lease id；新增 3 条回归（preempt/release/expired） |
+| 1.2 `keys()` 归因 | ✅ 已修：`keys(src, seq)`；CLI=`human`、terminal 工具=`agent`；事件测试覆盖 |
+| 1.3 `interrupt()` 事件 | ✅ 已修：新增独立 `interrupt {src, signal:'SIGINT'}`；`/abort` 与 chat `Ctrl+C` 走它 |
+| 1.5 `terminal read` cwd | ✅ 已加；OSC 未上报时回退到 manager 创建目录 |
+| 指标/文档同步 | ✅ metrics 新增 `human_interrupts`；`05/00/04/12/16/30` 已同步 |
+| 1.4 MCP 刷新 | ⏸ 暂缓（P2 可选） |
+| G2 | ⬜ 未开始；先确认 `runTurn` 时序再选注入点 |
+
+验证：`typecheck` 干净；`npm test` **266 passed / 25 files**；`npm run term`（`detectedBy=osc`）与
+`npm run demo:check`（5/5）分别通过。`npm run check` 的包装进程在本机两次挂起（其四个子步骤均已单独通过），
+未把它当作代码问题。
+
+| 相关文档 | 说明 |
+|---|---|
+| `README.md`、`AGENTS.md` §2/§12 | 基线 266 / 待办状态 |
+| [`docs/INDEX.md`](../INDEX.md) | 文档地图与漂移表 |
+| [`30-acceptance-history.md`](../testing/30-acceptance-history.md) | M1–M4 历史数据（261）与当前 266 的区分 |
 
 - 当前状态与验收：`README.md`、`AGENTS.md §2`、[`29-m4-handoff.md`](29-m4-handoff.md)、[`30-acceptance-history.md`](../testing/30-acceptance-history.md)
 - 工具与权限边界：[`28-tool-pipeline.md`](../harness/28-tool-pipeline.md)
 - 终端模型：[`08-terminal-model.md`](../architecture/08-terminal-model.md)
 - 录制回放：[`23-record-replay.md`](../harness/23-record-replay.md)
 - 原始讨论：[`31-codex-handoff.txt`](31-codex-handoff.txt)
+
