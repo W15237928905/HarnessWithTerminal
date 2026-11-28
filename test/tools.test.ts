@@ -11,6 +11,7 @@ import {
   findTool,
   type ToolContext,
 } from '../src/harness/tools.js';
+import { TerminalManager } from '../src/terminal/manager.js';
 
 describe('resolveKeySequence', () => {
   it('把键名映射成字节序列', () => {
@@ -66,6 +67,23 @@ describe('工具注册表', () => {
     expect(d).toContain('默认终端');
     expect(d).toContain('waiting_for_input');
   });
+});
+
+describe('terminal read 的观察信息', () => {
+  it('返回 cwd（OSC 未上报时回退到创建目录）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'harness-term-read-'));
+    const m = new TerminalManager({ shellIntegration: false, cols: 100, rows: 24, cwd: dir });
+    try {
+      const s = await m.default();
+      const ctx: ToolContext = { cwd: dir, terminals: m, logDir: dir };
+      const res = await findTool('terminal')!.run({ action: 'read', lines: 5 }, ctx);
+      expect(res.text).toContain(`terminal_id=${s.id}`);
+      expect(res.text).toContain(`cwd=${dir}`);
+    } finally {
+      await m.killAll();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+    }
+  }, 40_000);
 });
 
 describe('edit 工具的行尾兼容（实测缺陷回归）', () => {

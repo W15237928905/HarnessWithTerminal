@@ -33,12 +33,15 @@ describe('指标（T19 离线解析）', () => {
       ev(6, 2000, 'submit', { src: 'agent', text: 'echo hi' }),
       ev(7, 2100, 'guard', { action: 'block', reason: 'x', src: 'agent', text: 'rm -rf' }),
       ev(8, 2200, 'guard', { action: 'rewrite', from: 'a', to: 'b', src: 'agent' }),
+      ev(9, 2300, 'keys', { src: 'agent', key: 'ctrl+c' }),
+      ev(10, 2400, 'interrupt', { src: 'human', signal: 'SIGINT' }),
     ];
     const s = summarizeEvents(events);
-    expect(s.events).toBe(8);
+    expect(s.events).toBe(10);
     expect(s.humanWrites).toBe(1);
     expect(s.humanSubmits).toBe(1);
     expect(s.humanKeys).toBe(1);
+    expect(s.humanInterrupts).toBe(1);
     expect(s.takeovers).toBe(1);
     expect(s.handbacks).toBe(1);
     expect(s.handbackTotalMs).toBe(600); // 1200 → 1800
@@ -106,6 +109,7 @@ describe('指标（T19 离线解析）', () => {
     const csv = toCsv(rows);
     expect(csv.split('\n')).toHaveLength(2);
     expect(csv.split('\n')[0]).toContain('human_submits');
+    expect(csv.split('\n')[0]).toContain('human_interrupts');
     expect(csv.split('\n')[1]).toContain('x');
   });
 });

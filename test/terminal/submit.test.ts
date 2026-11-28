@@ -147,6 +147,57 @@ describe('BeforeSubmit 钩子（T3）', () => {
     });
   }, 40_000);
 
+  it('钩子等待期间人被抢占：不得提交，返回 floor:lost-during-hook', async () => {
+    await withSession(async (s) => {
+      const before = s.events.lastSeq;
+      s.setBeforeSubmit(async () => {
+        s.floor.preempt('human-during-hook');
+        return { action: 'allow' };
+      });
+
+      const r = await s.submit('agent', 'echo SHOULD_NOT_RUN');
+      expect(r.status).toBe('blocked');
+      if (r.status === 'blocked') expect(r.reason).toBe('floor:lost-during-hook');
+      expect(s.floor.owner).toBe('human');
+      expect(s.snapshot(50).text).not.toContain('SHOULD_NOT_RUN');
+      const guards = s.events.since(before).filter((e) => e.type === 'guard');
+      expect(
+        guards.some((e) => (e.payload as { reason?: string }).reason === 'floor:lost-during-hook'),
+      ).toBe(true);
+    });
+  }, 40_000);
+
+  it('钩子等待期间租约被释放：不得提交', async () => {
+    await withSession(async (s) => {
+      s.setBeforeSubmit(async () => {
+        s.floor.release();
+        return { action: 'allow' };
+      });
+
+      const r = await s.submit('agent', 'echo SHOULD_NOT_RUN_EITHER');
+      expect(r.status).toBe('blocked');
+      if (r.status === 'blocked') expect(r.reason).toBe('floor:lost-during-hook');
+      expect(s.floor.owner).toBe('none');
+      expect(s.snapshot(50).text).not.toContain('SHOULD_NOT_RUN_EITHER');
+    });
+  }, 40_000);
+
+  it('钩子等待期间租约过期：不得提交', async () => {
+    await withSession(async (s) => {
+      s.setLeaseMs(20);
+      s.setBeforeSubmit(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return { action: 'allow' };
+      });
+
+      const r = await s.submit('agent', 'echo EXPIRED_SHOULD_NOT_RUN');
+      expect(r.status).toBe('blocked');
+      if (r.status === 'blocked') expect(r.reason).toBe('floor:lost-during-hook');
+      expect(s.floor.owner).toBe('none');
+      expect(s.snapshot(50).text).not.toContain('EXPIRED_SHOULD_NOT_RUN');
+    });
+  }, 40_000);
+
   it('run() 被拦截时返回 blocked 且不等待', async () => {
     await withSession(async (s) => {
       s.floor.preempt();

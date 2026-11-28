@@ -31,6 +31,7 @@ export interface MetricsRow {
   humanWrites: number;
   humanSubmits: number;
   humanKeys: number;
+  humanInterrupts: number;
   takeovers: number;
   handbacks: number;
   handbackTotalMs: number;
@@ -46,6 +47,7 @@ export interface MetricsTotals {
   humanWrites: number;
   humanSubmits: number;
   humanKeys: number;
+  humanInterrupts: number;
   takeovers: number;
   blocked: number;
   rewrites: number;
@@ -85,6 +87,7 @@ interface EventSummary {
   humanWrites: number;
   humanSubmits: number;
   humanKeys: number;
+  humanInterrupts: number;
   takeovers: number;
   handbacks: number;
   handbackTotalMs: number;
@@ -100,6 +103,7 @@ export function summarizeEvents(events: TermEvent[]): EventSummary {
   let humanWrites = 0;
   let humanSubmits = 0;
   let humanKeys = 0;
+  let humanInterrupts = 0;
   let takeovers = 0;
   let handbacks = 0;
   let blocked = 0;
@@ -123,7 +127,10 @@ export function summarizeEvents(events: TermEvent[]): EventSummary {
         }
         break;
       case 'keys':
-        humanKeys += 1;
+        if (p['src'] === 'human') humanKeys += 1;
+        break;
+      case 'interrupt':
+        if (p['src'] === 'human') humanInterrupts += 1;
         break;
       case 'guard':
         if (p['action'] === 'block') blocked += 1;
@@ -152,6 +159,7 @@ export function summarizeEvents(events: TermEvent[]): EventSummary {
     humanWrites,
     humanSubmits,
     humanKeys,
+    humanInterrupts,
     takeovers,
     handbacks,
     handbackTotalMs: handbackDurations.reduce((a, b) => a + b, 0),
@@ -249,6 +257,7 @@ export function computeMetrics(opts: MetricsOptions): { rows: MetricsRow[]; tota
       humanWrites: events.humanWrites,
       humanSubmits: events.humanSubmits,
       humanKeys: events.humanKeys,
+      humanInterrupts: events.humanInterrupts,
       takeovers: events.takeovers,
       handbacks: events.handbacks,
       handbackTotalMs: events.handbackTotalMs,
@@ -265,6 +274,7 @@ export function computeMetrics(opts: MetricsOptions): { rows: MetricsRow[]; tota
     humanWrites: events.humanWrites,
     humanSubmits: events.humanSubmits,
     humanKeys: events.humanKeys,
+    humanInterrupts: events.humanInterrupts,
     takeovers: events.takeovers,
     blocked: events.blocked,
     rewrites: events.rewrites,
@@ -278,14 +288,14 @@ export function toCsv(rows: MetricsRow[]): string {
   const header = [
     'session_id', 'workspace', 'model', 'start', 'end', 'duration_s', 'turns', 'tool_calls',
     'tokens_in', 'tokens_out', 'events', 'human_writes', 'human_submits', 'human_keys',
-    'takeovers', 'handbacks', 'handback_total_ms', 'handback_median_ms',
+    'human_interrupts', 'takeovers', 'handbacks', 'handback_total_ms', 'handback_median_ms',
     'agent_recovery_total_ms', 'blocked', 'rewrites',
   ];
   const lines = rows.map((r) =>
     [
       r.sessionId, r.workspace, r.model, iso(r.start), iso(r.end), r.durationS, r.turns,
       r.toolCalls, r.tokensIn ?? '', r.tokensOut ?? '', r.events, r.humanWrites,
-      r.humanSubmits, r.humanKeys, r.takeovers, r.handbacks, r.handbackTotalMs,
+      r.humanSubmits, r.humanKeys, r.humanInterrupts, r.takeovers, r.handbacks, r.handbackTotalMs,
       r.handbackMedianMs, r.agentRecoveryTotalMs, r.blocked, r.rewrites,
     ]
       .map((v) => csvCell(String(v)))

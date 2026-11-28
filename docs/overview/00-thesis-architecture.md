@@ -5,7 +5,7 @@
 >
 > **状态（2026-11-28）**：本文是选题论证（v0.3 讨论稿定稿）；L0–L4 分级与四档模式仍然有效。
 > 当前基线：**M1–M4 已验收**（`m1-accepted`…`m4-accepted`；T21 attach 砍、T22 完成）；
-> **M5 只完成 T23 论文大纲**；**261 单测 / 25 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
+> **M5 只完成 T23 论文大纲**；**266 单测 / 25 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
 > **工具级权限未实现**（四档模式只管 `bash`，见 [28 §7](../harness/28-tool-pipeline.md)）；G2 仍未实现（见 [32 §2](../handoff/32-repo-improvements.md)）。
 > 实现状态与里程碑以 [AGENTS.md §2/§12](../../AGENTS.md) 与 [29-m4-handoff](../handoff/29-m4-handoff.md) 为准。
 >
@@ -237,7 +237,8 @@ interface TerminalSession {
   read(opts: ReadOptions): Promise<Snapshot>;      // 等 quiet / prompt / exit / regex
   snapshot(tailLines?: number): Snapshot;
   run(command: string, opts?: ReadOptions): Promise<{ submit: SubmitResult; snapshot: Snapshot }>; // bash 的落点
-  keys(seq: string): void;
+  keys(src: Origin, seq: string): void;   // 特殊键序列（事件带来源）
+  interrupt(src: Origin): void;            // SIGINT，记 interrupt 事件
   status(): SessionStatus;
 }
 
@@ -250,7 +251,7 @@ type BeforeSubmit = (req: { src: Origin; text: string; terminalId: string; statu
 
 interface TermEvent {                               // 事件类型以 terminal/events.ts 为准
   seq: number; at: number; stream: string;
-  type: 'data' | 'write' | 'submit' | 'keys' | 'osc' | 'state'
+  type: 'data' | 'write' | 'submit' | 'keys' | 'interrupt' | 'osc' | 'state'
       | 'floor' | 'guard' | 'exit' | 'session_created' | 'session_closed' | 'snapshot' | 'error';
   payload?: unknown; screenHash?: string;
 }
@@ -390,7 +391,7 @@ read({until, idleMs=700, maxWaitMs=30_000}):
 | **M4** 交付层（一键检查 / 指标 / 案例 / 收口） | ✅ 已验收（tag `m4-accepted`；T21 attach ❌ 已砍、T22 ✅）；见 [29](../handoff/29-m4-handoff.md) |
 | **M5** 论文与答辩 | 🔄 T23 大纲 ✅；T24–T26 待做 |
 
-**当前质量基线**：**261 单测 / 25 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
+**当前质量基线**：**266 单测 / 25 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
 `npm run eval` 12/12 组（两批数据，见 [30 §4.1](../testing/30-acceptance-history.md)）。数字以 [AGENTS.md §2/§12](../../AGENTS.md) 为准。
 
 **实际 M3 是「最小版」**（与 v0.3 设想的差距，如实写进论文）：压缩为**确定性截断**（不调模型）、
@@ -453,3 +454,4 @@ subagent **单层串行**（**没有**会话矩阵）、回放**只替换模型*
 - [pi](https://github.com/earendil-works/pi) · [opencode](https://github.com/anomalyco/opencode) · [claw-code](https://github.com/ultraworkers/claw-code) · [claude-code-best](https://github.com/claude-code-best/claude-code) · [claude-code-book](https://github.com/lintsinghua/claude-code-book)
 - [VS Code 1.106 release notes](https://code.visualstudio.com/updates/v1_106#_view-terminal-output-inside-chat)
 - [learn.shareai.run（最小 harness 教程）](https://learn.shareai.run/zh/) · [lintsinghua.github.io（harness 概念）](https://lintsinghua.github.io/)
+

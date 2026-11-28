@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|
 | 0 | `npm run check` | **一键全检**：typecheck + 单测 + 终端演示 + 演示自检 | ❌ | ~1min | `ALL CHECKS PASSED`（失败即停并指明步骤） |
 | 1 | `npm run typecheck` | 类型系统一致性 | ❌ | ~5s | **无输出**（0 错误） |
-| 2 | `npm test` | 行为正确性（261 条） | ❌ | ~35s | `Tests 261 passed` |
+| 2 | `npm test` | 行为正确性（266 条） | ❌ | ~40s | `Tests 266 passed` |
 | 3 | `npm run sandbox:reset` → `cd sandbox; node --test` | 演示工作区基线 | ❌ | ~2s | **pass 1 / fail 2** |
 
 > `npm run check` = `scripts/check-all.ts`（串起 typecheck → 单测 → `term-demo` → `demo-check`）。
@@ -48,7 +48,7 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 
 ---
 
-## 2. `npm test` —— 自动化测试（261 条 / 25 文件）
+## 2. `npm test` —— 自动化测试（266 条 / 25 文件）
 
 ### 2.1 三种测法
 
@@ -58,23 +58,23 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 | **真 PTY 集成** | 真 spawn `pwsh`，写命令读屏幕 | 秒级、依赖本机 PowerShell、跑完自动 kill |
 | **静态扫描** | 读源码解析 import | 毫秒级，把架构规则变成断言 |
 
-### 2.2 文件清单（261 条怎么分）
+### 2.2 文件清单（266 条怎么分）
 
 | 文件 | 条数 | 管什么 |
 |---|---|---|
 | `test/arch.test.ts` | 11 | 架构不变量：依赖方向、`node-pty` 唯一入口、只有 cli 读 stdin、provider 隔离、工具面 5 个、M3 新文件的依赖方向 |
 | `test/terminal/state.test.ts` | 19 | 状态机、两级「是否在等输入」（含中文问句） |
 | `test/terminal/floor.test.ts` | 19 | 控制权：租约 / 抢占 / handback / 过期 / 事件 |
-| `test/terminal/submit.test.ts` | 10 | `submit` + `BeforeSubmit` 钩子（allow/block/rewrite/异常/人绕过） |
+| `test/terminal/submit.test.ts` | 13 | `submit` + `BeforeSubmit` 钩子（allow/block/rewrite/异常/人绕过）+ 钩子期间抢占/释放/过期的竞态回归 |
 | `test/terminal/manager.test.ts` | 6 | 多终端生命周期 + `resizeAll` + `cursor()` |
-| `test/terminal/events.test.ts` | 13 | 事件流：seq / JSONL / 合流 |
+| `test/terminal/events.test.ts` | 14 | 事件流：seq / JSONL / 合流 / `keys` 来源归因 / `interrupt` 事件 |
 | `test/terminal/ondata.test.ts` | 2 | 接管输出通道（原始字节，含 ANSI） |
 | `test/terminal/osc.test.ts` | 13 | OSC 633/133/1337 增量解析、跨 chunk 切断 |
 | `test/terminal/screen.test.ts` | 10 | `@xterm/headless` 屏幕模型、备用屏、宽字符 |
 | `test/harness/guard.test.ts` | 17 | 21 条危险命令规则、级别、改写建议 |
 | `test/harness/policy.test.ts` | 14 | 四档模式、ask/block/rewrite、无人可问 fail-closed |
 | `test/harness/loop.test.ts` | 2 | 工具回调配对（一轮多命令不乱序） |
-| `test/tools.test.ts` | 13 | 路径越界、按键映射、工具注册表、`edit` 的 CRLF 兼容 |
+| `test/tools.test.ts` | 14 | 路径越界、按键映射、工具注册表、`terminal read` 的 cwd、`edit` 的 CRLF 兼容 |
 | `test/config.test.ts` | 10 | `.env` 解析、端点拼接、`redact` |
 | `test/security/no-secrets.test.ts` | 4 | **密钥安全回归**：`.env` 被忽略/未跟踪/无 key 形态/模板占位符 |
 | `test/e2e/scenarios.test.ts` | 4 | 三剧本：改文件闭环、人接管→blocked→handback、propose/delegate 策略 |
@@ -92,7 +92,7 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 
 ```
 Test Files  25 passed (25)
-     Tests  261 passed (261)
+     Tests  266 passed (266)
   Duration  ~35s
 ```
 
@@ -171,7 +171,7 @@ cd E:\HarnessWithTerminal
 
 npm run check                          # 0) 一键全检（推荐）
 npm run typecheck                      # 1) 无输出 = 通过
-npm test                               # 2) 261 passed
+npm test                               # 2) 266 passed
 npm run sandbox:reset                  # 3a) 重置工作区（保留 sessions/records）
 cd sandbox; node --test; cd ..         # 3b) 应 pass 1 / fail 2
 

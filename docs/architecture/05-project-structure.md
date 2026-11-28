@@ -112,9 +112,9 @@ export class TerminalSession {
   /** 立即取屏幕快照（默认尾部 200 行）。 */
   snapshot(tailLines?: number): Snapshot;
 
-  keys(seq: string): void;            // 特殊键序列
+  keys(src: Origin, seq: string): void; // 特殊键序列（事件带来源 human/agent）
   resize(cols: number, rows: number): void;
-  interrupt(): void;                  // 向子进程发 SIGINT
+  interrupt(src: Origin): void;       // 向子进程发 SIGINT，并记 interrupt 事件
   cursor(): { x: number; y: number }; // 接管回放后对齐光标
   status(): SessionStatus;
   on(fn: (e: SessionEvent) => void): () => void;
@@ -209,7 +209,7 @@ terminal 不 import harness/cli；harness 不 import cli；PTY 只在 `terminal/
 | `npm run term` | ❌ | ✅ | **纯终端工具**：无模型的 6 场景演示（状态机、OSC、接管、多终端），对比启发式用 `--no-si` |
 | `npm run dev -- --replay=<name>` | ❌（回放录像） | ✅ | **纯 Harness（断网）**：录制的模型事件驱动 loop，`bash`/MCP 仍真执行；先 `sandbox:reset` |
 | `npm run dev` | ✅ | ✅ | 合流：真实 agent + 真实终端 |
-| `npm run check` / `demo:check` | ❌ | ✅ | 交付层自检：typecheck + 261 单测 + term-demo + 5 个演示 marker |
+| `npm run check` / `demo:check` | ❌ | ✅ | 交付层自检：typecheck + 266 单测 + term-demo + 5 个演示 marker |
 
 > v1.0 设想的 `--fake-provider` 与 `npm run replay -- demo1.jsonl` **未实现**；实际断网演示用
 > `--record=<name>` 录制后 `--replay=<name>` 回放（见 [23](../harness/23-record-replay.md)）。
@@ -286,3 +286,4 @@ terminal 不 import harness/cli；harness 不 import cli；PTY 只在 `terminal/
 | 1 | 两部分命名：`src/terminal` + `src/harness`，还是 `packages/`？ | **采用 `src/terminal` + `src/harness`**（另加 `src/cli`），不拆 monorepo |
 | 2 | 是否 W4 就发布 `npm run term` 独立演示？ | **是**：`npm run term` 无模型可跑，一直是终端层的可行性检查点 |
 | 3 | 02 文档里的旧路径（`src/broker/`、`src/agent/`、`src/ui/`）需统一改名 | **已改**：02 顶部已标「路径以 05 为准」；本文件 §1 为实际目录 |
+

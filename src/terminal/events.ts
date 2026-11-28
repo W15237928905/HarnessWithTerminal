@@ -22,6 +22,7 @@ export type TermEventType =
   | 'write'
   | 'submit'
   | 'keys'
+  | 'interrupt'
   | 'osc'
   | 'state'
   | 'snapshot'

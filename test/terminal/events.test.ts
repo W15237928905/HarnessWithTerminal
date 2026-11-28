@@ -136,13 +136,30 @@ describe('会话事件（真实 shell）', () => {
     }
   }, 40_000);
 
-  it('keys 事件把 Ctrl-C 记成人可读的名字', async () => {
+  it('keys 事件把 Ctrl-C 记成人可读的名字，并区分 human / agent', async () => {
     const m = mk();
     try {
       const s = await m.create({ name: 'e2' });
-      s.keys('\x03');
-      const ev = s.events.all().find((e) => e.type === 'keys');
-      expect(ev?.payload).toMatchObject({ key: 'ctrl+c' });
+      s.keys('human', '\x03');
+      s.keys('agent', '\x03');
+      const keys = s.events.all().filter((e) => e.type === 'keys');
+      expect(keys).toHaveLength(2);
+      expect(keys[0]?.payload).toMatchObject({ src: 'human', key: 'ctrl+c' });
+      expect(keys[1]?.payload).toMatchObject({ src: 'agent', key: 'ctrl+c' });
+    } finally {
+      await m.killAll();
+    }
+  }, 40_000);
+
+  it('interrupt 事件与 keys 分开：记录 SIGINT 与来源', async () => {
+    const m = mk();
+    try {
+      const s = await m.create({ name: 'e2b' });
+      s.interrupt('human');
+      const ev = s.events.all().find((e) => e.type === 'interrupt');
+      expect(ev?.payload).toMatchObject({ src: 'human', signal: 'SIGINT' });
+      // 不伪装成按键事件
+      expect(s.events.all().some((e) => e.type === 'keys')).toBe(false);
     } finally {
       await m.killAll();
     }

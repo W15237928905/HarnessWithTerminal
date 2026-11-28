@@ -285,6 +285,9 @@ export class TerminalSession {
       this.emit('guard', { action: 'block', reason, src, text });
       return { status: 'blocked', reason };
     }
+    // 钩子可能 await；期间人可能抢占/释放/租约过期。记录本次授权的 lease id，
+    // 返回后必须确认「仍是同一个租约」，仅看 owner==='agent' 不够（可能已被新租约接管）。
+    const leaseId = granted.lease?.id;
     // 申请到了但最终没写：把租约交还，别让 agent 白占着终端
     const releaseIfUnused = (): void => {
       if (granted.lease) this.floor.release(granted.lease.id);
@@ -319,6 +322,17 @@ export class TerminalSession {
       }
     }
 
+    // 异步钩子返回后，确认控制权仍在本次授权手里；否则绝不提交。
+    const stillOwns =
+      this.floor.owner === 'agent' &&
+      this.floor.lease !== null &&
+      this.floor.lease.id === leaseId;
+    if (!stillOwns) {
+      const reason = 'floor:lost-during-hook';
+      this.emit('guard', { action: 'block', reason, src, text: finalText });
+      return { status: 'blocked', reason };
+    }
+
     this.writeAndSubmit(src, finalText);
     return { status: 'submitted', text: finalText, edited };
   }
@@ -345,11 +359,11 @@ export class TerminalSession {
   }
 
   /** 发送原始键序列，例如 '\x03'（Ctrl-C）、'\x1b[A'（上箭头）。 */
-  keys(seq: string): void {
+  keys(src: Origin, seq: string): void {
     if (this.disposed) return;
     this.proc.write(seq);
     const label = seq === '\x03' ? 'ctrl+c' : seq === '\x04' ? 'ctrl+d' : JSON.stringify(seq);
-    this.emit('keys', { src: 'human', key: label });
+    this.emit('keys', { src, key: label });
   }
 
   resize(cols: number, rows: number): void {
@@ -378,8 +392,10 @@ export class TerminalSession {
     return this.screen.cursor();
   }
 
-  interrupt(): void {
+  interrupt(src: Origin): void {
+    if (this.disposed) return;
     this.proc.interrupt();
+    this.emit('interrupt', { src, signal: 'SIGINT' });
   }
 
   // ───────────────────────── 工具 ─────────────────────────

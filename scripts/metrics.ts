@@ -57,7 +57,7 @@ for (const r of rows) {
 console.log('');
 console.log(
   `totals: sessions=${totals.sessions} events=${totals.events} human_submits=${totals.humanSubmits} ` +
-    `human_writes=${totals.humanWrites} human_keys=${totals.humanKeys} takeovers=${totals.takeovers} ` +
+    `human_writes=${totals.humanWrites} human_keys=${totals.humanKeys} human_interrupts=${totals.humanInterrupts} takeovers=${totals.takeovers} ` +
     `blocked=${totals.blocked} rewrites=${totals.rewrites} tokens=${totals.tokensIn}/${totals.tokensOut}`,
 );
 

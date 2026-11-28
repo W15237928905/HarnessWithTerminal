@@ -415,8 +415,11 @@ const terminalTool: ToolDef = {
         if ('error' in picked) return { text: picked.error, isError: true };
         const n = Math.min(500, Math.max(1, Number(input['lines'] ?? 60)));
         const snap = picked.session.snapshot(n);
+        // OSC cwd 是异步上报的；未上报时回退到 manager 记录的创建目录
+        const info = ctx.terminals.list().find((t) => t.id === picked.session.id);
+        const cwd = snap.cwd ?? info?.cwd ?? '?';
         return {
-          text: `terminal_id=${picked.session.id}  state=${snap.state}  waiting_for_input=${snap.waitingForInput}  exit_code=${snap.exitCode ?? 'null'}\n--- screen ---\n${snap.lines.join('\n') || '(空屏)'}`,
+          text: `terminal_id=${picked.session.id}  state=${snap.state}  waiting_for_input=${snap.waitingForInput}  exit_code=${snap.exitCode ?? 'null'}  cwd=${cwd}\n--- screen ---\n${snap.lines.join('\n') || '(空屏)'}`,
         };
       }
       case 'keys': {
@@ -427,7 +430,7 @@ const terminalTool: ToolDef = {
         if (seq === null) {
           return { text: `不认识的键：${keyName}。可用：${Object.keys(KEY_MAP).join(', ')}`, isError: true };
         }
-        picked.session.keys(seq);
+        picked.session.keys('agent', seq);
         return { text: `已向 ${picked.session.id} 发送 ${keyName}` };
       }
       case 'kill': {

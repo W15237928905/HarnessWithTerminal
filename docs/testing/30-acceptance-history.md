@@ -4,14 +4,14 @@
 > 历史细节：M1 的 10 个缺陷见 [`14-fixes-summary.md`](14-fixes-summary.md)；
 > M4 交接见 [`29-m4-handoff.md`](../handoff/29-m4-handoff.md)；验证命令见 [`16-verification.md`](16-verification.md)。
 >
-> 当前基线（2026-11-28）：**261 单测 / 25 文件**；`npm run check` 全绿；四个 tag 齐全。
+> 当前基线（2026-11-28）：**266 单测 / 25 文件**；`npm run check` 全绿；四个 tag 齐全。
 
 ---
 
 ## 0. 一句话
 
 M1 教学主线（26/26）→ M2 能力扩展（14/14）→ M3 工程收口（9/9）→ M4 交付层（记录表 11 项：8 通过 / 1 跳过 / 2 可选跳过 / 0 失败）。
-每个里程碑都打了 tag；单测从 164 → 237 → 256 → 261。
+每个里程碑都打了 tag；单测从 164 → 237 → 256 → 261（M4）→ 266（P0 回归）。
 
 ---
 
@@ -69,14 +69,14 @@ M1 教学主线（26/26）→ M2 能力扩展（14/14）→ M3 工程收口（9/
 |---|---|---|
 | A1 `npm run check` | 通过 | typecheck → 单测 → term demo → demo-check，末行 `ALL CHECKS PASSED` |
 | A2 `npm run demo:check` | 通过 | 5 行 PASS + `ALL PASS（5/5）` |
-| B1 `npm run metrics` | 通过 | CSV 21 列；`sessions=10`，`events=0` 属预期 |
+| B1 `npm run metrics` | 通过 | CSV 22 列（新增 `human_interrupts`）；`sessions=10`，`events=0` 属预期 |
 | B2 抽样核对（可选） | 跳过 | — |
 | C1 `npm run eval` | 通过 | 第二次复跑 12/12 exit=0；blocked 分布 2/3/1/1 |
 | D1 五剧本 ×3 | **跳过（用户选择）** | 仅由用户确认 marker；非自动化 |
 | E1 G2 边界 | 通过 | 交还后 agent `terminal read` 读屏，1 轮答对 |
 | E2 observe 改文件（可选） | 跳过 | — |
 | E3 `terminal create` cwd 越界 | 通过（已知边界） | 可创建；M4/E3 加过校验、M5 撤销 |
-| F1 文档基线 | 通过 | 261/25、M4 状态、G2 未实现三处一致 |
+| F1 文档基线 | 通过 | 261/25（M4 当时）、M4 状态、G2 未实现三处一致 |
 | F2 仓库卫生 | 通过 | tag 齐全、工作树干净、`.env` 未读取 |
 
 ### 4.1 12 组走查有两批数据（重要）
@@ -93,13 +93,13 @@ M1 教学主线（26/26）→ M2 能力扩展（14/14）→ M3 工程收口（9/
 ## 5. 现在怎么验（当前基线）
 
 ```powershell
-npm run check        # typecheck + 261 单测 + term-demo + demo:check
+npm run check        # typecheck + 266 单测 + term-demo + demo:check
 npm run demo:check   # 5 marker，无模型，约 10s
 npm run metrics      # 离线解析 .harness/ → CSV
 npm run eval         # 12 组，需要模型
 ```
 
-- `npm run check` 全绿 = 261/261、`detectedBy=osc`、5/5 marker；
+- `npm run check` 全绿 = 266/266、`detectedBy=osc`、5/5 marker；
 - `npm run eval` 属“需要模型 + 费用”的验收，不作为每次提交门槛；
 - 手工接管（`Ctrl+T`/`Ctrl+]`）仍需真 TTY，自动测试只覆盖机制层。
 

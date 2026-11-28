@@ -82,7 +82,7 @@ stdin，必须排队。floor control 从「可选的好设计」变成「不做�
 | `/skill [name]` | 列出技能（名字/描述/入口/行数）；给名字打印正文 | 技能不占工具面（`docs/harness/06`） |
 | `/mcp [restart\|stderr <name>]` | 查看 MCP server 状态 / 重连 / 看它的 stderr | 细节见 `docs/harness/07` |
 | `/tools` | 列出当前生效的工具面（内置 / mcp 来源）、MCP 状态、技能 | 工具链见 `docs/harness/28` |
-| `/abort` | 向终端子进程发 SIGINT（只影响终端里的命令，不中断模型流） | 接管态可直接按 `Ctrl+C` |
+| `/abort` | 向终端子进程发 SIGINT（只影响终端里的命令，不中断模型流），并记 `interrupt {src:'human', signal:'SIGINT'}` 事件 | 接管态可直接按 `Ctrl+C` |
 | `/help` | 列出以上 | |
 | `/quit`（别名 `/exit`） | 退出（同时清理所有终端、关闭 MCP） | 也支持 `Ctrl+D` |
 
@@ -273,15 +273,16 @@ mcp demo: connected · 6 个工具 · mcp-demo@0.1.0
 > M1 时 1–4 由**手工 26 用例**覆盖（[`testing/30`](../testing/30-acceptance-history.md)）；
 > T9 另用「脚本化 provider + 真 PTY」把三条主链路放进 `npm test`
 > （`test/e2e/scenarios.test.ts`），但**接管的前端渲染**（Ctrl+T 的按键、窗口标题、退格）
-> 仍需真 TTY，属手工项。当前机制层基线是 **261 条单测**
+> 仍需真 TTY，属手工项。当前机制层基线是 **266 条单测**
 > （[`testing/16`](../testing/16-verification.md)）与下面的 `npm run check`。
 
 ### 7.2 当前（M4）一键验收
 
 ```powershell
-npm run check      # typecheck + 261 单测 + npm run term + npm run demo:check
+npm run check      # typecheck + 266 单测 + npm run term + npm run demo:check
 npm run demo:check # 只跑 5 个演示 marker（无模型，~10s）
 ```
 
 - `npm run check`：任一步失败即停；输出 `ALL CHECKS PASSED` 才算过（[`demo/17 §0.1`](../demo/17-runbook.md)）；
 - M1–M4 的验收总表见 [`testing/30`](../testing/30-acceptance-history.md)，案例数据见 [`eval-cases`](../eval-cases.md)。
+

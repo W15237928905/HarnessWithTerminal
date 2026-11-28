@@ -232,7 +232,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           }
         },
         onSigint: () => {
-          current.interrupt();
+          current.interrupt('human');
           out.info('已向终端发送 SIGINT（Ctrl+C）');
         },
       });
@@ -566,13 +566,13 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           out.error(`不认识的键：${arg}`);
           return true;
         }
-        current.keys(seq);
+        current.keys('human', seq);
         out.event(`已发送按键 ${arg}`);
         handbackToAgent('cli-key');
         return true;
       }
       case '/abort': {
-        current.interrupt();
+        current.interrupt('human');
         out.event('已向终端发送 SIGINT');
         return true;
       }
