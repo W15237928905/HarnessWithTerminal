@@ -97,6 +97,9 @@ export class InterventionTracker {
   // 只记 id，不保留 Session；晚到事件据此生成“已关闭”通知。
   private readonly closedIds = new Set<string>();
 
+  // 已经生成并确认过 closed 通知的终端：后续晚到/误操作事件不再重复制造 pending。
+  private readonly closedDoneIds = new Set<string>();
+
   /** 吃一条终端/管理器事件；只认 human 的 handback / keys / interrupt。 */
   record(e: TermEvent): void {
     const p = (e.payload ?? {}) as Record<string, unknown>;
@@ -149,11 +152,13 @@ export class InterventionTracker {
       if (n.closed) s.notifiedClosed = true;
       if (s.closed && s.notifiedClosed && s.version <= s.notifiedVersion) {
         this.states.delete(n.terminalId);
+        this.closedDoneIds.add(n.terminalId);
       }
     }
   }
 
   private mark(terminalId: string): void {
+    if (this.closedDoneIds.has(terminalId)) return;
     const closed = this.closedIds.has(terminalId);
     const s = this.states.get(terminalId) ?? {
       version: 0,
@@ -673,6 +678,10 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
       case '/run': {
         if (!arg) {
           out.error('用法：/run <命令>');
+          return true;
+        }
+        if (current.status().state === 'exited') {
+          out.warn('当前终端已关闭；请用 /term 切回可用终端。');
           return true;
         }
         // 人主动敲的命令，走 human 提交（绕过策略），与 agent 的 bash 区分开

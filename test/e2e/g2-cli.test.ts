@@ -289,6 +289,9 @@ describe('G2 v1 · 真实 CLI 的通知注入与持久化', () => {
       JSON.stringify({ __request: true }),
       JSON.stringify({ type: 'text', delta: 'third' }),
       JSON.stringify({ type: 'stop', reason: 'end_turn' }),
+      JSON.stringify({ __request: true }),
+      JSON.stringify({ type: 'text', delta: 'fourth' }),
+      JSON.stringify({ type: 'stop', reason: 'end_turn' }),
     ]);
 
     const cli = startCli(ws);
@@ -309,12 +312,17 @@ describe('G2 v1 · 真实 CLI 的通知注入与持久化', () => {
       await cli.waitFor(/after close/);
       cli.write('task two\n');
       await cli.waitFor(/third/);
+      // 对已关闭终端执行 /run：应被拒绝，且不能再次制造 closed 通知
+      cli.write('/run echo hi\n');
+      await cli.waitFor(/当前终端已关闭/);
+      cli.write('task three\n');
+      await cli.waitFor(/fourth/);
       cli.write('/quit\n');
       const code = await cli.waitExit(30_000);
       expect(code, cli.output()).toBe(0);
 
       const turns = readTurns(ws);
-      expect(turns.length, cli.output()).toBe(3);
+      expect(turns.length, cli.output()).toBe(4);
 
       const closedNotice = lastUserText(turns[1]!);
       expect(closedNotice).toContain('[Human Intervention]');
@@ -325,6 +333,10 @@ describe('G2 v1 · 真实 CLI 的通知注入与持久化', () => {
       const after = lastUserText(turns[2]!);
       expect(after).toBe('task two');
       expect(after).not.toContain('[Human Intervention]');
+
+      const afterDeadRun = lastUserText(turns[3]!);
+      expect(afterDeadRun).toBe('task three');
+      expect(afterDeadRun).not.toContain('[Human Intervention]');
     } finally {
       await cli.stop();
     }

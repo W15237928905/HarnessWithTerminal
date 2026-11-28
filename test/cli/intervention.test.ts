@@ -88,6 +88,11 @@ describe('InterventionTracker（G2 v1）', () => {
 
     t.confirm(t.pending());
     expect(t.pending()).toEqual([]);
+
+    // closed 通知已确认后，晚到的 keys/handback（例如对已死终端 /run）不再重复制造通知
+    t.record(keys('pending', 'human'));
+    t.record(handback('pending', 'cli-run'));
+    expect(t.pending()).toEqual([]);
   });
 
   it('通知期间终端关闭：本轮 confirm 后仍保留 closed pending', () => {
