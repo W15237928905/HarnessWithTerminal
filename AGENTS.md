@@ -238,13 +238,13 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 9 | shell integration 启动慢 ~1s | 定位脚本要 spawn 一次 `code`。已缓存结果；`HARNESS_SI=0` 可关 |
 | 10 | 终端是共享的、有状态的 | 测试/演示别在真实 cwd 里做破坏性操作；`bash` 的 cwd 跨调用保持，不要写 `cd x && y` |
 | 11 | **人 write 会自动抢占控制权** | 人敲一下键盘 `floor.owner` 就变 `human`，此后 agent 的 `submit` 被拦成 `blocked`，直到调用 `floor.handback()`；写测试时记得交还 |
-| 12 | **别在项目根目录直接让 agent 跑** | `npm run dev` 会自动把工作区设成 `./sandbox`；要用别的目录就 `--dir=<dir>`（推荐；`--workspace` 是 npm 自己的配置名，会被吞）。指向项目根（`--dir=.`）会打印警告——agent 可能改到自己的源码 |
+| 12 | **别在项目根目录直接让 agent 跑** | `npm run dev` 会自动把工作区设成 `./sandbox`；要用别的目录就 `--dir=<dir>`。指向项目根（`--dir=.`）会打印警告——agent 可能改到自己的源码 |
 | 13 | **`edit` 与 CRLF** | Windows 上工作区文件常是 CRLF（`core.autocrlf=true`），而 `read` 拆行后模型看到的是 LF。`tests/tools.test.ts` 已覆盖「CRLF 文件 + LF old」；`edit` 内部会归一化行尾并保持原文件风格，别改回裸 `indexOf` |
 | 14 | **别在测试后 `git add -A`** | sandbox 里可能正躺着 agent 的改动：`a75d9ac` 就是这样把「已修好的 calc.js」提交了，导致 reset 后基线再没有 bug。提交前先看 `git status sandbox/`，只 add 自己要改的文件 |
 | 15 | **接管提示不能占屏幕行** | ConPTY 用**绝对行号**重绘；横幅/空行会让宿主光标与 PTY 光标错位，表现为退格跳行、虚影。提示放**窗口标题**，回放后用 `session.cursor()` 对齐（`72843fe`） |
 | 16 | **`Ctrl+C` 不等于清行** | 本实现里 `Ctrl+C` = 向终端发 SIGINT（不清 readline 输入行）；清行用 `Ctrl+U`。提案模式下若用 Ctrl+C 再回车，会把预填的 `/run ...` 执行掉 |
 | 17 | **npm 11 不转发自定义 flag** | `npm run dev -- --mode=delegate` 里的 `--mode` 会被 npm 当成自己的配置，**不进 `process.argv`**（只写成 `npm_config_mode` 环境变量）。`src/index.ts` / `agent-demo.ts` 已读该环境变量兜底，所以文档里的写法仍可用；新增 flag 时别忘了加这条兜底 |
-| 18 | **`--workspace` 是 npm 的配置名** | 通过 `npm run` 传 `--workspace=…` 会报 `No workspaces found`。用 `--dir=<path>`；直接 `npx tsx src/index.ts --workspace=…` 时才安全 |
+| 18 | **`--workspace` 已删除** | 统一用 `--dir=<path>`；直接传 `--workspace` 会报错 |
 | 19 | **回放时工具有副作用** | `--replay` 只替换模型，`bash` 照常真执行——录像里的 `rm` 会真的删。**回放前先 `npm run sandbox:reset`**，否则模型台词对不上现场（`docs/harness/23 §7`） |
 | 20 | **`sandbox:reset` 不删记忆与录像** | `git clean` 带了 `-e sandbox/.harness/sessions -e sandbox/.harness/records`；想清空自己删对应目录。换 `--dir=` 换工作区 = 换一份记忆 |
 | 21 | **`cmd.exe` 没有 shell integration** | 自动降级到启发式（`detectedBy=heuristic`），功能不减、只慢；要稳定演 OSC 就统一用 `pwsh` |
@@ -333,6 +333,7 @@ M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/hand
 | `docs/handoff/10-roadmap.md` | **当前路线图**：仓库改进 P0/P1 + M5 论文任务 | 决定先做什么 |
 | `docs/architecture/11-env-model.md` | **环境变量模型**：L0–L3、`setup` 重放、安全 | 动 env / 新建终端前 |
 | `docs/usage/12-usage.md` | **使用手册**：启动、四种模式、接管、命令、排错 | 自己用 / 演示 |
+| `docs/脚本参数速查.md` | **脚本与参数速查**：npm scripts、参数、默认值、覆盖范围 | 查命令 / 改脚本 |
 | `docs/testing/14-fixes-summary.md` | M1 10 个缺陷的「现象→根因→修复→回归」 | 答辩素材 / 交接 |
 | `docs/testing/16-verification.md` | 验证命令（一键 + 三条基础）、预期与排错 | 验收 / 改完代码 |
 | `docs/demo/17-runbook.md` | 演示手册：五剧本、5 marker、成功判据、常见意外 | 演示 / 答辩 |
@@ -342,7 +343,7 @@ M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/hand
 | `docs/harness/28-tool-pipeline.md` | 工具供给全链路 + 工具级权限设计（未实现） | 答辩「工具怎么给」 |
 | `docs/handoff/29-m4-handoff.md` | M4 交接：交付、决策、质量数据、已知边界 | 接手 / 理解边界 |
 | `docs/testing/30-acceptance-history.md` | **M1–M4 验收总表**：用例数、缺陷、tag、M4 记录、两批 eval 数据 | 验收 / 答辩自查 |
-| `docs/handoff/31-codex-handoff.txt` | Codex 交接原文（2026-11-28，输入材料） | 追溯改进建议来源 |
+| `docs/31-codex-handoff.txt` | Codex 交接原文（2026-11-28，输入材料） | 追溯改进建议来源 |
 | `docs/handoff/32-repo-improvements.md` | **仓库改进清单**：P0 竞态/事件归因、P1 MCP/cwd、G2 设计 | 决定改什么 |
 | `docs/thesis-outline.md` | M5-T23 论文大纲：8 章 + 17 图 / 16 表 | 写论文 / 出 PPT |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |

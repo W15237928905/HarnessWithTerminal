@@ -214,7 +214,7 @@ function isHarnessRepo(dir: string): boolean {
  * 决定 agent 的工作区。
  *
  * 安全默认：在项目根目录直接 `npm run dev` 时，**不让 agent 在源码里乱动**——
- * 自动落到 `./sandbox`。要指向别处就用 `--workspace=<dir>`。
+ * 自动落到 `./sandbox`。要指向别处就用 `--dir=<dir>`。
  */
 function resolveWorkspace(explicit?: string): string {
   if (explicit) return resolve(explicit);

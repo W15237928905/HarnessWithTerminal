@@ -213,7 +213,7 @@ terminal 不 import harness/cli；harness 不 import cli；PTY 只在 `terminal/
 
 > v1.0 设想的 `--fake-provider` 与 `npm run replay -- demo1.jsonl` **未实现**；实际断网演示用
 > `--record=<name>` 录制后 `--replay=<name>` 回放（见 [23](../harness/23-record-replay.md)）。
-> **工作区统一用 `--dir=<path>`**（`--workspace` 是 npm 自己的配置名，经 `npm run` 传会被吞，见 `AGENTS §10` 第 18 条）。
+> **工作区统一用 `--dir=<path>`**；`--workspace` 已删除。
 
 `npm run term` 这条**非常重要**：它在 W4 就能跑，不依赖模型、不依赖选题，可以直接作为「交互终端工具」这个交付物的独立演示，也是最好的调试入口（不用每次等模型）。
 

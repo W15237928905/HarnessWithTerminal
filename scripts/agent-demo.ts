@@ -22,6 +22,11 @@ import { Policy, type Mode } from '../src/harness/policy.js';
 
 const ARGV = process.argv.slice(2);
 
+if (ARGV.some((a) => a === '--workspace' || a.startsWith('--workspace='))) {
+  console.error('--workspace 已删除；请用 --dir=<path> 指定工作区。');
+  process.exit(1);
+}
+
 /** `--name=value`；npm 11 会把自定义 flag 丢进 npm_config_<name> 环境变量，这里兜底。 */
 const argOf = (name: string): string | undefined => {
   const eq = ARGV.find((a) => a.startsWith(`--${name}=`));
@@ -33,9 +38,9 @@ const argOf = (name: string): string | undefined => {
 const WANT_EVENTS = ARGV.includes('--events') || process.env['npm_config_events'] === 'true';
 const EVENT_DIR = '.harness/events';
 
-/** `--dir=<path>`（推荐）或 `--workspace=<path>` 显式指定工作区；否则按老规则推导。 */
+/** `--dir=<path>` 显式指定工作区；否则按老规则推导。 */
 const WORKSPACE = (() => {
-  const explicit = argOf('dir') ?? argOf('workspace');
+  const explicit = argOf('dir');
   if (explicit !== undefined && explicit !== '') return resolve(explicit);
   const cwd = process.cwd();
   const sandbox = join(cwd, 'sandbox');

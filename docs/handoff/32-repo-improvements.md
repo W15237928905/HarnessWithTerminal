@@ -1,7 +1,7 @@
 # 32 · 仓库改进清单（代码 / 测试 / 文档）
 
 > 性质：**实验仓库的工程改进**，不是生产化清单，也不是论文正文。
-> 来源：2026-11-28 与 ChatGPT 的讨论（原始交接见 [`31-codex-handoff.txt`](31-codex-handoff.txt)）+ 对当前源码的复核。
+> 来源：2026-11-28 与 ChatGPT 的讨论（原始交接见 [`31-codex-handoff.txt`](../31-codex-handoff.txt)）+ 对当前源码的复核。
 > 原则：只修「破坏现有语义」的缺陷；不引入沙箱、权限治理、跨平台大改、事件语义总结器。保持 Harness 薄、Terminal 边界清晰、实验可复现。
 >
 > 当前基线（2026-11-28 复核）：`npm test` **280 passed / 27 files**；`npm run check` → **ALL CHECKS PASSED**（含 `detectedBy=osc`、`demo:check` 5/5）；M1–M4 已验收，tag `m1-accepted`…`m4-accepted`；M5 只完成 T23 论文大纲。
@@ -330,4 +330,4 @@ npm run check       # 提交前
 - 工具与权限边界：[`28-tool-pipeline.md`](../harness/28-tool-pipeline.md)
 - 终端模型：[`08-terminal-model.md`](../architecture/08-terminal-model.md)
 - 录制回放：[`23-record-replay.md`](../harness/23-record-replay.md)
-- 原始讨论：[`31-codex-handoff.txt`](31-codex-handoff.txt)
+- 原始讨论：[`31-codex-handoff.txt`](../31-codex-handoff.txt)

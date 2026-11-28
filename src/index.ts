@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 入口：
- *   npm run dev -- [--mode=share|delegate|propose|observe] [--workspace=<dir>] [--events]
+ *   npm run dev -- [--mode=share|delegate|propose|observe] [--dir=<dir>] [--events]
  *                  [--resume[=<id>]] [--record=<name>] [--replay=<name>] [--subagents]
  *
  * 安全默认：在项目根目录直接跑时，工作区自动落到 ./sandbox，避免 agent 改到自己的源码。
@@ -11,6 +11,12 @@ import { startRepl } from './cli/repl.js';
 import type { Mode } from './harness/policy.js';
 
 const argv = process.argv.slice(2);
+
+// --workspace 已删除：npm 11 会把它当自己的 workspace 配置，且与 --dir 重复。
+if (argv.some((a) => a === '--workspace' || a.startsWith('--workspace='))) {
+  console.error('--workspace 已删除；请用 --dir=<path> 指定工作区。');
+  process.exit(1);
+}
 
 function argValue(name: string): string | undefined {
   const eq = argv.find((a) => a.startsWith(`--${name}=`));
@@ -38,11 +44,7 @@ function flagValue(name: string): string | undefined {
 }
 
 const modeArg = argValue('mode');
-/**
- * ⚠️ 用 `--dir` 而不是 `--workspace`：`npm run` 会把 `--workspace` 当成 npm 自己的配置
- * （monorepo workspaces）。`--workspace` 仍接受，供直接 `npx tsx src/index.ts` 调用使用。
- */
-const workspace = argValue('dir') ?? argValue('workspace');
+const workspace = argValue('dir');
 const events = argv.includes('--events') || process.env['npm_config_events'] === 'true';
 const resume = flagValue('resume');
 const record = flagValue('record');

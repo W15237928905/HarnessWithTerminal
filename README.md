@@ -148,7 +148,7 @@ shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自�
 - [28 工具供给与工具管控](docs/harness/28-tool-pipeline.md)
 - [29 M4 交接摘要（一页）](docs/handoff/29-m4-handoff.md)
 - [30 验收与里程碑总表（M1–M4）](docs/testing/30-acceptance-history.md)
-- [31 Codex 交接原文](docs/handoff/31-codex-handoff.txt)
+- [31 Codex 交接原文](docs/31-codex-handoff.txt)
 - [32 仓库改进清单（P0/P1/G2）](docs/handoff/32-repo-improvements.md)
 - [M5 论文大纲与图表清单（T23）](docs/thesis-outline.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)

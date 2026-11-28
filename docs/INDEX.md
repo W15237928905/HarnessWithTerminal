@@ -98,6 +98,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [10 路线图](handoff/10-roadmap.md) | **当前路线图**：仓库改进 P0/P1 + M5 论文任务 | 排期 / 交接 | ✅ 有效 |
 | [11 环境变量模型](architecture/11-env-model.md) | L0–L3、为什么不继承运行时 env、`setup` 重放、安全 | 动 env / 新建终端前 | ✅ 有效 |
 | [12 使用手册](usage/12-usage.md) | 怎么启动/说话/接管/切模式；四模式对比；剧本；排错 | 自己用或给别人演示 | ✅ 有效 |
+| [脚本参数速查](脚本参数速查.md) | 所有 npm scripts、参数、默认值、覆盖范围 | 查命令 / 改脚本 | ✅ 有效 |
 | [14 缺陷与修复总结](testing/14-fixes-summary.md) | 10 个 M1 缺陷的根因/修复/回归、过程教训、复测清单 | 答辩 / 交接 | ✅ 历史证据 |
 | [16 验证命令说明](testing/16-verification.md) | **一键 + 三条基础命令**：`npm run check` / typecheck / 单测 / sandbox 基线 | 验收 / 改动后自查 | ✅ 有效 |
 | [17 演示手册](demo/17-runbook.md) | 五个剧本、5 个 marker、成功判据、常见意外 | 演示 / 答辩 | ✅ 有效 |
@@ -107,7 +108,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | [28 工具供给与管控](harness/28-tool-pipeline.md) | 工具全链路（带行号）；模式只管 bash；工具级权限方向 | 答辩「工具怎么给」 | ✅ 有效 |
 | [29 M4 交接摘要](handoff/29-m4-handoff.md) | M4 交付/决策/质量数据/已知边界 | 接手 / 理解边界 | ✅ 有效 |
 | [30 验收与里程碑总表](testing/30-acceptance-history.md) | **M1–M4 验收**：用例数、缺陷、tag、M4 记录、两批 eval 数据 | 验收 / 答辩自查 | ✅ 有效 |
-| [31 Codex 交接原文](handoff/31-codex-handoff.txt) | 2026-11-28 的改进建议输入（原始材料） | 追溯来源 | ✅ 输入材料 |
+| [31 Codex 交接原文](31-codex-handoff.txt) | 2026-11-28 的改进建议输入（原始材料） | 追溯来源 | ✅ 输入材料 |
 | [32 仓库改进清单](handoff/32-repo-improvements.md) | **P0 竞态/事件归因、P1 MCP/cwd、G2 设计** | 决定改什么 | ✅ 当前优先 |
 | [M5 论文大纲](thesis-outline.md) | 8 章 + 17 图 + 16 表 + 主张-证据矩阵 + 写作顺序 | 写论文 / 出 PPT | ✅ 有效 |
 
@@ -154,7 +155,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.5 | 「会话记忆放哪」 | **工作区级** `<workspace>/.harness/sessions/`（不同工作区=不同会话）；`sandbox:reset` 保留它 |
 | v1.5 | 「M3 最小版」 | 持久化/压缩/子代理/录制回放四项最小实现（+4 文件、+4 CLI 开关、+17 单测，共 254）；新增「npm 11 不转发自定义 flag」等 4 个坑 |
 | v1.6 | 「M3 手工验收」 | 9/9 通过（`docs/testing/24`）；挖出并修复 2 个集成缺陷：D1 压缩泄漏进落盘（`mergeTurnDelta`）、D2 reset 删录像（双 `-e`）；单测 254→256；tag `m3-accepted` |
-| v1.6 | 「命令行参数坑」 | npm 11 吞自定义 flag（读 `npm_config_*` 兜底）；`--workspace` 是 npm 配置名 → 统一 `--dir`；手测窗口期要冻结环境（并发出 reset 会造假阴性） |
+| v1.6 | 「命令行参数坑」 | npm 11 吞自定义 flag（读 `npm_config_*` 兜底）；`--workspace` 是 npm 配置名 → 统一 `--dir`（后已删除）；手测窗口期要冻结环境（并发出 reset 会造假阴性） |
 | v1.7 | 「M4 交付层」 | T18 `npm run check` / `npm run demo:check`（5 marker）；T19 离线指标 `npm run metrics` + CSV；T20 `npm run eval` 12 组；T21 attach 砍；单测 256→260 |
 | v1.8 | 「T22 文档收口」 | 三份入口文档去重 + 删过期：AGENTS 补 11 号 env 与 29 号交接、入口基线统一 260/25；README 目录树与平台坑改为指针、补 M4 状态；本页接 29、修 attach 残留承诺、漂移表与变更史登记；三处 16 号标签同步为「一键 + 三条基础」 |
 | v1.9 | 「M4 验收发现」 | 修复 E3 边界：`terminal create` 的 `cwd` 越界从「可执行」改为**拒绝**（+1 回归，单测 260→261）；eval 识别无效样本；run-tests 技能命令修正；G2 边界写入三处入口文档 |

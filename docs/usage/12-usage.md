@@ -2,6 +2,7 @@
 
 > 面向使用者。想改代码/接手项目看 `AGENTS.md`；想懂设计取舍看 `docs/00`–`docs/11`。
 > 这一篇只回答：**怎么启动、怎么说话、怎么接管、四种模式分别什么时候用。**
+> 脚本与参数的完整清单以 [`脚本参数速查.md`](../脚本参数速查.md) 为准；本篇只保留使用流程所需的最少参数。
 
 ---
 
@@ -33,7 +34,7 @@ npm run dev
 | 参数 | 说明 |
 |---|---|
 | `--mode=delegate\|share\|propose\|observe` | 启动时的协作模式，默认 `share` |
-| `--dir=<dir>` | agent 的工作区（工具读写 + shell 的 cwd），默认 `./sandbox`。**用 `--dir` 而不是 `--workspace`**（后者是 npm 自己的配置名，会被吞） |
+| `--dir=<dir>` | agent 的工作区（工具读写 + shell 的 cwd），默认 `./sandbox` |
 | `--events` | 把事件流落盘到 `<workspace>/.harness/events/*.jsonl` |
 | `--resume[=<id>]` | 续上一次对话（省略 id = 最近一个会话；记忆在 `<workspace>/.harness/sessions/`） |
 | `--record=<name>` | 把模型事件录到 `<workspace>/.harness/records/<name>.jsonl` |
