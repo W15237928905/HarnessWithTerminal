@@ -66,7 +66,7 @@ export interface ReplOptions {
 
 type AskResult = { kind: 'line'; value: string } | { kind: 'takeover' } | { kind: 'eof' };
 
-/** 待注入的「人工介入」通知；version 是本轮读取时的快照。 */
+/** @internal 测试用：待注入的「人工介入」通知；version 是本轮读取时的快照。 */
 export interface InterventionNotice {
   terminalId: string;
   version: number;
@@ -80,7 +80,12 @@ interface InterventionState {
   notifiedClosed: boolean;
 }
 
+// 明确的 human handback reason。`setup`（配置重放）与 `cli-key`（keys 已单独计数）不在其中；
+// 未知 reason 也不计入，避免把程序化/agent 路径误判为人工介入。
+const HUMAN_HANDBACK_REASONS = new Set(['handback', 'cli-run', 'cli-send', 'passthrough-exit']);
+
 /**
+ * @internal 仅用于测试与 CLI 内部；不是包级公共 API。
  * G2 v1：每个终端独立的「人工介入」版本记录。
  *
  * 只记录事实，不解释人类做了什么；不保存 session，不调用模型。
@@ -88,6 +93,9 @@ interface InterventionState {
  */
 export class InterventionTracker {
   private readonly states = new Map<string, InterventionState>();
+  // 终端关闭后仍可能收到一条晚到的 handback（例如 /run exit：先 exit、后 handback）。
+  // 只记 id，不保留 Session；晚到事件据此生成“已关闭”通知。
+  private readonly closedIds = new Set<string>();
 
   /** 吃一条终端/管理器事件；只认 human 的 handback / keys / interrupt。 */
   record(e: TermEvent): void {
@@ -99,14 +107,9 @@ export class InterventionTracker {
     }
 
     if (e.type === 'floor') {
-      // handback 只在 human 持有后发生（floor.handback 内部会检查 owner）；
-      // 排除 setup（配置重放）与 cli-key（keys 事件已经记过一次，避免重复）。
-      if (
-        p['type'] === 'handback' &&
-        p['owner'] === 'none' &&
-        p['reason'] !== 'setup' &&
-        p['reason'] !== 'cli-key'
-      ) {
+      // 只按明确的 human handback reason 归属；agent 的释放走 `released`，不在这里。
+      const reason = typeof p['reason'] === 'string' ? p['reason'] : 'handback';
+      if (p['type'] === 'handback' && HUMAN_HANDBACK_REASONS.has(reason)) {
         this.mark(e.stream);
       }
       return;
@@ -151,17 +154,20 @@ export class InterventionTracker {
   }
 
   private mark(terminalId: string): void {
+    const closed = this.closedIds.has(terminalId);
     const s = this.states.get(terminalId) ?? {
       version: 0,
       notifiedVersion: 0,
-      closed: false,
+      closed,
       notifiedClosed: false,
     };
+    if (closed) s.closed = true;
     s.version += 1;
     this.states.set(terminalId, s);
   }
 
   private close(terminalId: string): void {
+    this.closedIds.add(terminalId);
     const s = this.states.get(terminalId);
     if (!s) return;
     const pending = s.version > s.notifiedVersion || (s.closed && !s.notifiedClosed);
@@ -173,7 +179,7 @@ export class InterventionTracker {
   }
 }
 
-/** 中性通知：只说明发生过介入，不描述过程、不要求具体动作。 */
+/** @internal 测试用：中性通知；只说明发生过介入，不描述过程、不要求具体动作。 */
 export function formatInterventionPrompt(text: string, notices: InterventionNotice[]): string {
   if (notices.length === 0) return text;
   const blocks = notices.map((n) => {

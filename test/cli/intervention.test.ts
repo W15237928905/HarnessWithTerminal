@@ -21,15 +21,19 @@ const interrupt = (id: string, src: 'human' | 'agent'): TermEvent =>
 const closed = (id: string): TermEvent => ev('__manager__', 'session_closed', { id });
 
 describe('InterventionTracker（G2 v1）', () => {
-  it('human handback 增加版本；preempt / setup / agent handback 不增加', () => {
+  it('只按明确的 human handback reason 计数；preempt / setup / unknown / released 不计', () => {
     const t = new InterventionTracker();
     t.record(preempt('s1'));
     t.record(handback('s1', 'setup'));
-    t.record(ev('s1', 'floor', { type: 'handback', owner: 'agent' }));
+    t.record(handback('s1', 'agent-release'));
+    t.record(ev('s1', 'floor', { type: 'released', owner: 'none', leaseId: 'l_1' }));
     expect(t.pending()).toEqual([]);
 
-    t.record(handback('s1', 'passthrough-exit'));
-    expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: false }]);
+    for (const reason of ['handback', 'cli-run', 'cli-send', 'passthrough-exit']) {
+      const one = new InterventionTracker();
+      one.record(handback('s1', reason));
+      expect(one.pending(), reason).toEqual([{ terminalId: 's1', version: 1, closed: false }]);
+    }
   });
 
   it('human keys 增加；agent keys 不增加；cli-key 的紧随 handback 不重复计数', () => {
@@ -92,6 +96,15 @@ describe('InterventionTracker（G2 v1）', () => {
     const snapshot = t.pending(); // closed:false
     t.record(closed('s1'));
     t.confirm(snapshot);
+    expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: true }]);
+    t.confirm(t.pending());
+    expect(t.pending()).toEqual([]);
+  });
+
+  it('终端先关闭、handback 晚到：仍生成 closed 通知（/run exit 路径）', () => {
+    const t = new InterventionTracker();
+    t.record(closed('s1'));
+    t.record(handback('s1', 'cli-run'));
     expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: true }]);
     t.confirm(t.pending());
     expect(t.pending()).toEqual([]);

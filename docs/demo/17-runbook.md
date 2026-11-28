@@ -11,7 +11,7 @@
 
 ```powershell
 cd E:\HarnessWithTerminal
-npm run check                # typecheck + 277 单测 + term-demo + demo:check；全绿才继续
+npm run check                # typecheck + 280 单测 + term-demo + demo:check；全绿才继续
 npm run demo:check           # 期望 PASS 5/5（无模型，~10s；5 个 marker 见 §0.1）
 ```
 

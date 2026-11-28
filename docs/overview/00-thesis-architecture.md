@@ -5,7 +5,7 @@
 >
 > **状态（2026-11-28）**：本文是选题论证（v0.3 讨论稿定稿）；L0–L4 分级与四档模式仍然有效。
 > 当前基线：**M1–M4 已验收**（`m1-accepted`…`m4-accepted`；T21 attach 砍、T22 完成）；
-> **M5 只完成 T23 论文大纲**；**277 单测 / 27 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
+> **M5 只完成 T23 论文大纲**；**280 单测 / 27 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
 > **工具级权限未实现**（四档模式只管 `bash`，见 [28 §7](../harness/28-tool-pipeline.md)）；**G2 v1 已实现**（通用介入通知；完整语义注入仍未，见 [32 §2/§8](../handoff/32-repo-improvements.md)）。
 > 实现状态与里程碑以 [AGENTS.md §2/§12](../../AGENTS.md) 与 [29-m4-handoff](../handoff/29-m4-handoff.md) 为准。
 >
@@ -395,7 +395,7 @@ read({until, idleMs=700, maxWaitMs=30_000}):
 | **M4** 交付层（一键检查 / 指标 / 案例 / 收口） | ✅ 已验收（tag `m4-accepted`；T21 attach ❌ 已砍、T22 ✅）；见 [29](../handoff/29-m4-handoff.md) |
 | **M5** 论文与答辩 | 🔄 T23 大纲 ✅；T24–T26 待做 |
 
-**当前质量基线**：**277 单测 / 27 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
+**当前质量基线**：**280 单测 / 27 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
 `npm run eval` 12/12 组（两批数据，见 [30 §4.1](../testing/30-acceptance-history.md)）。数字以 [AGENTS.md §2/§12](../../AGENTS.md) 为准。
 
 **实际 M3 是「最小版」**（与 v0.3 设想的差距，如实写进论文）：压缩为**确定性截断**（不调模型）、

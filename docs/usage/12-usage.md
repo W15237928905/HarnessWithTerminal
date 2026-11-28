@@ -378,7 +378,7 @@ M4 没有新增 agent 能力，只加了三类「可重复演示 / 可量化」�
 
 | 命令 | 什么时候用 | 一句话 |
 |---|---|---|
-| `npm run check` | 改完代码 / 演示前 | typecheck + 277 单测 + `npm run term` + `npm run demo:check`，失败即停 |
+| `npm run check` | 改完代码 / 演示前 | typecheck + 280 单测 + `npm run term` + `npm run demo:check`，失败即停 |
 | `npm run demo:check` | 1 分钟自检（无模型，~10s） | 5 个演示 marker：真 PTY / 接管 / 记忆 / 回放 / 工具面（清单见 [`17 §0.1`](../demo/17-runbook.md)） |
 | `npm run metrics` | 想要运行数据 | 离线解析 `<workspace>/.harness/` 出指标表；`--out=metrics.csv` 落盘，不改运行时 |
 | `npm run eval` | 写论文「评估」章 | 3 任务 × 4 模式 = 12 组走查；数据与结论见 [`eval-cases`](../eval-cases.md) |
@@ -427,5 +427,5 @@ M4 没有新增 agent 能力，只加了三类「可重复演示 / 可量化」�
 - 每个用例都有「步骤 / 预期 / 通过标准 / 失败上报内容」
 - 开头写明了**每个用例前必须重置 sandbox** 的协议
 
-当前自动化基线是 **277 条单测 / 27 个测试文件**（`npm test`）；M1–M4 验收结论见
+当前自动化基线是 **280 条单测 / 27 个测试文件**（`npm test`）；M1–M4 验收结论见
 `docs/testing/30-acceptance-history.md`，演示自检见 `docs/demo/17-runbook.md §0.1`。

@@ -20,7 +20,7 @@
 | **当前** | 仓库改进（P0/P1） | 🔄 | [`32`](32-repo-improvements.md) |
 | **M5** | 论文与答辩（T23 已完成） | ⬜ | [`thesis-outline.md`](../thesis-outline.md) |
 
-当前质量基线：**277 单测 / 27 文件**；`npm run check` 全绿；`demo:check` 5/5。
+当前质量基线：**280 单测 / 27 文件**；`npm run check` 全绿；`demo:check` 5/5。
 
 ---
 
@@ -79,7 +79,7 @@
 
 ## 5. 完成定义（整个项目）
 
-- [x] `npm test` 全绿（277/27），含架构测试与安全回归；
+- [x] `npm test` 全绿（280/27），含架构测试与安全回归；
 - [x] `npm run check` 全绿；`npm run term` → `detectedBy=osc`；
 - [x] M1–M4 验收并打 tag；
 - [ ] P0 竞态/事件归因修复并有回归；

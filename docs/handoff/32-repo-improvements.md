@@ -4,7 +4,7 @@
 > 来源：2026-11-28 与 ChatGPT 的讨论（原始交接见 [`31-codex-handoff.txt`](31-codex-handoff.txt)）+ 对当前源码的复核。
 > 原则：只修「破坏现有语义」的缺陷；不引入沙箱、权限治理、跨平台大改、事件语义总结器。保持 Harness 薄、Terminal 边界清晰、实验可复现。
 >
-> 当前基线（2026-11-28 复核）：`npm test` **277 passed / 27 files**；`npm run check` → **ALL CHECKS PASSED**（含 `detectedBy=osc`、`demo:check` 5/5）；M1–M4 已验收，tag `m1-accepted`…`m4-accepted`；M5 只完成 T23 论文大纲。
+> 当前基线（2026-11-28 复核）：`npm test` **280 passed / 27 files**；`npm run check` → **ALL CHECKS PASSED**（含 `detectedBy=osc`、`demo:check` 5/5）；M1–M4 已验收，tag `m1-accepted`…`m4-accepted`；M5 只完成 T23 论文大纲。
 
 ---
 
@@ -155,7 +155,7 @@ terminal_id=... state=... waiting_for_input=... exit_code=...
 
 - `propose` 下危险命令**会预填**（`policy.ts` 先判模式），旧文档说“guard 先拦、不预填”是反的；
 - guard **有** `danger.cd-outside`（`cd ..` → ask），只是 `Set-Location` / `cd..` 可绕过，不能说“没有 cd 规则”；
-- 单测基线统一 **277/27**，guard 统一 **21 条（6/12/3）**；
+- 单测基线统一 **280/27**，guard 统一 **21 条（6/12/3）**；
 - `M4` 已验收、`m4-accepted` 已打；T22 已完成。
 
 > 具体处置见本轮整理后的 [`docs/INDEX.md`](../INDEX.md) 与 [`30-acceptance-history.md`](../testing/30-acceptance-history.md)。
@@ -197,12 +197,12 @@ The terminal state may have changed.
 | 项 | 决定 |
 |---|---|
 | 跟踪粒度 | 每个 terminal 维护 `{ version, notifiedVersion }`；**不要**用布尔 `dirty`，也**不要**全局 seq |
-| 标记时机 | `floor.handback`（排除 `setup`、`cli-key`）；人类 `keys`；人类 `interrupt`。`write`/`submit` 由最终 handback 覆盖，不重复标记 |
+| 标记时机 | 只按明确的 human handback reason（`handback` / `cli-run` / `cli-send` / `passthrough-exit`）；排除 `setup`、`cli-key` 与未知 reason。人类 `keys`；人类 `interrupt`。`write`/`submit` 由最终 handback 覆盖，不重复标记 |
 | 是否需要通知 | `version > notifiedVersion`，或 `closed && !notifiedClosed` |
 | 通知后 | 只确认本轮读取时的 version 快照；期间新增介入保留 |
 | 注入时机 | G2-0 已确认：当前 CLI 只能在完整任务之间接管，因此在 `runTurn` 开头注入；**不**在 `provider.stream()` 前检查 |
 | 持久化 | 前缀进 `prompt` → `runAgent` 的 user message → `mergeTurnDelta` → `appendTurn`；`--resume` 不恢复 tracker |
-| 关闭终端 | 有 pending 时保留最小 `{closed:true}` 状态并生成“已关闭”通知；确认持久化后删除 |
+| 关闭终端 | 有 pending 时保留最小 `{closed:true}` 状态并生成“已关闭”通知；`closedIds` 只记 id，让晚到的 handback 仍能生成 closed 通知；确认持久化后删除状态 |
 | 快照 vs 历史 | 第一版只做“当前状态观察”；EventLog 继续存事实，不做模型侧历史查询 |
 | 不做 | `HumanActionInterpreter`、事件摘要器、额外 LLM、自动把完整快照塞上下文 |
 
@@ -312,18 +312,19 @@ npm run check       # 提交前
 | 1.5 `terminal read` cwd | ✅ 已加；OSC 未上报时回退到 manager 创建目录 |
 | 指标/文档同步 | ✅ metrics 新增 `human_interrupts`；`05/00/04/12/16/30` 已同步 |
 | 1.4 MCP 刷新 | ⏸ 暂缓（P2 可选） |
-| G2 | ✅ **v1 已实现**（2026-11-28）：`InterventionTracker`（repl.ts）+ `TerminalManager.watch()`；per-terminal `version/notifiedVersion`；`runTurn` 开头注入；`appendTurn` 成功后才 confirm；closed 终端保留 pending 并明确关闭；**不支持中途接管**（当前 CLI 限制，见 `docs/handoff/32 §2`/G2 报告） |
-| G2 测试 | ✅ `test/cli/intervention.test.ts`（10）+ `test/e2e/g2-cli.test.ts`（1，真实 CLI + replay provider） |
+| G2 | ✅ **v1 已实现**（2026-11-28）：`InterventionTracker`（repl.ts）+ `TerminalManager.watch()`；per-terminal `version/notifiedVersion`；`runTurn` 开头注入；`appendTurn` 成功后才 confirm；closed 终端保留 pending 并明确关闭；handback 只按明确的 human reason 计入；**不支持中途接管**（当前 CLI 限制，见 `docs/handoff/32 §2`/G2 报告） |
+| G2 测试 | ✅ `test/cli/intervention.test.ts`（11）+ `test/e2e/g2-cli.test.ts`（3，真实 CLI + replay provider：注入/不重复、appendTurn 失败重试、terminal closed） |
 
-验证：`typecheck` 干净；`npm test` **277 passed / 27 files**；`npm run term`（`detectedBy=osc`）与
-`npm run demo:check`（5/5）分别通过。`npm run check` 的包装进程在本机两次挂起（其四个子步骤均已单独通过），
-未把它当作代码问题。
+验证：`typecheck` 干净；`npm test` **280 passed / 27 files**；`npm run term`（`detectedBy=osc`）、
+`npm run demo:check`（5/5）、`npm run metrics`（22 列）通过。
+`check-all` 已改为直连本地 `node` 入口；本机用 `npm run check *> check.log` 验证 **ALL CHECKS PASSED**
+（此前的挂起是本机 stdout 管道 EOF 被 PTY 子进程持有，不是断言失败）。
 
 | 相关文档 | 说明 |
 |---|---|
-| `README.md`、`AGENTS.md` §2/§12 | 基线 277 / 待办状态 |
+| `README.md`、`AGENTS.md` §2/§12 | 基线 280 / 待办状态 |
 | [`docs/INDEX.md`](../INDEX.md) | 文档地图与漂移表 |
-| [`30-acceptance-history.md`](../testing/30-acceptance-history.md) | M1–M4 历史数据（261）与当前 277 的区分 |
+| [`30-acceptance-history.md`](../testing/30-acceptance-history.md) | M1–M4 历史数据（261）与当前 280 的区分 |
 
 - 当前状态与验收：`README.md`、`AGENTS.md §2`、[`29-m4-handoff.md`](29-m4-handoff.md)、[`30-acceptance-history.md`](../testing/30-acceptance-history.md)
 - 工具与权限边界：[`28-tool-pipeline.md`](../harness/28-tool-pipeline.md)

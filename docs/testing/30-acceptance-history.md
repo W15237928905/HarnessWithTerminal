@@ -4,14 +4,14 @@
 > 历史细节：M1 的 10 个缺陷见 [`14-fixes-summary.md`](14-fixes-summary.md)；
 > M4 交接见 [`29-m4-handoff.md`](../handoff/29-m4-handoff.md)；验证命令见 [`16-verification.md`](16-verification.md)。
 >
-> 当前基线（2026-11-28）：**277 单测 / 27 文件**；`npm run check` 全绿；四个 tag 齐全。
+> 当前基线（2026-11-28）：**280 单测 / 27 文件**；`npm run check` 全绿；四个 tag 齐全。
 
 ---
 
 ## 0. 一句话
 
 M1 教学主线（26/26）→ M2 能力扩展（14/14）→ M3 工程收口（9/9）→ M4 交付层（记录表 11 项：8 通过 / 1 跳过 / 2 可选跳过 / 0 失败）。
-每个里程碑都打了 tag；单测从 164 → 237 → 256 → 261（M4）→ 266（P0）→ 277（G2 v1）。
+每个里程碑都打了 tag；单测从 164 → 237 → 256 → 261（M4）→ 266（P0）→ 277（G2 v1）→ 280（G2 收尾）。
 
 ---
 
@@ -93,13 +93,13 @@ M1 教学主线（26/26）→ M2 能力扩展（14/14）→ M3 工程收口（9/
 ## 5. 现在怎么验（当前基线）
 
 ```powershell
-npm run check        # typecheck + 277 单测 + term-demo + demo:check
+npm run check        # typecheck + 280 单测 + term-demo + demo:check
 npm run demo:check   # 5 marker，无模型，约 10s
 npm run metrics      # 离线解析 .harness/ → CSV
 npm run eval         # 12 组，需要模型
 ```
 
-- `npm run check` 全绿 = 277/277、`detectedBy=osc`、5/5 marker；
+- `npm run check` 全绿 = 280/280、`detectedBy=osc`、5/5 marker；
 - `npm run eval` 属“需要模型 + 费用”的验收，不作为每次提交门槛；
 - 手工接管（`Ctrl+T`/`Ctrl+]`）仍需真 TTY，自动测试只覆盖机制层。
 

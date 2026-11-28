@@ -273,13 +273,13 @@ mcp demo: connected · 6 个工具 · mcp-demo@0.1.0
 > M1 时 1–4 由**手工 26 用例**覆盖（[`testing/30`](../testing/30-acceptance-history.md)）；
 > T9 另用「脚本化 provider + 真 PTY」把三条主链路放进 `npm test`
 > （`test/e2e/scenarios.test.ts`），但**接管的前端渲染**（Ctrl+T 的按键、窗口标题、退格）
-> 仍需真 TTY，属手工项。当前机制层基线是 **277 条单测**
+> 仍需真 TTY，属手工项。当前机制层基线是 **280 条单测**
 > （[`testing/16`](../testing/16-verification.md)）与下面的 `npm run check`。
 
 ### 7.2 当前（M4）一键验收
 
 ```powershell
-npm run check      # typecheck + 277 单测 + npm run term + npm run demo:check
+npm run check      # typecheck + 280 单测 + npm run term + npm run demo:check
 npm run demo:check # 只跑 5 个演示 marker（无模型，~10s）
 ```
 

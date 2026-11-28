@@ -17,7 +17,7 @@
 ```
 
 **当前基线**：M1 已冻结、M2–M3 已验收（tag `m1-accepted` / `m2-accepted` / `m3-accepted`）；M4 交付层 T18–T20 已完成
-（277 单测 / 27 文件），T21 attach 已砍，**T22 完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
+（280 单测 / 27 文件），T21 attach 已砍，**T22 完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
 **当前优先：仓库改进**（P0 异步抢占竞态 / `keys` 归因 / `interrupt` 事件，见 [32 改进清单](docs/handoff/32-repo-improvements.md)）。
 详见 [AGENTS.md](AGENTS.md) §12 与 [docs/handoff/29-m4-handoff.md](docs/handoff/29-m4-handoff.md)。
 
@@ -34,7 +34,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 277 个单元测试 / 27 个测试文件（无需模型、无需网络）
+npm test                        # 280 个单元测试 / 27 个测试文件（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
@@ -70,7 +70,7 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 **277 个 / 27 个文件**（架构 / e2e / 安全回归 / 各模块纯逻辑） | ✅ |
+| 单元测试 **280 个 / 27 个文件**（架构 / e2e / 安全回归 / 各模块纯逻辑） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |

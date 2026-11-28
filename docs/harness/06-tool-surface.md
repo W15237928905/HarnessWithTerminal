@@ -12,7 +12,7 @@
 > MCP client = 手写 stdio JSON-RPC（§6）、subagent = 复用自研 loop + 独立 `TerminalManager`（§7）。
 > **工具级权限未实现**：四档模式只管 `bash`，其余工具不受模式约束（见 [28 §7](28-tool-pipeline.md)）。
 >
-> 状态（2026-11-28）：M1–M4 已验收，**277 单测 / 27 文件**；T21 attach 已砍；**G2 v1 已实现**（下一次 `runTurn` 的通用通知，见 [`32-repo-improvements.md`](../handoff/32-repo-improvements.md) §8）。
+> 状态（2026-11-28）：M1–M4 已验收，**280 单测 / 27 文件**；T21 attach 已砍；**G2 v1 已实现**（下一次 `runTurn` 的通用通知，见 [`32-repo-improvements.md`](../handoff/32-repo-improvements.md) §8）。
 
 ---
 
