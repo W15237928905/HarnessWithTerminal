@@ -14,13 +14,13 @@
 |---|---|---|---|
 | **P0** | `submit()` 在 `beforeSubmit` 等待期间丢失 floor 仍会提交 | **真缺陷**（不变量破坏） | 1–2h |
 | **P0** | `keys()` 把 `src` 硬编码成 `human`，agent 的 `terminal keys` 被记成人工 | **真缺陷**（事件归因） | 1h |
-| **P0** | `interrupt()` / `/abort` / chat `Ctrl+C` 不产 `EventLog` 事件 | **真缺陷**（事件完整性） | 1h |
-| **P1** | MCP `list_changed` 只更新 client 缓存，不重建 registry 工具面 | 行为缺口 | 2h |
+| **P0** | `interrupt()` / `/abort` / chat `Ctrl+C` 不产 `EventLog` 事件 | **真缺陷**（事件完整性；建议**独立 `interrupt` 事件**，不复用 `keys`） | 1h |
 | **P1** | `terminal read` 不返回 `cwd`，G2 观察环境时缺关键状态 | 小缺口 | 15min |
-| **P1** | 文档口径：propose 剧本、`cd` 规则、260/21 等 | 文档漂移 | 本轮已清理（`30` / `17` / `12` / `16`） |
-| **P2** | G2 最小版：per-terminal 介入标记 + 一次性通知 + 模型自读终端 | 设计/实验 | 0.5–1d |
+| **P1** | 事件类型、指标、测试、文档同步 | 与 P0 配套 | 1–2h |
+| **P2（可选）** | MCP `list_changed` 只更新 client 缓存，不重建 registry 工具面 | 外围行为缺口，**不阻塞当前实验** | 2h |
+| **实验阶段** | G2 最小版：per-terminal 介入版本 + 一次性通知 + 模型自读终端 | 独立实验，**不与 P0 混合** | 0.5–1d |
 
-**建议顺序**：P0（三个都小，先修）→ P1（MCP/cwd）→ 文档 → 再决定 G2。
+**建议顺序**：P0（三个都小，先修）→ P1（cwd + 同步）→ 文档 → （可选）MCP → 再独立做 G2。
 
 ---
 
@@ -77,6 +77,9 @@ if (!stillOwns) {
 
 **不要**为此引入锁框架或重试；只需在提交前重新确认租约。
 
+> 实施前先确认 `FloorControl.request()` 的**续租是否保持同一 lease id**（当前实现保持 id，`grantedAt` 不变、只延长 `expiresAt`）。
+> 如果未来改成“续租产生新 id”，这里要改用独立的 generation，而不是 lease id。
+
 ---
 
 ### 1.2 `keys()` 的事件归因（P0）
@@ -98,13 +101,26 @@ if (!stillOwns) {
 
 这违反 `AGENTS §5`“一切状态变化必须产出带 `seq` 的事件”，也让“人中断过”无法被指标/G2 消费。
 
-**修复**：`interrupt(src: Origin)` 里 `emit('keys', { src, key: 'ctrl+c' })`（或新增 `signal` 事件类型；最小版复用 `keys` 即可）。CLI 传 human，工具/程序调用传 agent。
+**建议新增独立事件类型，不复用 `keys`**：
 
-> 注意：`keys('\x03')` 与 `interrupt()` 是两条路径——前者写 `0x03`，后者发 SIGINT。事件上统一记成 `ctrl+c` 可以接受，但文档要说明“语义是 SIGINT”。
+```ts
+// events.ts：TermEventType 增加 'interrupt'
+// payload：{ src: Origin; signal: 'SIGINT' }
+session.interrupt('human'); // → emit('interrupt', { src: 'human', signal: 'SIGINT' })
+```
+
+理由：`keys('\x03')` 是把控制字符写进 PTY；`interrupt()` 是向进程发 SIGINT。两者效果可能相似，但**机制不同**，记成同一事件会让 EventLog 失真。
+
+- 保留 `keys` 事件表示“写入了按键字节”；
+- 新增 `interrupt` 事件表示“发送了信号”；
+- `/abort`、chat `Ctrl+C`、程序化中断都走 `interrupt(src)`；
+- 测试：`interrupt('human')` 产生 `interrupt` 事件；`keys('\x03')` 仍产生 `keys` 事件。
 
 ---
 
-### 1.4 MCP `list_changed` 不重建 registry（P1）
+### 1.4 MCP `list_changed` 不重建 registry（P2，可选，暂缓）
+
+> 这一项不影响“共享终端 + 控制权”的实验主线；除非要让 MCP 工具在运行期动态增减，否则不要动 registry 的组装逻辑。
 
 `McpClient.handleLine` 收到 `notifications/tools/list_changed` 后只更新自己的 `toolsCache`；`McpManager.cached` 与 `CapabilityRegistry.tools` 都不会自动重建。结果是：
 
@@ -162,34 +178,49 @@ Human preempt → Human 操作 → Human handback
 
 ### 2.2 通知
 
+建议使用**中性**表述，不替模型安排下一步：
+
 ```
 [Human Intervention]
-The human took control of terminal <id> and handed it back.
-The terminal state may have changed. Inspect it (e.g. `terminal read`) before continuing.
+
+The human has returned control of terminal <id>.
+The terminal state may have changed.
 ```
 
-不写“人改了什么”、不写“建议下一步”、不调用 LLM 总结。
+不写“人改了什么”、不写“建议下一步（如先 terminal read）”、不调用 LLM 总结。
+（“只通知”与“通知 + 明确建议观察”可以做一组对照实验，但默认用中性版。）
 
 ### 2.3 工程要点
 
 | 项 | 决定 |
 |---|---|
-| 跟踪粒度 | 每个 terminal 一个 dirty/version，**不要**全局 seq |
-| 标记时机 | `floor.handback`；人类 `submit`/`write`/`keys`；修好后的 `interrupt` |
-| 注入时机 | 当前 CLI 在 `runTurn` 开头注入一次即可（人工介入只能发生在回合之间）；未来要覆盖 loop 内再用 provider 装饰器 |
-| 清除 | 注入后清该终端；新介入重新置位；多个终端分别通知 |
-| 持久化 | 建议前缀进本轮 user prompt（`--resume` 仍可见）；若担心污染历史，可只进 `forModel`，由 `mergeTurnDelta` 自然丢弃 |
+| 跟踪粒度 | 每个 terminal 维护 `{ version, notifiedVersion }`；**不要**用布尔 `dirty`，也**不要**全局 seq |
+| 标记时机 | `floor.handback`；人类 `submit`/`write`/`keys`；修好后的 `interrupt`（均为 human-origin） |
+| 是否需要通知 | `version > notifiedVersion` |
+| 通知后 | `notifiedVersion = version`（只消费“已经看到的那一版”；期间的新介入会保留） |
+| 注入时机 | **先核实真实时序**：`runTurn` 是“一次用户任务”还是“一次模型请求”？当前 CLI 若只允许在完整任务之间接管，在 `runTurn` 开头注入即可；若可在 loop 中途接管，则必须在每次 `provider.stream()` 前检查。**确认前不要加 Provider 装饰器** |
+| 持久化 | 倾向作为普通 **user message** 写入会话历史：`--resume` 后仍知道“人类曾介入”。同时记录 `notifiedVersion`，恢复时避免重复注入；通知只代表“发生过介入”，不代表终端永远处于某状态 |
 | 快照 vs 历史 | 第一版只做“当前状态观察”；EventLog 继续存事实，不做模型侧历史查询 |
 | 不做 | `HumanActionInterpreter`、事件摘要器、额外 LLM、自动把完整快照塞上下文 |
 
 ### 2.4 验收
 
-- 单测：tracker 标记/清除/多终端隔离/重复标记；
+- 单测：tracker 的版本递增 / `notifiedVersion` 消费 / 新介入不被误清 / 多终端隔离；
 - 集成：真 PTY + scripted provider，`preempt → handback` 后下一轮 `req.messages` 含通知且只一次；第二轮不含；
 - 手工三场景：环境修复、切分支/改文件、Ctrl+C 中断；
-- 指标：从 handback 到 agent 正确恢复的轮数、是否重复劳动、是否覆盖人的修改。
+- 指标：从 handback 到 agent 正确恢复的轮数、是否重复劳动、是否覆盖人的修改；
+- **关键行为指标**：收到介入信号后，模型是否**主动**调用了 `terminal read`（比“最终成功”更能说明观察行为）。
 
-### 2.5 何时做
+### 2.5 Floor ownership ≠ Terminal intervention
+
+| 概念 | 含义 |
+|---|---|
+| **Floor ownership** | 当前谁拥有终端控制权（`none/agent/human`） |
+| **Terminal intervention** | 自上次观察以来，终端是否发生过人工干预（版本号） |
+
+人类按 `Ctrl+C` / `/abort` 时，**不改变 floor owner**，但会 `version++`。这样 FloorControl 保持简单，G2 也不必假设所有人工操作都经过抢占流程。`/key`、`/abort` 的语义固定为“信号，不是接管”。
+
+### 2.6 何时做
 
 - 若主要精力在论文：**先不做**，把本文件 §2 作为设计留存；
 - 若想让仓库多一个可演示能力：按 §2 做最小版，时间盒 1 天，不扩 API。
@@ -204,6 +235,14 @@ The terminal state may have changed. Inspect it (e.g. `terminal read`) before co
 - 全面跨平台兼容（保持现有平台分支即可）；
 - 插件系统、事件总线、Web/TUI、远程 agent；
 - 为 G2 新增 `HumanActionInterpreter` / EventSummarizer / 额外 LLM 摘要。
+
+### 3.1 实施约束
+
+- 每完成一项：写对应回归测试、跑 `typecheck` 与相关测试、说明改了哪些文件与原因；
+- 局部修改，优先复用现有 API；不重构 Harness / Terminal 层；
+- 不为“清单完整”牺牲简单性；不影响实验的可选项（如 MCP 刷新）明确记录并暂缓；
+- **G2 不与 P0 混在同一提交**；否则出问题时分不清是控制权还是通知逻辑；
+- 全部完成后跑 `npm test` + `npm run check`。
 
 ---
 
@@ -224,30 +263,37 @@ npm run check       # 提交前
 |---|---|
 | 1.1 竞态 | `test/terminal/submit.test.ts`：钩子内 preempt/release/过期/正常 |
 | 1.2 keys 归因 | `test/terminal/events.test.ts`：human/agent 两种 src |
-| 1.3 interrupt 事件 | 同上：`interrupt('human')` 产生 `keys` 事件 |
-| 1.4 MCP 刷新 | `test/capability/mcp.test.ts`：list_changed 后 registry 工具面变化 |
+| 1.3 interrupt 事件 | 同上：`interrupt('human')` 产生 `interrupt` 事件；`keys('\x03')` 仍为 `keys` |
 | 1.5 read cwd | `test/tools.test.ts`：输出含 `cwd=` |
-| G2 | 新增 `test/harness/intervention.test.ts` + 集成用例 |
+| 1.4 MCP 刷新（可选） | `test/capability/mcp.test.ts`：list_changed 后 registry 工具面变化 |
+| G2 | 新增 `test/harness/intervention.test.ts`：版本递增/消费/多终端；集成用例断言通知只一次 |
 
 ---
 
 ## 5. 实施顺序
 
 1. 1.1 竞态 + 回归（先修最破坏不变量的）；
-2. 1.2 / 1.3 事件归因与完整性（G2 与指标的前提）；
+2. 1.2 / 1.3 事件归因与完整性（新增 `interrupt` 事件；G2 与指标的前提）；
 3. 1.5 `terminal read` 加 cwd（极小）；
-4. 1.4 MCP 刷新（可选，演示不依赖）；
-5. 文档同步（`00`/`28`/`29`/`30`/`12`/`AGENTS`）；
-6. 再决定是否做 G2 最小版。
+4. 文档同步（`00`/`04`/`12`/`28`/`29`/`30`/`AGENTS`）；
+5. 1.4 MCP 刷新（可选；实验不需要就明确暂缓）；
+6. **独立**做 G2 最小版，不和第 1–3 步混在同一个提交里。
 
 ---
 
-## 6. 开放问题
+## 6. 已定与待核实
 
-1. `/key`、`/abort` 是否应视为“接管”？建议**不**改 floor，只把它们作为 G2 的“可能变化”信号；在 `04 §3.3` 写死“信号 ≠ 接管”。
-2. G2 通知是否持久化进会话历史？两种都可；需在实现前定，避免 `--resume` 行为不一致。
-3. MCP 工具面自动刷新是否值得做？若演示只用固定 fixture，可降级为 `/mcp restart`。
-4. G2 第一版是否只覆盖“接管→交还”而不覆盖 `/send`/`/key`？建议覆盖全部 human-origin 动作，但只发一条“可能变化”通知。
+**已定**
+
+1. `/key`、`/abort` **不改变 floor owner**；只作为 G2 的“可能变化”信号。在 `04 §3.3` 写死“信号 ≠ 接管”。
+2. G2 通知**持久化**为普通 user message；用 `notifiedVersion` 防重复。
+3. MCP 自动刷新**暂缓**，除非实验需要运行期动态工具。
+4. G2 覆盖全部 human-origin 动作（handback / submit / write / keys / interrupt），但只发一条“可能变化”通知。
+
+**待核实**
+
+1. `runTurn` 的真实边界：一次用户任务，还是一次模型请求？这决定注入点是“回合开头”还是“每次 `provider.stream()` 前”。**先读代码/加日志确认，不要凭假设加装饰器。**
+2. 如果模型在收到通知后**不**调用 `terminal read`，是否需要在系统提示里加一句“收到 [Human Intervention] 时先观察”？第一版先不加，作为对照实验变量。
 
 ---
 
