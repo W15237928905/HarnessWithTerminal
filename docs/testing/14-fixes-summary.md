@@ -147,7 +147,7 @@
 
 | 改动 | 位置 | 原因 |
 |---|---|---|
-| 默认工作区 `sandbox/`、`--dir=<path>` | `src/index.ts`、`src/cli/repl.ts` | 防止 agent 改到自己的源码（自举风险）；旧 `--workspace` 已删除，只保留 `--dir` |
+| 默认工作区 `sandbox/`（缺失自动创建）、`--dir=<path>` | `src/index.ts`、`src/cli/repl.ts` | 防止 agent 改到自己的源码（自举风险）；旧 `--workspace` 已删除，只保留 `--dir` |
 | `npm run sandbox:reset`（`checkout + clean -fdx`） | `package.json` | 每个用例前可复现地回到基线 |
 | 接管提示改**窗口标题** + 光标对齐 | `src/cli/repl.ts`、`src/terminal/session.ts` | PTY 用绝对行号重绘，提示占行会导致退格错位（#10） |
 | `TerminalManager.resizeAll()`、`session.cols/rows/cursor()` | `terminal/manager.ts`、`terminal/session.ts` | PTY 尺寸跟随宿主窗口（#8），并提供接管对齐所需光标 |

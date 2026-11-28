@@ -34,7 +34,7 @@ npm run dev
 | 参数 | 说明 |
 |---|---|
 | `--mode=delegate\|share\|propose\|observe` | 启动时的协作模式，默认 `share` |
-| `--dir=<dir>` | agent 的工作区（工具读写 + shell 的 cwd），默认 `./sandbox` |
+| `--dir=<dir>` | agent 的工作区（工具读写 + shell 的 cwd）；默认 `./sandbox`，缺失时自动创建 |
 | `--events` | 把事件流落盘到 `<workspace>/.harness/events/*.jsonl` |
 | `--resume[=<id>]` | 续上一次对话（省略 id = 最近一个会话；记忆在 `<workspace>/.harness/sessions/`） |
 | `--record=<name>` | 把模型事件录到 `<workspace>/.harness/records/<name>.jsonl` |
@@ -50,7 +50,7 @@ npm run dev
 
 ## 3. 工作区与安全边界
 
-- 默认工作区是 `sandbox/`：一个带 bug 的小项目，随便折腾，坏了 `npm run sandbox:reset`。
+- 默认工作区是 `sandbox/`：一个带 bug 的小项目，随便折腾，坏了 `npm run sandbox:reset`；如果它不存在，启动时会自动创建。
 - `read / write / edit` **只能**在工作区内读写（越界直接拒绝）。
 - shell 的 cwd 初始在工作区；但 **bash 不是 OS 级沙箱**——guard 只有一条匹配 `cd ..` / `cd C:\` 形态的 `danger.cd-outside`（share 会问、delegate 直接拦），`Set-Location ..`、`cd..` 这类写法可绕过；写全路径同样能访问工作区外。
 - 想换工作区：`npm run dev -- --dir=E:\my-project`。

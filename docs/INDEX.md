@@ -126,7 +126,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | `eval-cases` 结果表 | handback 723–791、recovery 全 0 | **第一批**；当前 `.harness/eval` 是第二批（749–803、3 组 recovery 非 0），见 [`30 §4.1`](testing/30-acceptance-history.md) |
 | `18 §7` | 逐字原稿 / DSH session 可查 | 原稿已被 `1a8dcac` 删除、session 不在本机；以 [`18`](handoff/18-pre-m1-context.md) 正文为准 |
 | `06 §8` | 「不能发控制键」 | 已改：`bash` 不能内联；`terminal({action:'keys'})` 可发 `ctrl+c` 等 |
-| `09 §5` | 工作区 = `process.cwd()` | 默认 `./sandbox`，`--dir` 可改 |
+| `09 §5` | 工作区 = `process.cwd()` | 默认 `./sandbox`（缺失自动创建），`--dir` 可改 |
 | `05 §2` 契约 | 只有 `TerminalSession` | **`05 §2.2`**：`TerminalManager` + `TerminalSession` |
 | 多终端 / 第二窗口 | `/attach` 曾列为 P5 | **`04 §3.2b`：`/term`；attach 客户端 T21 已砍**，第二视角用 `/screen` + `--events` + `--record` |
 

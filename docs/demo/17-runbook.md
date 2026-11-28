@@ -198,7 +198,7 @@ npm run dev -- --subagents
 | `npm run agent -- "<任务>"` | 一次性任务（不进 REPL，适合"跑完就看结果"） |
 | `npm run agent -- --dir=<dir> "<任务>"` | 一次性任务，但在**别的目录**里干活（工作区外的目录也支持） |
 | `npm run dev -- --events` | 交互 REPL + 事件流落盘 |
-| `npm run dev -- --dir=<dir>` | 换工作区（默认 `./sandbox`） |
+| `npm run dev -- --dir=<dir>` | 换工作区（默认 `./sandbox`，缺失自动创建） |
 | `npm run dev -- --resume` | 续上次对话（同工作区；记忆在 `.harness/sessions/`） |
 | `npm run dev -- --record=demo` / `--replay=demo` | 录制 / 回放（回放不联网，工具仍真执行） |
 | `npm run dev -- --subagents` | 打开 `task` 工具（sandbox 里 `/tools` 变 12 = 5 内置 + 6 MCP + task） |

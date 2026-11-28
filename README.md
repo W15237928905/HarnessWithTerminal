@@ -38,7 +38,7 @@ npm test                        # 280 个单元测试 / 27 个测试文件（无
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
-npm run dev                      # 交互式 REPL（工作区默认 ./sandbox，Ctrl+T 接管终端）
+npm run dev                      # 交互式 REPL（工作区默认 ./sandbox，缺失自动创建）
 npm run dev -- --resume           # M3：续对话；也支持 --record=x / --replay=x / --subagents（工作区用 --dir=）
 npm run check                    # M4 一键全检：typecheck + 单测 + term-demo + demo:check（无模型）
 npm run demo:check               # M4 演示自检：5 个 marker，无模型，约 10s

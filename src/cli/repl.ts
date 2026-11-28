@@ -8,7 +8,7 @@
  */
 
 import { loadConfig, describeConfig } from '../config.js';
-import { existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AnthropicProvider } from '../harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../harness/loop.js';
@@ -214,14 +214,15 @@ function isHarnessRepo(dir: string): boolean {
  * 决定 agent 的工作区。
  *
  * 安全默认：在项目根目录直接 `npm run dev` 时，**不让 agent 在源码里乱动**——
- * 自动落到 `./sandbox`。要指向别处就用 `--dir=<dir>`。
+ * 自动落到 `./sandbox`；如果 sandbox 不存在就创建它。要指向别处就用 `--dir=<dir>`。
  */
 function resolveWorkspace(explicit?: string): string {
   if (explicit) return resolve(explicit);
   const cwd = process.cwd();
   if (isHarnessRepo(cwd)) {
     const sandbox = join(cwd, 'sandbox');
-    return existsSync(sandbox) ? sandbox : cwd;
+    mkdirSync(sandbox, { recursive: true });
+    return sandbox;
   }
   return cwd;
 }
