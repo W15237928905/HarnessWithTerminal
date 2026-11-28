@@ -11,9 +11,9 @@
 **写入一个由人与 Agent 共同持有的 PTY 会话**——人可以实时看见、随时接管。
 
 **现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑。
-**M1 验收完成**：26 个端到端用例全过（见 `docs/13`、`docs/14`），10 个缺陷已修。
-**M2 验收完成**：14 个手工用例全过（见 `docs/testing/20-m2-test-plan.md`），产品缺陷 0。
-**M3 验收完成**：9 个手工用例全过（见 `docs/testing/24-m3-test-plan.md`），修 2 个集成缺陷（D1 压缩泄漏、D2 reset 删录像）；当时 256 单测。
+**M1 验收完成**：26 个端到端用例全过（见 `docs/testing/30`、`docs/testing/14`），10 个缺陷已修。
+**M2 验收完成**：14 个手工用例全过（见 `docs/testing/30`），产品缺陷 0。
+**M3 验收完成**：9 个手工用例全过（见 `docs/testing/30`），修 2 个集成缺陷（D1 压缩泄漏、D2 reset 删录像）；当时 256 单测。
 **M4（交付层）已完成 T18/T19/T20**：`npm run check` / `demo:check` / `metrics` / `eval`，**当前 261 单测 / 25 个测试文件**；
 **T21 attach 已砍**；**M4 验收完成（tag `m4-accepted`；D1 五剧本×3 跳过）**（交接见 `docs/handoff/29-m4-handoff.md`）。
 
@@ -72,7 +72,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort /skill /mcp /tools`、`Ctrl+T` 接管、提案预填 |
 | Skill | `src/harness/capability/skill.ts` | ✅ **T10**：扫描 `<workspace>/.harness/skills/`（`SKILL.md` 优先、单 `.md` 回退）→ 系统提示只列「名字+描述+路径」；正文/代码/资源由模型用 `read` / `bash` 自己用；`/skill` 可列可看 |
 | MCP | `src/harness/capability/mcp.ts` | ✅ **T11**：手写 stdio JSON-RPC client（initialize → tools/list → tools/call、分页、超时、崩溃摘除、大结果落盘）；工具名 `mcp__<server>__<tool>` 动态并入工具面；`/mcp` 可看状态 / 重连 / 看 stderr；fixture server 兼作演示与测试 |
-| 能力注册表 | `src/harness/capability/registry.ts` | ✅ **T12**：工具面的**唯一组装点**（内置 + MCP）与**唯一裁决点**（`ask` 名单走 `policy.confirmTool`，fail-closed）；权限靠包装 `ToolDef` 实现，**`loop.ts` 一行未改**；`/tools` 可看来源 |
+| 能力注册表 | `src/harness/capability/registry.ts` | ✅ **T12**：工具面的**唯一组装点**（内置 + MCP）与**唯一裁决点**（`ask` 名单走 `policy.confirmTool`，fail-closed）；权限靠包装 `ToolDef` 实现，**权限逻辑不进 `loop`**；`/tools` 可看来源 |
 | 会话记忆 | `src/harness/store.ts` | ✅ **T14**：`<workspace>/.harness/sessions/<id>.jsonl`（meta + 每轮完整 messages，append-only）；`--resume` 恢复对话；`sandbox:reset` 不删 |
 | 压缩 | `src/harness/context.ts` | ✅ **T15**：超 60 条截断到最近 40 条（对齐「纯文本 user」边界，不拆 tool 对）；只压「喂模型」的那份，落盘仍完整 |
 | 子代理 | `src/harness/subagent.ts` | ✅ **T16**：`task` 工具，**默认不注册**（`--subagents` 才开）；独立 messages + 独立 TerminalManager；工具面 `read/write/edit/bash`（不可递归）；复用同一个 Policy |
@@ -81,7 +81,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 
 **最近验证**：`npm test` → 261 passed / 25 files；`npm run check` → ALL CHECKS PASSED；`npm run demo:check` → PASS 5/5；
 `npm run eval` → 12/12 组（`docs/handoff/29-m4-handoff.md §4`）；`npm run term` → `detectedBy=osc`；
-`M2 手工验收 14/14`、`M3 手工验收 9/9`（`docs/testing/20`、`24`）；`--record` → `reset` → `--replay` → `--resume` 全链路实测通过。
+`M2 手工验收 14/14`、`M3 手工验收 9/9`（汇总见 `docs/testing/30`）；`--record` → `reset` → `--replay` → `--resume` 全链路实测通过。
 
 ---
 
@@ -274,21 +274,22 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 ## 12. 已完成里程碑与下一步
 
 **M1（教学主线，已冻结 tag `m1-accepted`）**：终端资源化 / 事件流 / 控制权 / 门面接线 / 策略拦截 / CLI / 集成验证
-（T0–T6 + T9 自动化）；26 条手工用例见 `docs/testing/13`、`docs/testing/14`（当时 164 单测）。
+（T0–T6 + T9 自动化）；26/26 用例、10 个缺陷（当时 164 单测），汇总见 `docs/testing/30`、细节见 `docs/testing/14`。
 
 **M2（能力扩展，已验收 tag `m2-accepted`）**：Skill（T10）/ MCP client（T11）/ 能力注册表（T12）/ env 模型（T13）；
-14 条手工用例见 `docs/testing/20`，契约见 `docs/handoff/19`、`docs/handoff/21`。
+14/14 用例、产品缺陷 0（当时 237 单测），汇总见 `docs/testing/30`。
 
 **M3（工程收口，已验收 tag `m3-accepted`）**：会话记忆（T14）/ 确定性压缩（T15）/ `task` 子代理（T16）/
-录制回放（T17）；9 条手工用例见 `docs/testing/24`，契约见 `docs/handoff/22`、`docs/handoff/25`（当时 256 单测）。
+录制回放（T17）；9/9 用例 + D1/D2 两个集成缺陷（当时 256 单测），汇总见 `docs/testing/30`。
 
-**M4（交付层，2026-11-03）**：**T18/T19/T20 已完成**——T18 一键检查（`npm run check` + `npm run demo:check`）、
-T19 离线指标（`npm run metrics`，CSV 口径见 `docs/handoff/26 §4`）、T20 12 组案例走查（`npm run eval`，产出 `docs/eval-cases.md`）；
-**T21 attach 已决定不做**；**T22 已完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
-**已知边界（论文「局限」）**：人类动作语义回流（G2）**未实现**——接管/交还/人输入进事件流但不自动注入下一轮上下文，
+**M4（交付层，2026-11-03）**：T18 一键检查（`npm run check` + `demo:check`）、T19 离线指标（`npm run metrics`）、
+T20 12 组案例走查（`npm run eval`）；**T21 attach 已砍**；**T22 完成、tag `m4-accepted`（D1 五剧本×3 跳过）**。
+11 项记录表：8 通过 / 1 跳过 / 2 可选跳过 / 0 失败，见 `docs/testing/30`。
+
+**已知边界（论文「局限」）**：G2（人类动作语义回流）**未实现**——接管/交还/人输入进事件流但不自动注入下一轮上下文，
 agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6`）；四档模式只管 `bash` 提交，工具面不受约束（`28 §6`）。
-契约见 `docs/handoff/26-m4-kickoff.md`，交接见 `docs/handoff/29-m4-handoff.md`，任务表见 `docs/handoff/10-roadmap.md §5`。
-M5 进行中：T23 大纲与图表清单**已完成**（`docs/thesis-outline.md`），T24–T26 按大纲推进（见 `docs/handoff/10-roadmap.md §6`）。
+**当前优先：仓库改进**——P0 异步抢占竞态、`keys` 事件归因、`interrupt` 缺事件，见 `docs/handoff/32`；
+M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/handoff/10`。
 
 ---
 
@@ -321,37 +322,28 @@ M5 进行中：T23 大纲与图表清单**已完成**（`docs/thesis-outline.md`
 | `docs/INDEX.md` | **文档总览与设计一页纸**：结论、地图、漂移登记、变更史 | 读完 AGENTS 后立刻读 |
 | `docs/overview/00-thesis-architecture.md` | 选题论证、L0–L4 分级、四档模式、风险 | 写论文 / 答辩 |
 | `docs/overview/01-requirement-origin.md` | 需求溯源（来自一次 ChatGPT 讨论） | 写「研究动机」章 |
-| `docs/overview/02-implementation-plan.md` | 依赖、模块预算、16 周计划、里程碑 | 排期 |
 | `docs/architecture/03-terminal-layering.md` | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层之前**必读** |
-| `docs/usage/04-cli-ux-spec.md` | 命令表、模式、键位、输出块、M1 验收 | 做 CLI 之前**必读** |
+| `docs/usage/04-cli-ux-spec.md` | 命令表、模式、键位、输出块、CLI 验收 | 做 CLI 之前**必读** |
 | `docs/architecture/05-project-structure.md` | 两部分边界、接口契约、依赖规则、ARCH 测试 | 动目录/接口之前 |
 | `docs/harness/06-tool-surface.md` | 五个工具的设计与取舍（执行 vs 生命周期） | 想加工具之前 |
 | `docs/harness/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
-| `docs/architecture/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态、attach 客户端 | 动 terminal 层或 CLI 之前 |
-| `docs/architecture/09-terminal-primer.md` | 终端原理速查（PTY / 行规程 / ConPTY / 为什么不能接管当前 shell）+ 提案自查 8 问 | 听到终端相关建议时先读 |
-| `docs/handoff/10-roadmap.md` | **剩余工作总清单**：M1–M5、依赖图、估时、砍功能预案、非代码待办 | 排期 / 交接 / 决定先做什么 |
-| `docs/architecture/11-env-model.md` | **环境变量模型**：L0–L3、为什么不继承运行时 env、`setup` 重放、安全 | 动 env / 新建终端前 |
-| `docs/usage/12-usage.md` | **使用手册**：启动、四种模式、接管、斜杠命令、多终端、事件、剧本、排错 | 自己用 / 给别人演示 |
-| `docs/testing/13-test-plan.md` | **端到端测试计划**：26 个用例（A–G 组）+ 重置协议 + 记录表 + 失败上报 | 验收 / 答辩前自查 |
-| `docs/testing/14-fixes-summary.md` | **测试期间缺陷与修复总结**：10 个缺陷的「现象→根因→修复→回归」、教训、复测清单 | 答辩素材 / 交接 |
-| `docs/handoff/15-m1-handoff.md` | **M1 压缩交接**：任务清单、不可破坏语义、质量数据、命令、坑、M2 起点 | 换上下文/接手先读 |
-| `docs/testing/16-verification.md` | **验证命令说明（一键 + 三条基础）**：`npm run check` 一键首选；typecheck / 单元测试 / sandbox 基线；预期与失败排查 | 验收 / 改完代码 |
-| `docs/demo/17-runbook.md` | **演示手册**：准备、三个剧本（干活/接管/模式）、成功判据、常见意外 | 演示 / 答辩 |
-| `docs/handoff/18-pre-m1-context.md` | **M1 之前的完整上下文（还原版）**：每个设计决策的原话与出处（L0–L4、四档模式、工具面 4→5、env 四层、§17 约定…） | 写论文「设计依据」/ 疑惑「为什么这样设计」时 |
-| `docs/handoff/19-m2-kickoff.md` | **M2 开工契约**：主线判据与偏离信号、14 条决策（skill 不是工具 / MCP 手写 / trust 默认 false / loop 不改…）、接口契约、T10–T13 验收 | **开工 M2 前必读**；判断某个改动算不算跑偏时 |
-| `docs/testing/20-m2-test-plan.md` | **M2 手工验收计划**：14 个用例（Skill / MCP / 权限与模式组合 / env）、为什么只测这些、判定口径、失败上报、测试结论 | M2 验收 / 答辩前自查 |
-| `docs/handoff/21-m2-handoff.md` | **M2 压缩交接（一页）**：交付 T10–T13、不可破坏语义、质量数据、M2 新增的 7 个坑、M3 起点 | 换上下文 / 开 M3 前先读 |
-| `docs/handoff/22-m3-kickoff.md` | **M3 开工契约（最小版）**：14 条决策、T14–T17 契约与验收、12 条不可破坏语义 | 动持久化/压缩/子代理/回放之前 |
-| `docs/harness/23-record-replay.md` | **录制回放详解**：目的、数据格式、代码逐段读法、CLI、取舍、限制、答辩 30 秒讲法 | 要改 recorder / 被问「断网怎么办」 |
-| `docs/testing/24-m3-test-plan.md` | **M3 手工验收计划**：9 个用例（跨进程记忆 / 跨 reset / 长会话 / 子代理隔离 / 录制回放）、判定口径、失败上报、D1/D2 缺陷与验收结论 | M3 验收 / 答辩前自查 |
-| `docs/handoff/25-m3-handoff.md` | **M3 压缩交接（一页）**：交付 T14–T17、6 条不可破坏语义、4 个新坑、质量数据、M4 起点 | 换上下文 / 开 M4 前先读 |
-| `docs/handoff/26-m4-kickoff.md` | **M4 交付层契约**：T18 一键检查 / T19 离线指标 / T20 案例走查 / T21 砍 / T22 收口 | 动 M4 之前 |
-| `docs/testing/27-demo-checklist.md` | **演示自检清单**：`demo:check` 5 marker + 人工五剧本 ×3 记录表 | 答辩前 |
-| `docs/eval-cases.md` | **案例走查（T20）**：3 任务 × 4 模式 12 组、结果表、已知偏差 | 写论文评估章 |
-| `docs/harness/28-tool-pipeline.md` | **工具供给与工具管控**：ToolDef→registry→specs→loop→run 全链路（带行号）；模式只管 bash、工具级权限的设计方向（声明层过滤，未实现） | 答辩被问「工具怎么给的 / 为什么 observe 能改文件」 |
-| `docs/handoff/29-m4-handoff.md` | **M4 压缩交接（一页）**：T18–T20 交付与命令、M4 新增 8 条决策、质量数据（261 单测 / 25 文件、12/12 走查）、已知边界、M5 起点 | 换上下文 / 开 M5 前先读 |
-| `docs/testing/30-m4-test-plan.md` | **M4 验收计划（交付层）**：9 条（一键自检 / 指标 / 12 组复跑 / 五剧本×3 / G2 与工具面边界 / 文档一致性）+ 失败上报与已知限制 | M4 验收 / 答辩前自查 |
-| `docs/thesis-outline.md` | **M5-T23 论文大纲与图表清单**：8 章结构 + 17 图 / 16 表 + 主张-证据矩阵 + 写作顺序；每节标素材出处 | 写论文 / 出 PPT / 答辩前 |
+| `docs/architecture/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态 | 动 terminal 层或 CLI 之前 |
+| `docs/architecture/09-terminal-primer.md` | 终端原理速查 + 提案自查 8 问 | 听到终端相关建议时先读 |
+| `docs/handoff/10-roadmap.md` | **当前路线图**：仓库改进 P0/P1 + M5 论文任务 | 决定先做什么 |
+| `docs/architecture/11-env-model.md` | **环境变量模型**：L0–L3、`setup` 重放、安全 | 动 env / 新建终端前 |
+| `docs/usage/12-usage.md` | **使用手册**：启动、四种模式、接管、命令、排错 | 自己用 / 演示 |
+| `docs/testing/14-fixes-summary.md` | M1 10 个缺陷的「现象→根因→修复→回归」 | 答辩素材 / 交接 |
+| `docs/testing/16-verification.md` | 验证命令（一键 + 三条基础）、预期与排错 | 验收 / 改完代码 |
+| `docs/demo/17-runbook.md` | 演示手册：五剧本、5 marker、成功判据、常见意外 | 演示 / 答辩 |
+| `docs/handoff/18-pre-m1-context.md` | 2026-10-30 的设计原话与决策来源（历史还原） | 写「设计依据」时 |
+| `docs/harness/23-record-replay.md` | 录制回放：格式、代码、限制、30 秒讲法 | 改 recorder / 断网演示 |
+| `docs/eval-cases.md` | 12 组案例走查：方法、第一批结果、已知偏差 | 写评估 / 复跑 |
+| `docs/harness/28-tool-pipeline.md` | 工具供给全链路 + 工具级权限设计（未实现） | 答辩「工具怎么给」 |
+| `docs/handoff/29-m4-handoff.md` | M4 交接：交付、决策、质量数据、已知边界 | 接手 / 理解边界 |
+| `docs/testing/30-acceptance-history.md` | **M1–M4 验收总表**：用例数、缺陷、tag、M4 记录、两批 eval 数据 | 验收 / 答辩自查 |
+| `docs/handoff/31-codex-handoff.txt` | Codex 交接原文（2026-11-28，输入材料） | 追溯改进建议来源 |
+| `docs/handoff/32-repo-improvements.md` | **仓库改进清单**：P0 竞态/事件归因、P1 MCP/cwd、G2 设计 | 决定改什么 |
+| `docs/thesis-outline.md` | M5-T23 论文大纲：8 章 + 17 图 / 16 表 | 写论文 / 出 PPT |
 | `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
 
 ---
@@ -370,7 +362,7 @@ M5 进行中：T23 大纲与图表清单**已完成**（`docs/thesis-outline.md`
 1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
 2. 读 `docs/architecture/05-project-structure.md` §0–2（边界原则 + 接口契约）；
 3. 读 `docs/usage/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. **M4 已验收**（T18–T20 交付、T21 砍、T22 完成；tag `m4-accepted`；D1 跳过）；下一步 M5（论文与答辩），先读 `docs/handoff/29-m4-handoff.md` 与 `docs/handoff/10-roadmap.md §6`。
+4. **M4 已验收**（T18–T20 交付、T21 砍、T22 完成；tag `m4-accepted`；D1 跳过）；当前优先是仓库改进（P0 竞态/事件归因，见 `docs/handoff/32`），M5 只完成 T23 大纲（`docs/handoff/10`）。
 
 **最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
 动任何代码前先想想会不会碰到它们。

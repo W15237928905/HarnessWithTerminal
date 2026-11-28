@@ -2,12 +2,12 @@
 
 > **历史快照（M1 验收，2026-11-03）**：本文记录 M1 测试期的 10 个缺陷与当时的单测基线（164 条），
 > 数字与结论保留当时事实、不随代码更新。当前基线见 [`AGENTS.md §2`](../../AGENTS.md) 与
-> [`16-verification.md`](16-verification.md)（**260 passed / 25 files**，一键命令 `npm run check`）；
+> [`16-verification.md`](16-verification.md)（**261 passed / 25 files**，一键命令 `npm run check`）；
 > `sandbox:reset` 现在同时保留 `.harness/sessions/` 与 `.harness/records/`。
 >
 > 这一篇是**结果汇总**，写给三种人看：想快速知道「测了什么、修了什么」的评审；
 > 想复现的后来者；以及写论文时找素材的自己。
-> 测试计划与逐条判定见 [`docs/testing/13-test-plan.md`](13-test-plan.md)。
+> 测试计划与逐条判定见 [`30-acceptance-history.md`](30-acceptance-history.md)（原文 13 已删除，git history 可查）。
 
 ---
 
@@ -17,7 +17,7 @@
 |---|---|
 | 端到端用例 | **26 / 26 通过**（A 基础 5、B 模式 8、C 拦截 3、D 接管 6、E 交互 2、F 多终端 4、G 收尾 4） |
 | 手工验收发现缺陷 | **10 个**，全部修复（其中 #2 为缓解，#9 是 #8 引入的回归） |
-| 单测 | **164 passed**（16 个文件；M1 收口时基线，当前 260 见 16），`tsc --noEmit` 0 错误 |
+| 单测 | **164 passed**（16 个文件；M1 收口时基线，当前 261 见 16），`tsc --noEmit` 0 错误 |
 | 已知风险（记录不修） | 1 条：`bash` 可读工作区外路径（§16.1，设计边界） |
 | 回归复测 | **3 / 3 通过**（A3 edit 直接成功、B4 拦后不绕、E1 `waiting_for_input=true`） |
 | 自动化（T9） | 架构不变量 8 条（`test/arch.test.ts`）+ 三剧本 e2e 4 条（`test/e2e/scenarios.test.ts`），已并入 `npm test` |
@@ -50,7 +50,7 @@
 | 3 | propose 模式下模型以为被拒，连猜 9 个文件、还劝人切模式 | block 文案只说「不允许提交」，没说「已转成提案」 | `1affe76`：按 `mode:propose` 精确告知「已作为提案交给用户，不要重试」 | 无（文案，B5 复测通过） |
 | 4 | 一轮里两个 bash，命令块都显示成后一条命令 | REPL 用 `lastTool/lastCommand` 单变量，回调时序先全部 `onToolCall` 再逐条 `onToolResult` | `cd1ec11`：`onToolResult` 增加 `input` 参数，按调用配对渲染 | `loop.test.ts` +2 条 |
 | 5 | 人用 `/run` 跑完命令后，agent 之后每条命令都被拦（永久 blocked） | human 提交会 `floor.preempt()`，但 human 没有租约、不会过期，CLI 也没 handback | `56ca17e`：`/run` `/send` `/key` 执行后 `handbackToAgent()`；命令块显示 `reason=` | 无（D5 复测通过） |
-| 6 | `sandbox` 的演示 bug 被提交进 HEAD，reset 也回不到基线 | 修 #1 时用 `git add -A`，把 A3 跑完没重置的 `calc.js` 一起提交了 | `3a2f4a4`：从基线提交恢复；`AGENTS §10` 加陷阱 14 | `docs/13 §2` 自检三条 |
+| 6 | `sandbox` 的演示 bug 被提交进 HEAD，reset 也回不到基线 | 修 #1 时用 `git add -A`，把 A3 跑完没重置的 `calc.js` 一起提交了 | `3a2f4a4`：从基线提交恢复；`AGENTS §10` 加陷阱 14 | 基线自检三条（原 `13 §2`，已删除） |
 | 7 | `node app/ask.js` 停在「你的名字？」，但 `waiting_for_input=false` | 启发式只认 `[y/N]`、密码、按任意键、选择、提示符尾巴，漏了普通问句 | `3142537`：短行 + 以 `?`/`？` 结尾 + 已静默 → 判定等待输入 | `state.test.ts` +2 条 |
 | 8 | 接管态按退格删不干净 / 有残影 | PTY 固定 `cols=120, rows=30`，ConPTY 按终端列数发退格序列，宿主窗口不是 120 列就错位 | `c1ccd88`：`resizeAll()` + 启动/resize 事件/接管前同步宿主尺寸 | `manager.test.ts` +1 条 |
 | 9 | 修 #8 后，接管横幅消失 | ConPTY **即使尺寸相同也会整屏重绘**（`ESC[H` + 提示符），异步到达后覆盖横幅 | `7e2b632`：`resize` 仅尺寸变化时执行；真变化时先等 120ms 重绘落地 | 同一条测试补 no-op 断言 |
@@ -96,7 +96,7 @@
 | **B4** | 修 #2 后模型是否还会拆解绕过 | delegate 拦下后，模型解释被拦、**不再**换等价命令 |
 | **E1** | 修 #7 后 `ask.js` 的等待判定 | 第一次命令块 `state=running`、`waiting_for_input=true` |
 
-复测方式：`npm run sandbox:reset` → `npm run dev` → 按 `docs/13` 对应用例操作。
+复测方式：`npm run sandbox:reset` → `npm run dev` → 按 26 用例的对应步骤操作（原 `13`，git history 可查）。
 三项都过，M1 视为**验收完成**。
 
 ### 复测结果（2026-11-03，已全部通过）
@@ -116,10 +116,10 @@
 
 | 资产 | 位置 | 用途 |
 |---|---|---|
-| 26 个端到端用例 | `docs/testing/13-test-plan.md` | 照着做就能复现本次验收 |
+| 26 个端到端用例 | `git history`（原 `docs/testing/13-test-plan.md`，已删除） | 照着做就能复现本次验收 |
 | 测试工作区 | `sandbox/`（`npm run sandbox:reset`） | 带 bug 的计算器、慢进程、交互程序、危险目录 |
-| 单测 164 条（M1 收口；当前 260，见 16） | `npm test` | 覆盖机制层（屏幕/OSC/状态机/控制权/事件/模式/规则） |
-| 缺陷证据 | 各 commit message + `docs/13 §15` | 答辩时可直接引用「现象 → 根因 → 修复 → 回归」 |
+| 单测 164 条（M1 收口；当前 261，见 16） | `npm test` | 覆盖机制层（屏幕/OSC/状态机/控制权/事件/模式/规则） |
+| 缺陷证据 | 各 commit message + `30` 验收总表 | 答辩时可直接引用「现象 → 根因 → 修复 → 回归」 |
 
 ---
 
@@ -164,7 +164,7 @@
   `manager` +1（resize/cursor）、`ondata` +2（接管输出通道）、**T9：`arch` 8（架构不变量）+ `e2e` 4（三剧本）**；
 - 新增 `sandbox/`：`calc.js`（带 bug）、`calc.test.js`、`slow.js`（Ctrl+C 场景）、`ask.js`（等待输入）、
   `notes.md`、`legacy/old-config.json`；
-- 新增 `docs/testing/13-test-plan.md`（26 用例）与本文 `docs/14`；
+- 新增 `docs/testing/13-test-plan.md`（26 用例，后删除；git history 可查）与本文 `docs/14`；
 - 文档口径修正：D1 判定（窗口标题）、D6 判定（`write` 事件而非 `submit`）、G4 清行（Ctrl+U）、
   A4（不渲染 `cwd=`）、`/term` 列语义、`Ctrl+C` 语义。
 

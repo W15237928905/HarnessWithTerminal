@@ -12,7 +12,7 @@
 > MCP client = 手写 stdio JSON-RPC（§6）、subagent = 复用自研 loop + 独立 `TerminalManager`（§7）。
 > **工具级权限未实现**：四档模式只管 `bash`，其余工具不受模式约束（见 [28 §7](28-tool-pipeline.md)）。
 >
-> 状态（2026-11-03）：M1–M3 已验收，M4 交付层 T18–T20 完成，**260 单测 / 25 文件**。
+> 状态（2026-11-28）：M1–M4 已验收，**261 单测 / 25 文件**；T21 attach 已砍；G2 未实现（见 [`32-repo-improvements.md`](../handoff/32-repo-improvements.md) §2）。
 
 ---
 
@@ -252,11 +252,11 @@ MCP 进来的工具按 `mcp__<server>__<tool>` 命名动态注册，不占「我
 | 最小协议集 | `initialize` → `notifications/initialized` → `tools/list`（跟 `nextCursor`，≤10 页）→ `tools/call`；`notifications/tools/list_changed` 时重列 |
 | 明确不做 | resources / prompts / sampling / roots / elicitation / HTTP 传输 / OAuth / cancellation / progress；server 反向请求一律回 `-32601` |
 | 工具命名 | `mcp__<server>__<tool>`，清洗到 `[A-Za-z0-9_-]`、≤64 字符；**前缀保证绝不与内置 5 个撞名** |
-| 权限 | 工具面由 `capability/registry.ts` **单一组装**；`ask` 名单里的工具在外面包一层确认（`policy.confirmTool`）：`share` 问人、`delegate`/`propose`/`observe` 直接拦、**没有交互通道一律拒绝**（fail-closed）。权限是装饰器，所以 `loop.ts` 一行不用改 |
+| 权限 | 工具面由 `capability/registry.ts` **单一组装**；`ask` 名单里的工具在外面包一层确认（`policy.confirmTool`）：`share` 问人、`delegate`/`propose`/`observe` 直接拦、**没有交互通道一律拒绝**（fail-closed）。权限是装饰器，**权限逻辑不进 `loop`** |
 | 信任模型 | `trust` 默认 **false**（fail-closed）：没声明信任的 server 连都不连 |
 | 结果 | text 块拼接；**图片/音频只留占位**（base64 不进上下文）；超 8KB 落 `.harness/logs/`，返回值给路径，模型用 `read` 回看 |
 | 子进程 env | **最小白名单 + 配置 `env`**，绝不 `{...process.env}`（否则可能把 API key 交给第三方 server） |
-| Windows | `command:"node"` → `process.execPath`；`.cmd`/`.bat` 走 `cmd.exe /d /s /c`（Node ≥18.20 不能直接 spawn）；`args` 里相对路径按启动目录解析 |
+| Windows | `command:"node"` → `process.execPath`；`.cmd`/`.bat` 走 `cmd.exe /d /s /c`（Node ≥18.20 不能直接 spawn）；`mcp.json` 里的相对 `args` / `cwd` 按**工作区**解析（不是启动目录） |
 | 失败 | 超时只失败该次调用；server 退出 → 工具从工具面摘除、状态 dead、`/mcp restart` 可重连 |
 
 **演示与测试共用一个 server**：`sandbox/mcp-demo-server.mjs`（6 个工具，含 `sleep` 测超时、`crash` 测崩溃恢复、`big_output` 测截断）。现场断网也能演——这正是「不把验收押在第三方 server 上」的原因。
@@ -287,7 +287,7 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 
 | 损失 | 影响 | 缓解 |
 |---|---|---|
-| 不能发控制键（Ctrl-C、方向键、Esc） | 长驻进程（dev server）agent 停不掉 | 人按 `Ctrl+C`（chat 模式即向 PTY 发 `\x03`）；或 agent 用 `bash` 起新命令绕过 |
+| `bash` 本身不能发控制键（只能键入一行） | 单靠 `bash` 停不掉长驻进程 | agent 用 `terminal({action:'keys'})` 发 `ctrl+c`/`enter`/方向键/`esc`；人也可在 chat 模式按 `Ctrl+C` |
 | 不能操作全屏 TUI（vim/htop） | 编辑类交互做不了 | `/take` 接管，就是给人做的 |
 | stdout/stderr 合流 | 无法区分 | 真实终端的本来语义，保留并在系统提示里说明 |
 | 无 `glob`/`grep` 结构化返回 | 依赖 shell 里是否装了 `rg` | 提示里写明优先用 `rg`，无则用 `findstr`/`grep` |
@@ -298,9 +298,9 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 
 ## 9. 这个决定对论文的价值（意外收获）
 
-工具面与 pi 完全一致，意味着：
+**核心 4 个工具与 pi 一致**（`read/write/edit/bash`；`bash` 同名不同基底），**另加第 5 个 `terminal`**，意味着：
 
-> **两套系统在「模型能看到什么」上完全相同，唯一变量是 `bash` 的执行基底。**
+> **两套系统在「模型能看到的核心工具」上基本相同，主要变量是 `bash` 的执行基底。**
 
 于是对比实验变干净了：同一个任务、同一套工具描述、同一模型，pi 组和本系统组的任何行为差异，都可以归因到「共享 PTY vs 独立子进程」这一个变量上。
 
@@ -312,7 +312,7 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 
 ## 10. 代码量（v1.0 估算 vs 实际）
 
-> 总量口径见 [02 §2.2](../overview/02-implementation-plan.md)；本节只记**工具面相关**部分。
+> 总量口径见 [`16-verification`](../testing/16-verification.md)（旧 02 计划已删除）；本节只记**工具面相关**部分。
 
 | 模块 | v1.0 估算 | 实际（2026-11-03） |
 |---|---|---|

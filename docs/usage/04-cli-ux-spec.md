@@ -215,7 +215,7 @@ Agent 想执行命令，在 `propose` 模式下（`Policy.beforeSubmit` 拦截�
 `raw.ts`（raw mode / `Ctrl+]` 识别）、`print.ts`（本节 §3.5 的输出块）、`prompt.ts`（readline / 非 TTY 两套后端）。
 
 > 目录契约、依赖规则、ARCH 测试见 [`architecture/05`](../architecture/05-project-structure.md)；
-> 原计划的 `src/ui/` 与行数预算已过时（历史计划见 `docs/overview/02` 顶部横幅）。
+> 原计划的 `src/ui/` 与行数预算已过时（旧计划已从 docs 移除，可在 git history 查）。
 
 ## 5. 依赖
 
@@ -264,25 +264,24 @@ mcp demo: connected · 6 个工具 · mcp-demo@0.1.0
 
 ### 7.1 M1 历史判据（2026-10 已验收，保留作回归口径）
 
-1. `/run "npm test"` 能在共享 PTY 里执行，输出块带 `exit code`；
+1. `/run npm test` 能在共享 PTY 里执行，输出块带 `exit code`；
 2. `Ctrl+T` 接管后能操作 `vim`，`Ctrl+]` 交回，事件流记录 `floor:preempted` 与 `floor:handback`；
 3. `propose` 模式下危险命令被预填、可编辑、回车放行；事件流记录这次提交（`submit:src=human`）
    ——**当前实现没有单独的 `human_edit` / diff 事件**，人编辑后的整行就是最终命令；
 4. `--mode=observe` 下 Agent 无法 `submit`，尝试时被拦并记 `guard_block`。
 
-> M1 时 1–4 由**手工 26 用例**覆盖（[`testing/13`](../testing/13-test-plan.md)）；
+> M1 时 1–4 由**手工 26 用例**覆盖（[`testing/30`](../testing/30-acceptance-history.md)）；
 > T9 另用「脚本化 provider + 真 PTY」把三条主链路放进 `npm test`
 > （`test/e2e/scenarios.test.ts`），但**接管的前端渲染**（Ctrl+T 的按键、窗口标题、退格）
-> 仍需真 TTY，属手工项。当前机制层基线是 **260 条单测**
+> 仍需真 TTY，属手工项。当前机制层基线是 **261 条单测**
 > （[`testing/16`](../testing/16-verification.md)）与下面的 `npm run check`。
 
 ### 7.2 当前（M4）一键验收
 
 ```powershell
-npm run check      # typecheck + 260 单测 + npm run term + npm run demo:check
+npm run check      # typecheck + 261 单测 + npm run term + npm run demo:check
 npm run demo:check # 只跑 5 个演示 marker（无模型，~10s）
 ```
 
-- `npm run check`：任一步失败即停；输出 `ALL CHECKS PASSED` 才算过（[`testing/27`](../testing/27-demo-checklist.md)）；
-- M2 / M3 / M4 的验收口径分别见 [`testing/20`](../testing/20-m2-test-plan.md)、
-  [`testing/24`](../testing/24-m3-test-plan.md)、[`eval-cases`](../eval-cases.md)。
+- `npm run check`：任一步失败即停；输出 `ALL CHECKS PASSED` 才算过（[`demo/17 §0.1`](../demo/17-runbook.md)）；
+- M1–M4 的验收总表见 [`testing/30`](../testing/30-acceptance-history.md)，案例数据见 [`eval-cases`](../eval-cases.md)。

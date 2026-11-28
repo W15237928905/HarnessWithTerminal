@@ -11,17 +11,27 @@
 
 ```powershell
 cd E:\HarnessWithTerminal
-npm run check                # typecheck + 260 单测 + term-demo + demo:check；全绿才继续
-npm run demo:check           # 期望 PASS 5/5（无模型，~10s；5 个 marker 见 docs/testing/27）
+npm run check                # typecheck + 261 单测 + term-demo + demo:check；全绿才继续
+npm run demo:check           # 期望 PASS 5/5（无模型，~10s；5 个 marker 见 §0.1）
 ```
 
 然后：
 
 ```powershell
 npm run sandbox:reset        # 工作区回到基线（mul 的 bug 在位；保留 sessions/records）
-# 需要与验收版本一致时：git switch --detach m4-accepted（T22 收口后打 tag）
-# 没打 tag 之前用当前工作树；别切回 m3-accepted——那个版本还没有 npm run check
+# 需要与验收版本一致时：git switch --detach m4-accepted（tag 已打，2026-11-03）
+# 注意：m4-accepted 早于 11-04 的 setup/MCP 修正；要看当前行为就用工作树
 ```
+
+### 0.1 `demo:check` 的 5 个 marker
+
+| # | marker | 演示为什么依赖它 |
+|---|---|---|
+| 1 | 真实 PTY 提交 `echo`，拿到 `exit 0` + `detectedBy=osc` | 剧本 A“在真终端里干活” |
+| 2 | 人写入 → agent 提交被拦 → `handback` 后恢复 | 剧本 B“接管/交还” |
+| 3 | `SessionStore` 写入后 `--resume` 能恢复 | 剧本 E“记得上一轮” |
+| 4 | 录制 → 离线回放（不带网络/key） | 剧本 E“断网也能演” |
+| 5 | 固定工具面 5 个、`task` 默认不注册 | 剧本 D/E“`/tools` 数字” |
 
 **M2 额外准备**：**不需要**（MCP 用仓库自带的本地 fixture server，无需装依赖、无需联网）。
 
@@ -80,7 +90,7 @@ npm run dev -- --mode=propose
 
 1. **先演「预填」**：输入 `用 bash 列出 legacy 目录` → 看到 `⚡ agent 提议执行`，命令被**预填**到输入行 `/run ...`；
 2. 按 `Ctrl+U` 清行（不要直接回车；回车 = 以你的身份执行）；
-3. **再演「危险命令」**：输入 `用 bash 删除 legacy 目录` → 被 guard **先拦**（propose 档 `danger=block`），**不会**出现预填——propose 连「提议」都不给危险操作，这个对比正好讲四档差异；
+3. **再演「危险命令」**：输入 `用 bash 删除 legacy 目录` → 同样出现 `⚡ agent 提议执行`，命令被**预填**成 `/run Remove-Item …`；这次按 `Ctrl+U` 清掉，不执行——讲「propose 连危险命令也只给草稿，按不按回车由人决定」；
 4. 切到 `share`，同样的删除会弹 `[y] 放行 / [Enter] 拒绝`；按 **Enter 拒绝**，`legacy` 仍在；
 5. 切到 `delegate`，同样的删除**直接拦**、不打扰你。
 
@@ -121,7 +131,7 @@ npm run dev
 4. 可选（30 秒）：`/mode delegate` 后发同一条 → **不弹确认、直接拦**（delegate 的语义就是「不打扰人」）。
 
 讲：`ask` 名单走的是**和 `bash` 同一个 `Policy`**；`registry` 是工具的**唯一组装点与唯一裁决点**，
-权限用「包装 ToolDef」实现——所以 **`loop.ts` 一行没改**。
+权限用「包装 ToolDef」实现——所以 **权限逻辑不进 `loop`**。
 
 **幕 4 · 终端池的 env 是「重建」不是「继承」（60 秒）**
 
@@ -145,7 +155,7 @@ npm run dev -- --dir=sandbox --resume
 # 带 id 精确恢复（不带 id = 最近一次；id 支持前缀匹配）：
 Get-ChildItem sandbox\.harness\sessions\*.jsonl | Sort-Object LastWriteTime -Descending |
   Select-Object -First 5 Name
-npm run dev -- --dir=sandbox --resume=20261103-1723
+npm run dev -- --dir=sandbox --resume=<上一步看到的会话 id 前缀>
 ```
 
 讲：记忆在 `<workspace>/.harness/sessions/`（工作区级、append-only、`sandbox:reset` 不删）；
@@ -183,7 +193,7 @@ npm run dev -- --subagents
 
 | 命令 | 用途 |
 |---|---|
-| `npm run check` / `npm run demo:check` | 演示前自检（全检 / 5 marker 无模型）；清单见 [`testing/27`](../testing/27-demo-checklist.md) |
+| `npm run check` / `npm run demo:check` | 演示前自检（全检 / 5 marker 无模型）；marker 清单见 §0.1 |
 | `npm run term` | 终端层 6 场景演示（无模型，最稳的兜底演示） |
 | `npm run agent -- "<任务>"` | 一次性任务（不进 REPL，适合"跑完就看结果"） |
 | `npm run agent -- --dir=<dir> "<任务>"` | 一次性任务，但在**别的目录**里干活（工作区外的目录也支持） |
@@ -201,7 +211,7 @@ npm run dev -- --subagents
 
 | 级别 | 判据 |
 |---|---|
-| 自检 | `npm run check` 全绿；`npm run demo:check` 期望 `PASS 5/5`（marker 清单见 `docs/testing/27`） |
+| 自检 | `npm run check` 全绿；`npm run demo:check` 期望 `PASS 5/5`（marker 见 §0.1） |
 | 启动 | 首屏出现 `工作区：...\sandbox`、`mode=share(共享)`、`❯` |
 | 干活 | 命令块有 `$ 命令`、输出、`└─ exit N`（不是它自己说的） |
 | 接管 | `Ctrl+T` 后标题变化、可直接敲命令、`Ctrl+]` 恢复 |

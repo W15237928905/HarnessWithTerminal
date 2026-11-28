@@ -94,11 +94,11 @@ loop.ts:123   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 ```
 
 `run`、路径校验、权限钩子、MCP 子进程句柄**统统不在声明里**——它们都在本地。
-这是「手写 provider」的直接收益：归一化层与工具层解耦，`loop.ts` 可以一行不改地接受任意 `ToolDef[]`。
+这是「手写 provider」的直接收益：归一化层与工具层解耦，`loop.ts` 无需为权限改动就能接受任意 `ToolDef[]`。
 
 ---
 
-## 5. 为什么 `loop.ts` 从不改（M2 立下的不变量）
+## 5. 为什么权限逻辑不进 `loop`（M2 立下的不变量）
 
 - 组装与权限全部在 `CapabilityRegistry` 与 `ToolDef` 装饰器里完成（`registry.ts:109`）；
 - `runAgent` 只认 `ToolDef[]`，所以 M2 的 skill / MCP / ask 确认、M3 的 `task` 都是**加法**；
@@ -161,13 +161,13 @@ loop.ts:123   messages 追加 { role:'user', content:[{ type:'tool_result', tool
 
 ```
 新增 ToolPolicy（例如 <workspace>/.harness/tools.json 或 mode 档位里加 tools 白名单）
-    └─ CapabilityRegistry.specs() 过滤后再 toSpecs()   ← loop.ts 仍然不改
+    └─ CapabilityRegistry.specs() 过滤后再 toSpecs()   ← 权限逻辑仍不进 loop
     └─ /tools 打印「已隐藏：write, edit」
 ```
 
 - 粒度二选一：**按模式**（如 `observe` 只给 `read/terminal read`）或**按名单**（`--tools=read,bash`）；
 - 与 `task` 子代理的关系：子代理的工具面是 `ALL_TOOLS` 过滤出来的，过滤函数要复用；
-- 需要同步：`/tools` 展示、`16` 验证、`13/20/24` 手工用例与 `27` 自检、
+- 需要同步：`/tools` 展示、`16` 验证、`30` 验收总表与 `17 §0.1` 演示 marker、
   `AGENTS §5` 第 5 条（「固定 5 个工具」的表述要区分「内置数量」与「本轮可见数量」）。
 
 ### 7.4 当前不做

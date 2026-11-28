@@ -3,10 +3,10 @@
 > 目标：把「做一个像 pi 的最小 Harness Demo」这个想法，收窄成一个**能立项、能写完、能答辩**的毕设。
 > 结论先行：**选题成立，但必须改三处**——收窄创新点、砍掉插件野心、把「协作终端」从功能描述改成可检验命题。
 >
-> **状态（2026-11-03，T22 收口）**：本文是选题论证（v0.3 讨论稿定稿）；L0–L4 分级与四档模式仍然有效。
-> 当前基线：**M1 / M2 / M3 已验收，M4 交付层进行中**（T18/T19/T20 完成，T21 attach 砍，T22 文档收口）；
-> **260 单测 / 25 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
-> **工具级权限未实现**（四档模式只管 `bash`，见 [28 §7](../harness/28-tool-pipeline.md)）。
+> **状态（2026-11-28）**：本文是选题论证（v0.3 讨论稿定稿）；L0–L4 分级与四档模式仍然有效。
+> 当前基线：**M1–M4 已验收**（`m1-accepted`…`m4-accepted`；T21 attach 砍、T22 完成）；
+> **M5 只完成 T23 论文大纲**；**261 单测 / 25 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
+> **工具级权限未实现**（四档模式只管 `bash`，见 [28 §7](../harness/28-tool-pipeline.md)）；G2 仍未实现（见 [32 §2](../handoff/32-repo-improvements.md)）。
 > 实现状态与里程碑以 [AGENTS.md §2/§12](../../AGENTS.md) 与 [29-m4-handoff](../handoff/29-m4-handoff.md) 为准。
 >
 > **三机制与创新点的最终定位**：支撑能力 = **自实现的 skill / MCP client / 子 agent**（都不是接 SDK，见 [06 §5–§7](../harness/06-tool-surface.md)）；
@@ -105,9 +105,9 @@
 > **实现状态（2026-11-03）**：上表是 v0.3 的调研结论。本课题已落地 L4 三条判据中的两条——
 > G1 对等性（`FloorControl`：租约/抢占/交还）与 G3 提交前可编辑（`write`/`submit` 分离 + `BeforeSubmit`）。
 > **G2 只做到「事件流记录」**：人的每次写入/抢占/交还都带 `seq` 落盘，但**「自动注入 Agent 下一轮上下文」未实现**
-> （M2 实测已记录此缺口，见 [21-m2-handoff §6 第 1 条观察](../handoff/21-m2-handoff.md)）。因此论文应写「接近 L4 / G2 是未来工作」，
+> （M2 实测已记录此缺口，见 [29 §5.6](../handoff/29-m4-handoff.md)）。因此论文应写「接近 L4 / G2 是未来工作」，
 > 创新点表述定稿为**「智能体与人的协作终端：共享 PTY + 控制权协商」**，不夸大为「双向语义回流已闭环」。
-> 实现与验证见 [05](../architecture/05-project-structure.md)、[08](../architecture/08-terminal-model.md)、[28](../harness/28-tool-pipeline.md)、[13](../testing/13-test-plan.md)。
+> 实现与验证见 [05](../architecture/05-project-structure.md)、[08](../architecture/08-terminal-model.md)、[28](../harness/28-tool-pipeline.md)、[30](../testing/30-acceptance-history.md)。
 
 **L4 的三个判据**（缺一即降到 L3）：G1 对等性（所有权/租约）、G2 语义回流（人动作 → 结构化事件进上下文）、G3 提交前编辑（send/submit 分离）。
 
@@ -143,7 +143,7 @@
 人类每一次按键块、接管、修改命令行、Ctrl-C，都**记录成**带时间戳与屏幕快照的结构化事件。
 > **落地现状（必须如实写）**：M1 起已完成「记录 + 带 seq 落盘（`--events`）+ 指标离线消费」；
 > **「自动注入 Agent 下一轮上下文」未实现**。当前 agent 只能通过工具结果（如 `blocked` 原因）与 `terminal read` 感知人的动作——
-> 这是 G2 的缺口（[21-m2-handoff §6 第 1 条观察](../handoff/21-m2-handoff.md)），也是论文「未来工作」。
+> 这是 G2 的缺口（[29 §5.6](../handoff/29-m4-handoff.md)），也是论文「未来工作」。
 > 反过来，Agent 的每次写入都是可见、可中断的终端操作（这部分成立）。
 
 > 一句话卖点：**双向可见、控制权可协商、提交前可编辑**。
@@ -156,7 +156,7 @@
 | **Observe 观察** | 只读屏幕，不写 | 自己操作，agent 旁听 | 教 agent 熟悉环境 | 影子模式 / shadowing |
 | **Propose 提案** | 只能把命令**草稿**写进输入行，需人按 Enter | 审阅、编辑、放行 | 高风险操作、生产环境 | mixed-initiative proposal |
 | **Share 共享** | 可直接写，人可随时抢占 | 共同操作 | 调试、探索性任务 | shared workspace |
-| **Delegate 委托** | 独占 lease，人只能看 | 监督 / 事后审查 | 批量重构、跑测试 | 现有 CC / pi 模式 |
+| **Delegate 委托** | 默认独占租约；人一介入即抢占 | 监督 / 事后审查 | 批量重构、跑测试 | 现有 CC / pi 模式 |
 
 四档不是四个开关，是**同一个 floor 状态机**的不同参数化：
 `agentMaySubmit`、`dangerPolicy`、`leaseMs`（实际 `MODE_PROFILES`，见 [policy.ts](../../src/harness/policy.ts)）；
@@ -274,17 +274,18 @@ interface TermEvent {                               // 事件类型以 terminal/
 Agent 在真实 shell 里最大的失败源是「不知道命令跑完没有 / 是不是在等输入」。
 
 ```
-read({until, idleMs=400, maxWaitMs=30_000}):
+read({until, idleMs=700, maxWaitMs=30_000}):
   累积 PTY 字节 → 喂给 xterm-headless → 每次喂完重置 idle 计时
-  返回条件（先到先得）：
-    until='quiet'  : 空闲 idleMs
-    until='prompt' : 空闲 + 末行匹配提示符正则 + 光标在行首
-    until='regex'  : 匹配用户给的 /.../
-    until='exit'   : 进程退出
-  始终附加：{ isWaitingForInput: bool, screenTail: string, cursorLine }
+  返回条件：
+    until='quiet'  : 开始 read 之后有新输出 + 空闲 idleMs
+    until='prompt' : state==='prompt' 且空闲 idleMs
+    until=RegExp   : 屏幕尾部匹配 + 空闲 idleMs
+    until='exit'   : 进程退出（或超时）
+  始终附加：{ state, waitingForInput, exitCode?, cwd?, text, lines, cursor }
 ```
 
-`isWaitingForInput` 是加分项：能识别 `[y/N]`、`Password:`、`git commit` 打开编辑器、`npm i` 的确认框。**这是现有 agent 在终端里翻车的主要原因，而共享屏幕让你天然能算出来。**
+`waitingForInput` 是加分项：能识别 `[y/N]`、`Password:`、普通问句、Shell 提示符。**这是现有 agent 在终端里翻车的主要原因，而共享屏幕让你天然能算出来。**
+（全屏 TUI 如 vim/htop 不在此列：子进程不发 OSC，只能靠人接管。）
 
 **(b) 人类抢占作为事件，不是打断**
 人类在 agent 持有 floor 时按键 → 不静默丢弃，而是：
@@ -309,7 +310,7 @@ read({until, idleMs=400, maxWaitMs=30_000}):
 > **落地修正（M2 决策）**：v0.3 原设想「Tool / Skill / Subagent / MCP 都实现同一个 `Capability` 接口」，
 > 实际**没有引入该抽象类**。落地方式是：skill 不是工具（目录进系统提示，正文用 `read`）；
 > MCP 工具包装成 `ToolDef` 动态注册；subagent 是可选的 `task` 工具——三者都由
-> `CapabilityRegistry` **唯一组装、唯一裁决**，`loop.ts` 一行未改。见 [06 §5–§7](../harness/06-tool-surface.md)、[28](../harness/28-tool-pipeline.md)。
+> `CapabilityRegistry` **唯一组装、唯一裁决**，权限逻辑不进 `loop`。见 [06 §5–§7](../harness/06-tool-surface.md)、[28](../harness/28-tool-pipeline.md)。
 
 | 能力 | 最小正确实现（实际） | 与创新点的联系 |
 |---|---|---|
@@ -356,7 +357,7 @@ read({until, idleMs=400, maxWaitMs=30_000}):
 
 ## 5. 实现范围：明确写死「不做什么」
 
-> 分期、模块预算与逐阶段验收见 [02-implementation-plan.md](02-implementation-plan.md)；
+> 分期、模块预算与逐阶段验收的旧计划已删除（git history 可查）；当前路线图见 [10](../handoff/10-roadmap.md)。
 > 当前剩余任务与里程碑见 [10-roadmap.md](../handoff/10-roadmap.md)；
 > 已交付范围与质量数据见 [29-m4-handoff](../handoff/29-m4-handoff.md)。
 > 本节只保留「不做什么」这条红线（论文「局限」直接引用）。
@@ -366,7 +367,7 @@ read({until, idleMs=400, maxWaitMs=30_000}):
 1. **Provider 只实现 Anthropic Messages**，不做「OpenAI 兼容 + 可选 Anthropic」的多路由（理由见 [07](../harness/07-api-and-stack.md)）。
 2. **不引入 `Capability` 抽象类**：MCP 工具以 `ToolDef` 形式进唯一注册表；skill 不是工具；subagent 是可选 `task` 工具（见 §4.4 与 06）。
 3. **subagent 单层串行、没有会话矩阵**；录制回放只替换模型（工具仍真执行）。
-   代码量为 `src/` 约 **6,800 行 TS**（2026-11-03 统计，含注释与空行），在设计红线 6k~8k 之内。
+   代码量为 `src/` 约 **6,850 行 TS**（2026-11-28 统计，含注释与空行），在设计红线 6k~8k 之内。
 4. **G2（人的动作语义化回流）未闭环**：事件已记录，但不会自动进 agent 下一轮上下文（见 §1.4 注、§4.3(b)）。
    论文的创新点因此表述为「共享 PTY + 控制权协商」，不写「双向语义回流已实现」。
 
@@ -378,23 +379,23 @@ read({until, idleMs=400, maxWaitMs=30_000}):
 
 ## 6. 16 周里程碑（计划口径见 02，这里只记实际）
 
-> 原 v0.3 的逐周表（W1–W16）保留在 [02-implementation-plan.md](02-implementation-plan.md) §4/§6；
+> 原 v0.3 的逐周表（W1–W16）所在的旧计划已删除（git history 可查）；
 > 该计划的关键假设「M1 在 W8 达成」已兑现，逐周内容不再复制到本文。**以下只记实际结果（截至 2026-11-03）。**
 
 | 里程碑 | 状态与证据 |
 |---|---|
-| **M1** 终端资源化 + 共享控制 + CLI | ✅ 已验收（tag `m1-accepted`）；26 条手工用例见 [13](../testing/13-test-plan.md)、[14](../testing/14-fixes-summary.md) |
-| **M2** Skill / MCP / 注册表 / env | ✅ 已验收（tag `m2-accepted`）；14 条用例见 [20](../testing/20-m2-test-plan.md) |
-| **M3** 记忆 / 压缩 / 子代理 / 回放 | ✅ 已验收（tag `m3-accepted`）；9 条用例见 [24](../testing/24-m3-test-plan.md) |
-| **M4** 交付层（一键检查 / 指标 / 案例 / 收口） | 🔄 T18 / T19 / T20 ✅、**T21 attach ❌ 已砍**、T22 文档收口进行中；见 [29](../handoff/29-m4-handoff.md) |
-| **M5** 论文与答辩 | ⬜ 未开始 |
+| **M1** 终端资源化 + 共享控制 + CLI | ✅ 已验收（tag `m1-accepted`）；26/26 用例，见 [30](../testing/30-acceptance-history.md)、[14](../testing/14-fixes-summary.md) |
+| **M2** Skill / MCP / 注册表 / env | ✅ 已验收（tag `m2-accepted`）；14/14 用例，见 [30](../testing/30-acceptance-history.md) |
+| **M3** 记忆 / 压缩 / 子代理 / 回放 | ✅ 已验收（tag `m3-accepted`）；9/9 用例 + D1/D2，见 [30](../testing/30-acceptance-history.md) |
+| **M4** 交付层（一键检查 / 指标 / 案例 / 收口） | ✅ 已验收（tag `m4-accepted`；T21 attach ❌ 已砍、T22 ✅）；见 [29](../handoff/29-m4-handoff.md) |
+| **M5** 论文与答辩 | 🔄 T23 大纲 ✅；T24–T26 待做 |
 
-**当前质量基线**：**260 单测 / 25 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
-`npm run eval` 12/12 组。数字以 [AGENTS.md §2/§12](../../AGENTS.md) 为准。
+**当前质量基线**：**261 单测 / 25 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
+`npm run eval` 12/12 组（两批数据，见 [30 §4.1](../testing/30-acceptance-history.md)）。数字以 [AGENTS.md §2/§12](../../AGENTS.md) 为准。
 
 **实际 M3 是「最小版」**（与 v0.3 设想的差距，如实写进论文）：压缩为**确定性截断**（不调模型）、
 subagent **单层串行**（**没有**会话矩阵）、回放**只替换模型**（工具仍真执行）。
-任务与验收见 [10-roadmap.md](../handoff/10-roadmap.md)、[24-m3-test-plan.md](../testing/24-m3-test-plan.md)。
+任务与验收见 [10-roadmap.md](../handoff/10-roadmap.md)、[30](../testing/30-acceptance-history.md)。
 
 ---
 
@@ -414,7 +415,7 @@ subagent **单层串行**（**没有**会话矩阵）、回放**只替换模型*
 ## 8. 三分钟答辩演示脚本（v0.3 设计稿；实际脚本见 17）
 
 > 实际演示的准备、五剧本、成功判据与常见意外，见 [17-runbook.md](../demo/17-runbook.md) 与
-> [27-demo-checklist.md](../testing/27-demo-checklist.md)。下面保留 v0.3「先写脚本、倒推功能」的原始设计。
+> [17 §0.1](../demo/17-runbook.md)。下面保留 v0.3「先写脚本、倒推功能」的原始设计。
 
 1. **0:00 委托模式**：说「跑一遍测试并修掉失败」，agent 在终端里跑，人只旁观 → 一条失败。
 2. **0:30 人类抢占**：人直接在那个终端里改了一行测试命令，回车。Agent 立刻收到事件：「人类接管了，改了 X，屏幕现在是 Y」，并基于此继续 → 修好了。

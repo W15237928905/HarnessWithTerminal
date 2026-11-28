@@ -3,7 +3,7 @@
 > 原文：`docs/conversation_export.txt`（2,798 行，由你从 ChatGPT 分享页导出）
 > 原始链接 `https://chatgpt.com/share/6ae4049f-...` 在写作时**网络层不可达**（TLS 握手失败），因此以导出文件为准，不依赖链接。
 > 本文是提炼版，用于论文「1.1 研究动机」与答辩开场，**不替代原文**。
-> 需求如何落成系统，见 [00](00-thesis-architecture.md)（论证与分级）、[02](02-implementation-plan.md)（计划）、[05](../architecture/05-project-structure.md)（契约）；本文只负责「出处」。
+> 需求如何落成系统，见 [00](00-thesis-architecture.md)（论证与分级）、[10](../handoff/10-roadmap.md)（当前路线图）、[05](../architecture/05-project-structure.md)（契约）；本文只负责「出处」。
 
 ---
 

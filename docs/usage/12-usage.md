@@ -51,8 +51,7 @@ npm run dev
 
 - 默认工作区是 `sandbox/`：一个带 bug 的小项目，随便折腾，坏了 `npm run sandbox:reset`。
 - `read / write / edit` **只能**在工作区内读写（越界直接拒绝）。
-- shell 的 cwd 初始在工作区；但 **bash 不是 OS 级沙箱**——没有 `cd` 规则，写全路径就能访问工作区外
-  （`guard` 只会拦「把输出重定向到工作区外的绝对/上级路径」这类明显动作，拦不住刻意为之）。
+- shell 的 cwd 初始在工作区；但 **bash 不是 OS 级沙箱**——guard 只有一条匹配 `cd ..` / `cd C:\` 形态的 `danger.cd-outside`（share 会问、delegate 直接拦），`Set-Location ..`、`cd..` 这类写法可绕过；写全路径同样能访问工作区外。
 - 想换工作区：`npm run dev -- --dir=E:\my-project`。
 - 把工作区指到项目根（`--dir=.`）会打印警告：agent 可能改到自己的源码。
 - 已知边界：`terminal create` 的 `cwd` **未做工作区校验**（可在工作区外起 shell；M4/E3 曾加、M5 撤销——
@@ -309,8 +308,9 @@ agent 创建终端时你也可以看：它会先 `▸ terminal {"action":"create
 | 限制 | 说明 |
 |---|---|
 | 接管只能在 `❯` 提示符处触发 | agent 正在跑时按 `Ctrl+T` 不生效；先等它这一轮结束（`Ctrl+C` 只会中断终端里的命令，**不会结束这一轮**） |
+| `/key`、`/abort` 不转移控制权 | 只发按键 / SIGINT，不调用 `preempt`；只有 `write`/`submit`（`/send`/`/run`）与 `/take` 会改变 floor owner |
 | `Ctrl+C` 只停终端命令，不停模型流 | 打断模型生成还没做 |
-| propose 下危险命令**先被 guard 拦** | 先 `danger=block` 才轮到提案；想演「预填」用只读命令（如列目录） |
+| propose 下危险命令**也会预填** | `policy.beforeSubmit` 先判模式、再走 guard；propose 下所有命令都返回 `mode:propose` 并预填，**执行与否由你按回车决定** |
 | `--replay` 回放要手动触发 | 每输入一行才播下一段录像（录像不含请求体）；录了几轮就输入几次 |
 | **`npm run dev` 里 `Ctrl+C` 不退出 REPL** | 被 readline 拦截并转发给终端（停当前命令），REPL 继续；退出用 `/quit` 或 `Ctrl+D`。一次性模式（`npm run agent` / `npm run term`）按 `Ctrl+C` 才会直接结束进程 |
 | bash 不是 OS 级沙箱 | 见 §3；真正隔离需要容器 |
@@ -374,8 +374,8 @@ M4 没有新增 agent 能力，只加了三类「可重复演示 / 可量化」�
 
 | 命令 | 什么时候用 | 一句话 |
 |---|---|---|
-| `npm run check` | 改完代码 / 演示前 | typecheck + 260 单测 + `npm run term` + `npm run demo:check`，失败即停 |
-| `npm run demo:check` | 1 分钟自检（无模型，~10s） | 5 个演示 marker：真 PTY / 接管 / 记忆 / 回放 / 工具面（清单见 [`testing/27`](../testing/27-demo-checklist.md)） |
+| `npm run check` | 改完代码 / 演示前 | typecheck + 261 单测 + `npm run term` + `npm run demo:check`，失败即停 |
+| `npm run demo:check` | 1 分钟自检（无模型，~10s） | 5 个演示 marker：真 PTY / 接管 / 记忆 / 回放 / 工具面（清单见 [`17 §0.1`](../demo/17-runbook.md)） |
 | `npm run metrics` | 想要运行数据 | 离线解析 `<workspace>/.harness/` 出指标表；`--out=metrics.csv` 落盘，不改运行时 |
 | `npm run eval` | 写论文「评估」章 | 3 任务 × 4 模式 = 12 组走查；数据与结论见 [`eval-cases`](../eval-cases.md) |
 
@@ -417,11 +417,11 @@ M4 没有新增 agent 能力，只加了三类「可重复演示 / 可量化」�
 
 ## 17. 想系统验收？看测试计划
 
-[docs/testing/13-test-plan.md](../testing/13-test-plan.md) 是一份可照着执行的端到端测试计划：
+[docs/testing/30-acceptance-history.md](../testing/30-acceptance-history.md) 是 M1–M4 的验收总表：
 
 - 26 个用例（A 基础 / B 四种模式 / C 危险命令 / D 接管 / E 交互程序 / F 多终端 / G 收尾）
 - 每个用例都有「步骤 / 预期 / 通过标准 / 失败上报内容」
 - 开头写明了**每个用例前必须重置 sandbox** 的协议
 
-当前自动化基线是 **260 条单测 / 25 个测试文件**（`npm test`）；M2/M3 手工用例另见
-`docs/testing/20`、`docs/testing/24`；M4 演示自检见 `docs/testing/27`。
+当前自动化基线是 **261 条单测 / 25 个测试文件**（`npm test`）；M1–M4 验收结论见
+`docs/testing/30-acceptance-history.md`，演示自检见 `docs/demo/17-runbook.md §0.1`。

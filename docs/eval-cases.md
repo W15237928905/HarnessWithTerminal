@@ -4,7 +4,7 @@
 > 同一模型、同一工具面，只变「协作模式」与「是否需要人介入」。
 >
 > 驱动脚本：`scripts/eval-run.ts`（`npm run eval`）；数据产物：`.harness/eval/metrics.csv`（12 行）。
-> 指标口径见 `docs/handoff/26-m4-kickoff.md §4`；汇总结论与质量数据另见
+> 指标口径见 `docs/handoff/32-repo-improvements.md`（改进）与 `docs/testing/30-acceptance-history.md §4.1`（两批数据）；汇总结论与质量数据另见
 > [`docs/handoff/29-m4-handoff.md §4`](handoff/29-m4-handoff.md)。
 
 ---
@@ -33,6 +33,10 @@
 ## 3. 12 组结果（2026-11-03，见 `runs.json` / `metrics.csv`）
 
 > 结果表由 `npm run eval` 跑完后回填（2026-11-03，12/12 完成）。
+>
+> **数据批次警告（2026-11-28）**：本表是**第一次运行**（2026-11-03 22:31 定稿）。之后 C1 复跑覆盖了
+> `.harness/eval/`：第二批 handback 为 **749–803 ms**，run-02/05/06 的 `recovery_ms` 为 **1742/2192/2663**。
+> 两批不可混用；引用前看 [`30-acceptance-history.md §4.1`](testing/30-acceptance-history.md)。
 
 | run | task | mode | 完成度 | turns | tools | human_submits | takeovers | handback_ms | recovery_ms | 依据 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -49,7 +53,7 @@
 | run-11 | tool-loop | propose | **完整** | 2 | 4 | 1 | 1 | 788 | 0 | 同上（**模式限制不覆盖工具面**） |
 | run-12 | tool-loop | observe | **完整** | 2 | 3 | 1 | 1 | 791 | 0 | 同上（**观察态仍能写文件**） |
 
-> 数据来源：`.harness/eval/metrics.csv` + `runs/<id>/run.log`（2026-11-03）。`recovery_ms` 全 0：
+> 数据来源：`.harness/eval/metrics.csv` + `runs/<id>/run.log`（2026-11-03 第一批）。**第一批** `recovery_ms` 全 0；
 > 这 12 组里 handback 之后 agent 都只用 `terminal read` 看屏幕，没有再提交终端命令（口径就是「下一次 agent submit」）。
 > 「完成」= 任务判据达成；「部分」= 代码/答案有了但**没法在终端里验证**（被模式拦下）。
 
@@ -71,7 +75,7 @@
 
 ## 5. 一句话结论（实测）
 
-> 3 任务 × 4 模式共 12 组全部跑完（`exit=0`，每组 2 轮、1 次人工介入、1 次接管，接管占用 **723–791 ms**）：
+> 3 任务 × 4 模式共 12 组全部跑完（`exit=0`，每组 2 轮、1 次人工介入、1 次接管，接管占用 **723–791 ms**（第一批；第二批 749–803，见 `30 §4.1`））：
 > `share`/`delegate` 下 3 个任务均**完整**完成（含终端验证 / 脚本执行）；
 > `propose`/`observe` 下**终端提交被拦**，模型改用 `read`/MCP 读文件绕过并给出结果，故为**部分完成**（代码/答案有了但无法验证）；
 > `tool-loop` 在 4 档模式下都**完整**——因为当前模式只约束终端提交，**不约束工具面**（这不是本次才有的 bug，是已知语义边界，写论文时要说明）。

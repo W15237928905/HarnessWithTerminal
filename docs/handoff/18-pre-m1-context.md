@@ -12,8 +12,11 @@
 > 来源：DSH session `session-02df8508-ca20-4aaa-946e-82c5aeeea474` 的 `session.v4.jsonl.zstd`，
 > 提取 seq 1–1698（即 T1 开工之前），本地时间 UTC+8。密钥已全部剔除，不在此文件内。
 >
-> 逐字对话原稿（111 KB）留在本机 `.harness/context/pre-m1-transcript.md`，**不进仓库**——它是原始对话，
+> 逐字对话原稿（111 KB）曾留在本机 `.harness/context/pre-m1-transcript.md`，**不进仓库**——它是原始对话，
 > 体量大且含大量过程性内容；**本文件是它的提炼版，随仓库走**，用于「换上下文/换机器后仍能解释设计依据」。
+>
+> **2026-11-28 复核**：`1a8dcac`（2026-11-04）已删除仓库根 `.harness/context/`；本文提到的 DSH 会话
+> `02df8508-…` 也不在当前会话目录里。**本文因此是唯一留存的提炼版**；不要再按 §7 的旧路径找原稿。
 
 ---
 
@@ -454,15 +457,19 @@ T6 CLI 基础 1d、T7 主循环 1.5d、T8 接管 1.5d、T9 集成验证 1.5d。
 ## 6. M1-T1 之后（**这一段才是压缩区**）
 
 从 `55d86fe`（T1 事件流，10-30 14:58）到 `c9f98b2`（文档重组，11-03），
-明细见 `docs/handoff/15-m1-handoff.md`（一页）+ `docs/testing/13`（26 用例）+ `docs/testing/14`（10 个缺陷）。
+明细见 [`30-acceptance-history.md`](../testing/30-acceptance-history.md)（M1 26 用例 + 结论）+ [`14-fixes-summary.md`](../testing/14-fixes-summary.md)（10 个缺陷）。
 一句话概括即可：T1–T9 全部完成并冻结为 tag `m1-accepted`（`10cf479`），164 测试全绿，M1 验收 26/26。
 
 ---
 
-## 7. 怎么再查原文
+## 7. 关于原文（2026-11-28 更新）
 
-会话日志：`C:\Users\W1523\.dsh\sessions\--E-HarnessWithTerminal--\session-02df8508-…\session.v4.jsonl.zstd`
-（多帧 zstd，需逐帧解压）。工具侧用 `session_event_search` / `session_event_read` 按 seq 定位：
-- seq 1–1698 = 本文件覆盖的 M1 之前
-- seq 1699–1765 = T1 开工
-- seq 1766+ = M1 实现与验收
+原始会话日志曾位于本机 `C:\Users\W1523\.dsh\sessions\--E-HarnessWithTerminal--\session-02df8508-…\session.v4.jsonl.zstd`
+（多帧 zstd，需逐帧解压），**当前机器上已找不到该会话目录**；`.harness/context/pre-m1-transcript.md` 也已被
+`1a8dcac` 删除。
+
+因此：
+
+- **本文是设计原话的唯一留存提炼版**，引用时以本文为准；
+- 不要再引用 `.harness/context/...` 或 `session-02df8508` 作为可查来源；
+- 若将来恢复原始日志，再按 seq 1–1698（T1 之前）补回。

@@ -209,7 +209,7 @@ terminal 不 import harness/cli；harness 不 import cli；PTY 只在 `terminal/
 | `npm run term` | ❌ | ✅ | **纯终端工具**：无模型的 6 场景演示（状态机、OSC、接管、多终端），对比启发式用 `--no-si` |
 | `npm run dev -- --replay=<name>` | ❌（回放录像） | ✅ | **纯 Harness（断网）**：录制的模型事件驱动 loop，`bash`/MCP 仍真执行；先 `sandbox:reset` |
 | `npm run dev` | ✅ | ✅ | 合流：真实 agent + 真实终端 |
-| `npm run check` / `demo:check` | ❌ | ✅ | 交付层自检：typecheck + 260 单测 + term-demo + 5 个演示 marker |
+| `npm run check` / `demo:check` | ❌ | ✅ | 交付层自检：typecheck + 261 单测 + term-demo + 5 个演示 marker |
 
 > v1.0 设想的 `--fake-provider` 与 `npm run replay -- demo1.jsonl` **未实现**；实际断网演示用
 > `--record=<name>` 录制后 `--replay=<name>` 回放（见 [23](../harness/23-record-replay.md)）。
@@ -219,9 +219,9 @@ terminal 不 import harness/cli；harness 不 import cli；PTY 只在 `terminal/
 
 ---
 
-## 5. 模块归属与工作量（口径与预算见 02 §2.2）
+## 5. 模块归属与工作量（旧预算表已删除；当前基线见 [`16`](../testing/16-verification.md)）
 
-> 行数与测试规模的口径统一在 [02 §2.2](../overview/02-implementation-plan.md)；这里只强调**归属**：哪一块属于 Part 2 / Part 1 / 胶水。
+> 行数与测试规模的旧口径（02 §2.2）已随旧计划删除，git history 可查；这里只强调**归属**：哪一块属于 Part 2 / Part 1 / 胶水。
 
 | | 模块 | v1.0 预算 | 实际（2026-11-03） |
 |---|---|---|---|
@@ -239,13 +239,13 @@ terminal 不 import harness/cli；harness 不 import cli；PTY 只在 `terminal/
 
 ## 6. 开发顺序（双轨，尽早合流）→ 完整周计划以 02 为准
 
-> 逐周排期、阶段验收与里程碑见 [02 §4/§6](../overview/02-implementation-plan.md)；本文只保留「双轨」这条结构原则与实际落点。
+> 逐周排期、阶段验收与里程碑见 [`10-roadmap`](../handoff/10-roadmap.md)；本文只保留「双轨」这条结构原则与实际落点。
 
 | 轨道 | 起点 | 关键点 |
 |---|---|---|
 | B 终端 | W1 | **`npm run term` 在 W4 就必须能跑**——它是整个项目的「可行性证明」；W4 跑不通就立刻改方案 |
 | A Harness | W3 | 先用假 Provider 驱动 loop；W4 出第一个可演示物 |
-| 合流 | W8 | M1 ✅（tag `m1-accepted`）；此后 M2 / M3 / M4 按 02 推进（当前 M4 交付层收口、M5 未开始） |
+| 合流 | W8 | M1 ✅（tag `m1-accepted`）；此后 M2 / M3 / M4 按 02 推进（当前 M1–M4 已验收，M5 论文进行中） |
 
 ---
 

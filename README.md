@@ -18,6 +18,7 @@
 
 **当前基线**：M1 已冻结、M2–M3 已验收（tag `m1-accepted` / `m2-accepted` / `m3-accepted`）；M4 交付层 T18–T20 已完成
 （261 单测 / 25 文件），T21 attach 已砍，**T22 完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
+**当前优先：仓库改进**（P0 异步抢占竞态 / `keys` 归因 / `interrupt` 事件，见 [32 改进清单](docs/handoff/32-repo-improvements.md)）。
 详见 [AGENTS.md](AGENTS.md) §12 与 [docs/handoff/29-m4-handoff.md](docs/handoff/29-m4-handoff.md)。
 
 ## 快速开始
@@ -83,9 +84,9 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 | 控制权机制（floor）：租约 / 人强占 / 自动过期 / 事件进流 | ✅ |
 | **门面接线**：submit 自动申请控制权 + `BeforeSubmit` 钩子 + 人写入自动抢占 | ✅ |
 | 四档协作模式（delegate/share/propose/observe）| ✅ |
-| 危险命令规则（CommandGuard，20 条 + 改写建议） | ✅ |
+| 危险命令规则（CommandGuard，21 条 + 改写建议） | ✅ |
 | CLI：REPL + `Ctrl+T` 接管 + 斜杠命令 + 提案预填 | ✅ |
-| **M1 验收：26 个端到端用例全过**（`docs/13` / `docs/14`） | ✅ |
+| **M1 验收：26 个端到端用例全过**（`docs/testing/30` / `14`） | ✅ |
 | **M2 验收：14 个手工用例全过**（Skill / MCP / 权限组合 / env，`docs/testing/20`） | ✅ |
 | **M3（最小版）**：会话记忆 `--resume`、上下文压缩、`task` 子代理、录制回放 `--record/--replay` | ✅ |
 | **M3 验收：9 个手工用例全过**（过程中修 2 个集成缺陷 D1/D2，`docs/testing/24`） | ✅ |
@@ -107,8 +108,8 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
    `observe` 模式下仍可用工具改文件。工具级权限 M4 明确不做；若将来做，方向是**声明层过滤工具列表**
    （模型看不到 = 访问不到），见 [28 工具供给 §7](docs/harness/28-tool-pipeline.md)。
 2. `terminal create` 的 `cwd` **未做工作区校验**（可在工作区外起 shell；M4/E3 曾加、M5 评估后撤销——
-   单点校验挡不住 `cd`）；`bash` 本身不是 OS 沙箱——`cd ..` / `Set-Location C:\` 不在 guard 规则内
-   （只有「输出重定向到工作区外」会被拦/问）；`resolveInside` 是字符串校验，不解析 symlink / junction。
+   单点校验挡不住 `cd`）；`bash` 本身不是 OS 沙箱——guard 有一条匹配 `cd ..` / `cd C:\` 的
+   `danger.cd-outside`，但 `Set-Location ..`、`cd..` 可绕过；`resolveInside` 是字符串校验，不解析 symlink / junction。
 3. 记忆按**工作区**隔离（换 `--dir=` 就换一份记忆）；压缩只影响喂给模型的那份，对屏幕不可见。
 4. `--replay` 只替换模型，**工具仍真执行**（录像里的写/删会真的发生，回放前先 `npm run sandbox:reset`）；
    子代理单层、串行、只回结论。
@@ -128,7 +129,6 @@ shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自�
 - **[docs/INDEX.md](docs/INDEX.md) —— 文档总览与设计一页纸（先读这个）**
 - [00 选题论证与架构](docs/overview/00-thesis-architecture.md)
 - [01 需求溯源](docs/overview/01-requirement-origin.md)
-- [02 实现计划](docs/overview/02-implementation-plan.md)
 - [03 终端分层](docs/architecture/03-terminal-layering.md)
 - [04 CLI 交互规格](docs/usage/04-cli-ux-spec.md)
 - [05 项目结构（两部分）](docs/architecture/05-project-structure.md)
@@ -136,27 +136,19 @@ shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自�
 - [07 API 与技术栈](docs/harness/07-api-and-stack.md)
 - [08 终端模型（多终端 / 解耦 / 显示）](docs/architecture/08-terminal-model.md)
 - [09 终端原理速查](docs/architecture/09-terminal-primer.md)
-- [10 剩余工作清单](docs/handoff/10-roadmap.md)
+- [10 路线图（改进 + M5）](docs/handoff/10-roadmap.md)
 - [11 环境变量模型（L0–L3）](docs/architecture/11-env-model.md)
 - [12 使用手册（怎么用这个 agent）](docs/usage/12-usage.md)
-- [13 测试计划（26 个端到端用例）](docs/testing/13-test-plan.md)
 - [14 测试期间缺陷与修复总结](docs/testing/14-fixes-summary.md)
-- [15 M1 压缩交接](docs/handoff/15-m1-handoff.md)
 - [16 验证命令说明（一键 + 三条基础）](docs/testing/16-verification.md)
 - [17 演示手册（runbook）](docs/demo/17-runbook.md)
 - [18 M1 之前的完整上下文（还原版）](docs/handoff/18-pre-m1-context.md)
-- [19 M2 开工文档（Skill / MCP / 注册表 / env）](docs/handoff/19-m2-kickoff.md)
-- [20 M2 测试计划（14 个手工用例）](docs/testing/20-m2-test-plan.md)
-- [21 M2 交接摘要（一页）](docs/handoff/21-m2-handoff.md)
-- [22 M3 开工文档（持久化/压缩/子代理/录制回放）](docs/handoff/22-m3-kickoff.md)
 - [23 录制回放详解](docs/harness/23-record-replay.md)
-- [24 M3 测试计划（9 个手工用例）](docs/testing/24-m3-test-plan.md)
-- [25 M3 交接摘要（一页）](docs/handoff/25-m3-handoff.md)
-- [26 M4 开工文档（交付层）](docs/handoff/26-m4-kickoff.md)
-- [27 演示自检清单](docs/testing/27-demo-checklist.md)
 - [28 工具供给与工具管控](docs/harness/28-tool-pipeline.md)
 - [29 M4 交接摘要（一页）](docs/handoff/29-m4-handoff.md)
-- [30 M4 验收测试计划（9 条）](docs/testing/30-m4-test-plan.md)
+- [30 验收与里程碑总表（M1–M4）](docs/testing/30-acceptance-history.md)
+- [31 Codex 交接原文](docs/handoff/31-codex-handoff.txt)
+- [32 仓库改进清单（P0/P1/G2）](docs/handoff/32-repo-improvements.md)
 - [M5 论文大纲与图表清单（T23）](docs/thesis-outline.md)
 - [案例走查（3 任务 × 4 模式）](docs/eval-cases.md)
 

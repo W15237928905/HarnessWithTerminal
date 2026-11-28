@@ -138,7 +138,7 @@ export type ProviderEvent =
   | { type: 'text';      delta: string }
   | { type: 'tool_use';  id: string; name: string; input: unknown }
   | { type: 'usage';     inputTokens: number; outputTokens: number }
-  | { type: 'stop';      reason: 'end_turn' | 'tool_use' | 'max_tokens' | 'refusal' };
+  | { type: 'stop';      reason: 'end_turn' | 'tool_use' | 'max_tokens' | 'other' };
 ```
 
 **这条设计有一个很实际的收益**：录制/回放包装在 `ProviderEvent` 层，

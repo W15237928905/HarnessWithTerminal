@@ -2,8 +2,8 @@
 
 > 回答「怎么验证项目还能不能跑」。**首选一键命令 `npm run check`**；下文逐条解释三条基础命令，便于定位。
 > **演示相关**（`npm run term` / `npm run dev` / 手工检查）见
-> [`../demo/17-runbook.md`](../demo/17-runbook.md)、[`27-demo-checklist.md`](27-demo-checklist.md)。
-> 设计取舍看 `docs/00`–`docs/11`；手工用例看 [`13-test-plan.md`](13-test-plan.md)（M1）、[`20`](20-m2-test-plan.md)（M2）、[`24`](24-m3-test-plan.md)（M3）；缺陷史看 [`14-fixes-summary.md`](14-fixes-summary.md)。
+> [`../demo/17-runbook.md`](../demo/17-runbook.md)（含 §0.1 的 5 marker）。
+> 设计取舍看 `docs/00`–`docs/11`；手工验收结论看 [`30-acceptance-history.md`](30-acceptance-history.md)（M1–M4）；缺陷史看 [`14-fixes-summary.md`](14-fixes-summary.md)。
 
 ---
 
@@ -15,7 +15,7 @@
 |---|---|---|---|---|---|
 | 0 | `npm run check` | **一键全检**：typecheck + 单测 + 终端演示 + 演示自检 | ❌ | ~1min | `ALL CHECKS PASSED`（失败即停并指明步骤） |
 | 1 | `npm run typecheck` | 类型系统一致性 | ❌ | ~5s | **无输出**（0 错误） |
-| 2 | `npm test` | 行为正确性（261 条） | ❌ | ~35s | `Tests 260 passed` |
+| 2 | `npm test` | 行为正确性（261 条） | ❌ | ~35s | `Tests 261 passed` |
 | 3 | `npm run sandbox:reset` → `cd sandbox; node --test` | 演示工作区基线 | ❌ | ~2s | **pass 1 / fail 2** |
 
 > `npm run check` = `scripts/check-all.ts`（串起 typecheck → 单测 → `term-demo` → `demo-check`）。
@@ -71,7 +71,7 @@ src/harness/tools.ts(120,7): error TS2322: Type 'string' is not assignable to ty
 | `test/terminal/ondata.test.ts` | 2 | 接管输出通道（原始字节，含 ANSI） |
 | `test/terminal/osc.test.ts` | 13 | OSC 633/133/1337 增量解析、跨 chunk 切断 |
 | `test/terminal/screen.test.ts` | 10 | `@xterm/headless` 屏幕模型、备用屏、宽字符 |
-| `test/harness/guard.test.ts` | 17 | 20 条危险命令规则、级别、改写建议 |
+| `test/harness/guard.test.ts` | 17 | 21 条危险命令规则、级别、改写建议 |
 | `test/harness/policy.test.ts` | 14 | 四档模式、ask/block/rewrite、无人可问 fail-closed |
 | `test/harness/loop.test.ts` | 2 | 工具回调配对（一轮多命令不乱序） |
 | `test/tools.test.ts` | 13 | 路径越界、按键映射、工具注册表、`edit` 的 CRLF 兼容 |
@@ -155,12 +155,12 @@ node --test          # 期望：pass 1 / fail 2
 | 提交前 | `npm run typecheck` + `npm test`（必须全绿） |
 | 改了终端层 | 上面 + `npm run term`（见 `../demo/17-runbook.md`） |
 | 改了工具/循环/策略 | 上面 + `npm run agent -- "跑一个真实小任务"` |
-| 演示/答辩前 | `npm run check` + `npm run demo:check`（或三条基础命令全跑）+ 按 [`../demo/17-runbook.md §0`](../demo/17-runbook.md) 与 [`27-demo-checklist.md`](27-demo-checklist.md) 准备 |
+| 演示/答辩前 | `npm run check` + `npm run demo:check`（或三条基础命令全跑）+ 按 [`../demo/17-runbook.md §0`](../demo/17-runbook.md) 准备 |
 
 ### 自动化抓不到、必须人做的
 
 `Ctrl+T`/`Ctrl+]` 真按键、窗口标题、退格渲染、模型自然语言行为——清单见
-[`../demo/17-runbook.md §3`](../demo/17-runbook.md) 与 [`13-test-plan.md`](13-test-plan.md) D 组。
+[`../demo/17-runbook.md §3`](../demo/17-runbook.md) 与 [`30-acceptance-history.md`](30-acceptance-history.md)。
 
 ---
 
@@ -176,6 +176,6 @@ npm run sandbox:reset                  # 3a) 重置工作区（保留 sessions/r
 cd sandbox; node --test; cd ..         # 3b) 应 pass 1 / fail 2
 
 # 演示版（见 demo/17-runbook.md）
-git switch --detach m3-accepted        # M4 验收后改用 m4-accepted
+git switch --detach m4-accepted
 npm run sandbox:reset && npm run dev
 ```
