@@ -14,14 +14,14 @@
 **M1 验收完成**：26 个端到端用例全过（见 `docs/testing/30`、`docs/testing/14`），10 个缺陷已修。
 **M2 验收完成**：14 个手工用例全过（见 `docs/testing/30`），产品缺陷 0。
 **M3 验收完成**：9 个手工用例全过（见 `docs/testing/30`），修 2 个集成缺陷（D1 压缩泄漏、D2 reset 删录像）；当时 256 单测。
-**M4（交付层）已完成 T18/T19/T20**：`npm run check` / `demo:check` / `metrics` / `eval`，**当前 266 单测 / 25 个测试文件**；
+**M4（交付层）已完成 T18/T19/T20**：`npm run check` / `demo:check` / `metrics` / `eval`，**当前 277 单测 / 27 个测试文件**；
 **T21 attach 已砍**；**M4 验收完成（tag `m4-accepted`；D1 五剧本×3 跳过）**（交接见 `docs/handoff/29-m4-handoff.md`）。
 
 **立刻验证环境（四条命令；更省事的一条 `npm run check` 见 §4，但不含真实模型；怎么读见 `docs/16`）**：
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 266 个测试 / 25 文件，应全绿
+npm test                          # 277 个测试 / 27 文件，应全绿
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -79,7 +79,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 录制回放 | `src/harness/provider/recorder.ts` | ✅ **T17**：录 `ProviderEvent` 到 `.harness/records/<name>.jsonl`；`--replay` 不联网不需要 key，**工具仍真执行**（详解见 `docs/harness/23`） |
 | 交付层（M4） | `src/harness/metrics.ts` + `scripts/check-all.ts` / `demo-check.ts` / `metrics.ts` / `eval-run.ts` | ✅ **T18–T20**：`npm run check` 一键全检 / `demo:check` 5 marker（无模型）/ `metrics` 离线 CSV / `eval` 12 组走查；**T21 attach 已砍** |
 
-**最近验证**：`npm test` → 266 passed / 25 files；`npm run check` → ALL CHECKS PASSED；`npm run demo:check` → PASS 5/5；
+**最近验证**：`npm test` → 277 passed / 27 files；`npm run check` → ALL CHECKS PASSED；`npm run demo:check` → PASS 5/5；
 `npm run eval` → 12/12 组（`docs/handoff/29-m4-handoff.md §4`）；`npm run term` → `detectedBy=osc`；
 `M2 手工验收 14/14`、`M3 手工验收 9/9`（汇总见 `docs/testing/30`）；`--record` → `reset` → `--replay` → `--resume` 全链路实测通过。
 
@@ -111,7 +111,7 @@ cp .env.example .env     # 然后填入真实 key
 
 | 命令 | 用途 | 要模型吗 |
 |---|---|---|
-| `npm test` | 全部单测（266 个 / 25 文件，含 4 条密钥安全回归） | ❌ |
+| `npm test` | 全部单测（277 个 / 27 文件，含 4 条密钥安全回归） | ❌ |
 | `npx tsc -p tsconfig.json --noEmit` | 类型检查（必须干净） | ❌ |
 | `npm run term` | 终端层 6 个场景演示 | ❌ |
 | `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
@@ -286,8 +286,9 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 T20 12 组案例走查（`npm run eval`）；**T21 attach 已砍**；**T22 完成、tag `m4-accepted`（D1 五剧本×3 跳过）**。
 11 项记录表：8 通过 / 1 跳过 / 2 可选跳过 / 0 失败，见 `docs/testing/30`。
 
-**已知边界（论文「局限」）**：G2（人类动作语义回流）**未实现**——接管/交还/人输入进事件流但不自动注入下一轮上下文，
-agent 靠 `blocked` 原因与 `terminal read` 感知（`00 §4.3(b)`、`29 §5.6`）；四档模式只管 `bash` 提交，工具面不受约束（`28 §6`）。
+**G2 v1 已实现（2026-11-28）**：human handback / keys / interrupt → per-terminal `version/notifiedVersion`；
+下一次 `runTurn` 的 user prompt 前缀中性通知，模型自己 `terminal read` 观察。**仍不支持 `runTurn` 中途接管/实时注入**
+（当前 CLI 限制）；完整“人动作语义注入”仍是未来工作（见 `docs/handoff/32`、`00 §4.3(b)`）。
 **当前优先：仓库改进**——P0 异步抢占竞态、`keys` 事件归因、`interrupt` 缺事件，见 `docs/handoff/32`；
 M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/handoff/10`。
 
@@ -378,4 +379,3 @@ M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/hand
 2. **给出评估后等确认**：至少给两个选项 + 一句话成本，再说「要不要做」。
 3. **不要基于未经验证的前提写代码。** 前提不确定就先做最小验证（像 `probe/` 与 `scripts/*-demo.ts`）。
 4. 改完代码，同一轮里说明「改了什么 / 验证了什么 / 还剩什么」。
-

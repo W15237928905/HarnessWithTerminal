@@ -12,7 +12,7 @@
 > MCP client = 手写 stdio JSON-RPC（§6）、subagent = 复用自研 loop + 独立 `TerminalManager`（§7）。
 > **工具级权限未实现**：四档模式只管 `bash`，其余工具不受模式约束（见 [28 §7](28-tool-pipeline.md)）。
 >
-> 状态（2026-11-28）：M1–M4 已验收，**266 单测 / 25 文件**；T21 attach 已砍；G2 未实现（见 [`32-repo-improvements.md`](../handoff/32-repo-improvements.md) §2）。
+> 状态（2026-11-28）：M1–M4 已验收，**277 单测 / 27 文件**；T21 attach 已砍；**G2 v1 已实现**（下一次 `runTurn` 的通用通知，见 [`32-repo-improvements.md`](../handoff/32-repo-improvements.md) §8）。
 
 ---
 
@@ -332,4 +332,3 @@ task({ description: string, prompt: string }): Promise<{ summary: string }>
 | 1 | `bash` 的 `timeout_ms` 保留吗？ | **保留**：默认 30_000，上下限 [1_000, 120_000]（`tools.ts`） |
 | 2 | `task` 默认关闭（`--subagents` 才注册）？ | **已落地**：M3 默认关闭，`--subagents` 打开 |
 | 3 | 系统提示里列「输出过长用 `read` 读 `output_log`」？ | **已写进系统提示**（`loop.ts` 第 7 条），否则模型不会用 |
-

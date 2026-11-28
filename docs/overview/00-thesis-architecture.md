@@ -5,8 +5,8 @@
 >
 > **状态（2026-11-28）**：本文是选题论证（v0.3 讨论稿定稿）；L0–L4 分级与四档模式仍然有效。
 > 当前基线：**M1–M4 已验收**（`m1-accepted`…`m4-accepted`；T21 attach 砍、T22 完成）；
-> **M5 只完成 T23 论文大纲**；**266 单测 / 25 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
-> **工具级权限未实现**（四档模式只管 `bash`，见 [28 §7](../harness/28-tool-pipeline.md)）；G2 仍未实现（见 [32 §2](../handoff/32-repo-improvements.md)）。
+> **M5 只完成 T23 论文大纲**；**277 单测 / 27 测试文件**；工具面固定 5 个 + `task` 可选第 6 个（见 [06](../harness/06-tool-surface.md)）；
+> **工具级权限未实现**（四档模式只管 `bash`，见 [28 §7](../harness/28-tool-pipeline.md)）；**G2 v1 已实现**（通用介入通知；完整语义注入仍未，见 [32 §2/§8](../handoff/32-repo-improvements.md)）。
 > 实现状态与里程碑以 [AGENTS.md §2/§12](../../AGENTS.md) 与 [29-m4-handoff](../handoff/29-m4-handoff.md) 为准。
 >
 > **三机制与创新点的最终定位**：支撑能力 = **自实现的 skill / MCP client / 子 agent**（都不是接 SDK，见 [06 §5–§7](../harness/06-tool-surface.md)）；
@@ -102,12 +102,13 @@
 | pi + `unified-exec` | L3 | 同上，且面向模型主动轮询 |
 | **本课题目标** | **L4** | — |
 
-> **实现状态（2026-11-03）**：上表是 v0.3 的调研结论。本课题已落地 L4 三条判据中的两条——
+> **实现状态（2026-11-28）**：上表是 v0.3 的调研结论。本课题已落地 L4 三条判据中的两条——
 > G1 对等性（`FloorControl`：租约/抢占/交还）与 G3 提交前可编辑（`write`/`submit` 分离 + `BeforeSubmit`）。
-> **G2 只做到「事件流记录」**：人的每次写入/抢占/交还都带 `seq` 落盘，但**「自动注入 Agent 下一轮上下文」未实现**
-> （M2 实测已记录此缺口，见 [29 §5.6](../handoff/29-m4-handoff.md)）。因此论文应写「接近 L4 / G2 是未来工作」，
-> 创新点表述定稿为**「智能体与人的协作终端：共享 PTY + 控制权协商」**，不夸大为「双向语义回流已闭环」。
-> 实现与验证见 [05](../architecture/05-project-structure.md)、[08](../architecture/08-terminal-model.md)、[28](../harness/28-tool-pipeline.md)、[30](../testing/30-acceptance-history.md)。
+> **G2 做了 v1 的「通用信号」**：handback / keys / interrupt 记 per-terminal 版本，下一次 `runTurn` 的 prompt 会带一条
+> 中性通知；模型自己 `terminal read` 观察。但**没有把人的具体动作/命令/屏幕语义注入**，也**不支持中途接管/实时注入**，
+> 因此原判据仍未完全满足。论文应写「接近 L4 / G2 v1 已做最小信号、完整语义回流是未来工作」，
+> 创新点表述仍为**「智能体与人的协作终端：共享 PTY + 控制权协商」**，不夸大为「双向语义回流已闭环」。
+> 实现与验证见 [05](../architecture/05-project-structure.md)、[08](../architecture/08-terminal-model.md)、[28](../harness/28-tool-pipeline.md)、[30](../testing/30-acceptance-history.md)、[32](../handoff/32-repo-improvements.md)。
 
 **L4 的三个判据**（缺一即降到 L3）：G1 对等性（所有权/租约）、G2 语义回流（人动作 → 结构化事件进上下文）、G3 提交前编辑（send/submit 分离）。
 
@@ -141,9 +142,10 @@
 
 **M3 人类动作事件化（Human-Action-as-Event）**
 人类每一次按键块、接管、修改命令行、Ctrl-C，都**记录成**带时间戳与屏幕快照的结构化事件。
-> **落地现状（必须如实写）**：M1 起已完成「记录 + 带 seq 落盘（`--events`）+ 指标离线消费」；
-> **「自动注入 Agent 下一轮上下文」未实现**。当前 agent 只能通过工具结果（如 `blocked` 原因）与 `terminal read` 感知人的动作——
-> 这是 G2 的缺口（[29 §5.6](../handoff/29-m4-handoff.md)），也是论文「未来工作」。
+> **落地现状（2026-11-28）**：M1 起已完成「记录 + 带 seq 落盘（`--events`）+ 指标离线消费」；
+> G2 v1 会在**下一次 `runTurn`** 注入一条通用通知（终端 id + “may have changed”），但**具体动作语义仍未注入**，
+> 也**不支持中途接管/实时注入**。当前 agent 仍主要靠工具结果（如 `blocked` 原因）与 `terminal read` 感知人的动作；
+> 完整语义回流（[29 §5.6](../handoff/29-m4-handoff.md)）仍是论文「未来工作」。
 > 反过来，Agent 的每次写入都是可见、可中断的终端操作（这部分成立）。
 
 > 一句话卖点：**双向可见、控制权可协商、提交前可编辑**。
@@ -160,7 +162,8 @@
 
 四档不是四个开关，是**同一个 floor 状态机**的不同参数化：
 `agentMaySubmit`、`dangerPolicy`、`leaseMs`（实际 `MODE_PROFILES`，见 [policy.ts](../../src/harness/policy.ts)）；
-v0.3 设想的 `requireHumanSubmit`、`preemptible`、`humanEventsToContext` 中，**`humanEventsToContext` 尚未实现**（G2 缺口）。
+v0.3 设想的 `requireHumanSubmit`、`preemptible`、`humanEventsToContext` 中，**`humanEventsToContext` 只做了 v1 通用通知**
+（下一次 `runTurn` 的 prompt；不含具体动作语义，也不支持中途接管）。
 这样实现量可控，且论文里能画一张状态机图。
 
 > **实际边界（必须如实写）**：四档模式**只管 `bash` 的终端提交权**（能否按回车执行命令）；
@@ -188,7 +191,7 @@ v0.3 设想的 `requireHumanSubmit`、`preemptible`、`humanEventsToContext` 中
 > 评估改为「录制回放 + 离线指标 + 3 任务 × 4 模式 = 12 组案例走查」。
 > 指标由 `npm run metrics` 从事件日志离线生成（T19），案例数据见 [eval-cases.md](../eval-cases.md)（T20）。
 > 原 v0.1 设想的「8 人 × 4 模式 × 3 任务 ≈ 96 次会话」**已作废**，不得再写进论文的实验设计。
-> 另：**H3 依赖 G2（语义回流）**，而 G2 未实现（见 §1.4 注）——H3 只能写「未来工作」，不能声称已验证；
+> 另：**H3 依赖完整 G2（语义回流）**；当前只有 G2 v1 通用通知（见 §1.4 注），H3 只能写「未来工作」，不能声称已验证；
 > 12 组走查实际覆盖的是干预次数 / 接管延迟 / 任务完成度等可观测指标（见 [eval-cases](../eval-cases.md)）。
 
 ---
@@ -293,11 +296,11 @@ read({until, idleMs=700, maxWaitMs=30_000}):
 1. `preempt()` 收回 floor（已实现：人 `write`/`submit` 自动抢占）；
 2. 记 `floor` / `write` / `submit` 事件（已实现：带 `seq` 与屏幕指纹，可 `--events` 落盘、可 `/screen` 看现场）；
 3. 把「人类在 t 时刻接管，正在输入 `xxx`，当时屏幕是 …」作为一条**紧凑消息**放进 agent 的下一轮上下文
-   —— **这一步未实现（G2 缺口）**。
+   —— **v1 只做了通用通知（终端 id + 可能变化），具体动作/屏幕语义仍未实现**。
 
-**落地现状**：agent 目前只能从工具结果间接知道「被接管」——例如下一次 `bash` 被拦，返回
-`state=blocked reason=floor:human-owns` 并附「等用户交还」的提示；或主动用 `terminal read` 看屏幕。
-「人改了什么 / 何时接管」的语义化回流是论文「未来工作」，也是 §1.4 的 G2 判据。
+**落地现状**：G2 v1 已在下一次 `runTurn` 注入通用通知，模型会自己 `terminal read`；但 agent 仍可从工具结果间接知道
+「被接管」（例如 `bash` 返回 `state=blocked reason=floor:human-owns`）。「人改了什么 / 何时接管」的完整语义化回流
+仍是论文「未来工作」；且当前 CLI 不支持 `runTurn` 中途接管/实时注入。
 
 **(c) 审批夹在「提交」而不是「调用」上**
 现有实现的审批粒度是「工具调用」——要么整条 bash 放行，要么拒绝。我们因为控制了写入路径，可以做到：
@@ -328,9 +331,9 @@ read({until, idleMs=700, maxWaitMs=30_000}):
 | 维度 | Claude Code | pi | 本课题 |
 |---|---|---|---|
 | 扩展机制 | hooks + skills + plugins | 同进程 TS 扩展 | **无插件**；只留 skill / MCP 两个能力入口 |
-| 终端关系 | spawn 子 shell，输出回填 | 同左 | **共享 PTY，双端 attach** |
+| 终端关系 | spawn 子 shell，输出回填 | 同左 | **共享 PTY（无独立 attach 客户端）** |
 | 人在环粒度 | 工具调用级审批 | 无内置权限（靠容器） | **命令提交级 + 操作权协商** |
-| 人类输入回流 | 无 | 无 | **事件已记录**（带 seq 落盘）；**语义化注入上下文未实现**（G2，见 §4.3(b)） |
+| 人类输入回流 | 无 | 无 | **事件已记录 + G2 v1 通用通知**；**完整语义/中途接管未实现**（见 §4.3(b)） |
 | 中断语义 | ESC 中断整轮 | steer | **抢占 lease，会话不丢** |
 | 多会话 | 子 agent | 默认砍掉 | subagent 各自 PTY（最小版：无会话矩阵，见 06 §7） |
 | 可复现 | session 文件 | JSONL 树 | JSONL + **LLM 录制/回放** |
@@ -369,8 +372,9 @@ read({until, idleMs=700, maxWaitMs=30_000}):
 2. **不引入 `Capability` 抽象类**：MCP 工具以 `ToolDef` 形式进唯一注册表；skill 不是工具；subagent 是可选 `task` 工具（见 §4.4 与 06）。
 3. **subagent 单层串行、没有会话矩阵**；录制回放只替换模型（工具仍真执行）。
    代码量为 `src/` 约 **6,850 行 TS**（2026-11-28 统计，含注释与空行），在设计红线 6k~8k 之内。
-4. **G2（人的动作语义化回流）未闭环**：事件已记录，但不会自动进 agent 下一轮上下文（见 §1.4 注、§4.3(b)）。
-   论文的创新点因此表述为「共享 PTY + 控制权协商」，不写「双向语义回流已实现」。
+4. **G2 只做了 v1 通用通知**：事件已记录；下一次 `runTurn` 会带“终端 id + 可能变化”的中性通知，但具体动作语义、
+   中途接管/实时注入仍未实现（见 §1.4 注、§4.3(b)、[32 §8](../handoff/32-repo-improvements.md)）。
+   论文的创新点仍表述为「共享 PTY + 控制权协商」，不写「双向语义回流已实现」。
 
 ### 5.2 明确不做（写进论文「局限」部分，反而是加分）
 
@@ -391,7 +395,7 @@ read({until, idleMs=700, maxWaitMs=30_000}):
 | **M4** 交付层（一键检查 / 指标 / 案例 / 收口） | ✅ 已验收（tag `m4-accepted`；T21 attach ❌ 已砍、T22 ✅）；见 [29](../handoff/29-m4-handoff.md) |
 | **M5** 论文与答辩 | 🔄 T23 大纲 ✅；T24–T26 待做 |
 
-**当前质量基线**：**266 单测 / 25 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
+**当前质量基线**：**277 单测 / 27 测试文件**（`npm test`）；`npm run check` 全绿；`npm run demo:check` 5/5；
 `npm run eval` 12/12 组（两批数据，见 [30 §4.1](../testing/30-acceptance-history.md)）。数字以 [AGENTS.md §2/§12](../../AGENTS.md) 为准。
 
 **实际 M3 是「最小版」**（与 v0.3 设想的差距，如实写进论文）：压缩为**确定性截断**（不调模型）、
@@ -454,4 +458,3 @@ subagent **单层串行**（**没有**会话矩阵）、回放**只替换模型*
 - [pi](https://github.com/earendil-works/pi) · [opencode](https://github.com/anomalyco/opencode) · [claw-code](https://github.com/ultraworkers/claw-code) · [claude-code-best](https://github.com/claude-code-best/claude-code) · [claude-code-book](https://github.com/lintsinghua/claude-code-book)
 - [VS Code 1.106 release notes](https://code.visualstudio.com/updates/v1_106#_view-terminal-output-inside-chat)
 - [learn.shareai.run（最小 harness 教程）](https://learn.shareai.run/zh/) · [lintsinghua.github.io（harness 概念）](https://lintsinghua.github.io/)
-

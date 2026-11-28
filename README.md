@@ -17,7 +17,7 @@
 ```
 
 **当前基线**：M1 已冻结、M2–M3 已验收（tag `m1-accepted` / `m2-accepted` / `m3-accepted`）；M4 交付层 T18–T20 已完成
-（266 单测 / 25 文件），T21 attach 已砍，**T22 完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
+（277 单测 / 27 文件），T21 attach 已砍，**T22 完成、M4 验收完成（tag `m4-accepted`；D1 跳过）**。
 **当前优先：仓库改进**（P0 异步抢占竞态 / `keys` 归因 / `interrupt` 事件，见 [32 改进清单](docs/handoff/32-repo-improvements.md)）。
 详见 [AGENTS.md](AGENTS.md) §12 与 [docs/handoff/29-m4-handoff.md](docs/handoff/29-m4-handoff.md)。
 
@@ -34,7 +34,7 @@ npm rebuild
 # 配置密钥（本地文件，已被 .gitignore 排除）
 cp .env.example .env     # 然后填入真实值
 
-npm test                        # 266 个单元测试 / 25 个测试文件（无需模型、无需网络）
+npm test                        # 277 个单元测试 / 27 个测试文件（无需模型、无需网络）
 npm run term                    # 终端层演示：真实 PTY 上跑 6 个场景（无需模型）
 npm run term -- --no-si         # 同上，但强制走启发式，用于对比
 npm run agent -- "看看项目结构"  # 一次性任务：真实模型 + 共享 PTY
@@ -70,7 +70,7 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 | `osc.ts` — OSC 633/133/1337 解析（含跨 chunk 切断） | ✅ |
 | `state.ts` — 状态机 + 两级输入检测 | ✅ |
 | `session.ts` — 门面（write / submit / read / snapshot） | ✅ |
-| 单元测试 **266 个 / 25 个文件**（架构 / e2e / 安全回归 / 各模块纯逻辑） | ✅ |
+| 单元测试 **277 个 / 27 个文件**（架构 / e2e / 安全回归 / 各模块纯逻辑） | ✅ |
 | **shell integration 自动注入（VS Code ps1，detectedBy=osc）** | ✅ |
 | `harness/provider` — Anthropic Messages + SSE，探针 4/4 通过 | ✅ |
 | `harness/loop` — 多轮工具调用循环 | ✅ |
@@ -114,9 +114,10 @@ npm run sandbox:reset            # agent 把 sandbox 改坏了？一键恢复（
 4. `--replay` 只替换模型，**工具仍真执行**（录像里的写/删会真的发生，回放前先 `npm run sandbox:reset`）；
    子代理单层、串行、只回结论。
 5. attach 客户端已砍（T21）；第二视角用 `/screen` + `--events` + `--record` 覆盖。
-6. **人类动作的语义回流（G2）未实现**：接管/交还/人输入都进事件流（带 `seq`、可回放），但**不会自动注入**
-   下一轮模型上下文；agent 靠 `blocked` 原因与 `terminal read` 感知（见 [00 §4.3(b)](docs/overview/00-thesis-architecture.md)、
-   [29 §5](docs/handoff/29-m4-handoff.md)）。
+6. **人类动作的语义回流（G2）**：**v1 已实现**——human handback / keys / interrupt 记 per-terminal 版本；
+    下一次 `runTurn` 的 user prompt 会带**中性通知**（不描述命令、不附快照），模型自己 `terminal read` 观察。
+    **仍不支持 `runTurn` 中途接管/实时注入**（当前 CLI 限制）；完整的“人动作语义注入”仍属未来工作
+    （见 [32](docs/handoff/32-repo-improvements.md) §2/§8、[00 §4.3(b)](docs/overview/00-thesis-architecture.md)）。
 
 **平台坑**（21 条完整清单与处理方式见 [AGENTS.md](AGENTS.md) §10）：npm 11 拦截 install scripts、
 ConPTY 退出噪音、`@xterm/headless` 只有 CJS 构建、PowerShell 的 OSC 633;D 只报 0/1、
@@ -155,4 +156,3 @@ shell integration 启动慢约 1 秒；`cmd.exe` 没有 shell integration（自�
 ## 许可证
 
 [MIT](LICENSE) © 2026 W15237928905
-

@@ -120,7 +120,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | 位置 | 旧说法 | 以谁为准 |
 |---|---|---|
 | 已删除的 `02/13/15/19/20/21/22/24/25/26/27` | 旧计划、开工契约、里程碑交接、手工测试脚本 | 结论见 [`30`](testing/30-acceptance-history.md)、M4 见 [`29`](handoff/29-m4-handoff.md)、改进见 [`32`](handoff/32-repo-improvements.md)；原文在 git history |
-| 旧数字「260 单测 / 20 条 guard」 | 2026-11 各阶段快照 | **266 / 25 文件；21 条 guard（6/12/3）**；以 `AGENTS §2` / `16` 为准 |
+| 旧数字「260 单测 / 20 条 guard」 | 2026-11 各阶段快照 | **277 / 27 文件；21 条 guard（6/12/3）**；以 `AGENTS §2` / `16` 为准 |
 | `propose` 旧剧本 | 「危险命令被 guard 先拦、不预填」 | **会预填**：`policy.beforeSubmit` 先判模式；见 [`17 C`](demo/17-runbook.md) |
 | `eval-cases` 结果表 | handback 723–791、recovery 全 0 | **第一批**；当前 `.harness/eval` 是第二批（749–803、3 组 recovery 非 0），见 [`30 §4.1`](testing/30-acceptance-history.md) |
 | `18 §7` | 逐字原稿 / DSH session 可查 | 原稿已被 `1a8dcac` 删除、session 不在本机；以 [`18`](handoff/18-pre-m1-context.md) 正文为准 |
@@ -162,6 +162,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | v1.11 | 「M5 复核 terminal」 | 显式 `setup` 参数生效（+1 回归）；撤销 E3 的 `terminal create` cwd 校验；文档口径同步，单测仍 261 |
 | v1.12 | 「文档整理 + Codex 复核」 | 删 11 份已完成里程碑的过程文档（02/13/15/19/20/21/22/24/25/26/27），合并为 `30` 验收总表；`27` 并入 `17`；新增 `31`（原始交接）与 `32`（改进清单）；修正 propose 剧本、260→261、20→21 条、tag/M5 状态、`cd` 规则；`18` 原稿链接标注失效 |
 | v1.13 | 「P0/P1 终态修复」 | `submit` 异步抢占竞态（lease id 复核）、`keys(src)` 归因、独立 `interrupt` 事件、`terminal read` 加 `cwd`；metrics 新增 `human_interrupts`；单测 261→266 |
+| v1.14 | 「G2 v1 人工介入通知」 | per-terminal `InterventionTracker`：human handback / keys / interrupt 记版本；`runTurn` prompt 前缀中性通知；`appendTurn` 成功后才确认；closed terminal 保留 pending 并明确关闭；单测 266→277 / 27 文件 |
 
 ---
 
@@ -174,7 +175,7 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 | VS Code 的 `shellIntegration.ps1` 可脱离 VS Code 使用 | `npm run term` → `detectedBy=osc`、`exit_code` 有值 |
 | DeepSeek 的 `/anthropic/v1/messages` 四项齐全 | `probe` 4/4：连通/流式/tool_use/回填 |
 | 端到端：模型在共享 PTY 里执行、可多终端 | `npm run agent` 实测（含 create/list/kill、skill、MCP 工具与拦截） |
-| 单测 266 个全绿 | `npm test`（25 个测试文件） |
+| 单测 277 个全绿 | `npm test`（27 个测试文件） |
 | 交付层可反复演 | `npm run check` 全绿、`npm run demo:check` PASS 5/5、`npm run eval` 12/12（两批数据见 `30 §4.1`） |
 
 ---
@@ -188,10 +189,10 @@ cli/  ──────────►  terminal/  （唯一接触 PTY 的地�
 - **M1 已完成并冻结**（tag `m1-accepted`，26/26 用例；当时 164 单测）；
 - **M2 已验收**（14/14 用例 + tag `m2-accepted`；当时 237 单测）；
 - **M3 已验收**（9/9 用例 + tag `m3-accepted`，修 D1/D2；当时 256 单测）；
-- **M4 交付层**：T18–T20 已完成（`npm run check` / `demo:check` / `metrics` / `eval`，当前 **266 单测 / 25 文件**），
+- **M4 交付层**：T18–T20 已完成（`npm run check` / `demo:check` / `metrics` / `eval`，当前 **277 单测 / 27 文件**），
   **T21 attach 已砍**，**T22 完成、tag `m4-accepted`（D1 跳过）**；
-- **已知边界**：G2（人类动作语义回流）**未实现**（事件流记录 ≠ 自动注入上下文；agent 靠 `blocked`/`terminal read` 感知）；
-  四档模式只管 `bash`、工具面不受约束——详见 `29 §5`、`28 §6`；
+- **G2 v1 已实现**：human handback / keys / interrupt → per-terminal version；下一次 `runTurn` prompt 带中性通知，
+  模型自己 `terminal read`。**仍不支持中途接管/实时注入**；完整语义注入仍是未来工作（见 [`32`](handoff/32-repo-improvements.md)）；
 - **当前优先：仓库改进**（P0 竞态 / `keys` 归因 / `interrupt` 事件；P1 MCP/cwd），见 [`32`](handoff/32-repo-improvements.md)；
 - **M5**：T23 论文大纲完成；T24–T26 待做（[thesis-outline.md](thesis-outline.md)）。
 

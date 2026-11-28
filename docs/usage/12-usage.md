@@ -173,6 +173,10 @@ agent 跑命令的那个 shell，你随时可以抢过来用。
 **典型用法**：agent 跑的命令卡在密码提示 / 确认框，或者参数写错了 ——
 按 `Ctrl+T`，自己敲完，`Ctrl+]`，然后跟 agent 说「我处理好了，继续」。
 
+> **G2 v1**：交还后，**下一次**普通任务的 prompt 会自动带一条中性 `[Human Intervention]` 通知（终端 id + 状态可能变化）；
+> agent 是否 `terminal read` 由它自己决定。`runTurn` 执行期间无法中途接管，因此通知不会实时进入当前 loop
+> （`Ctrl+C` 的 SIGINT 也只在下次任务通知）。见 [`32 §8`](../handoff/32-repo-improvements.md)。
+
 接管里可以做的事就是 shell 能做的事：`cd`、`export`、改文件、`Ctrl+C` 停掉前台进程。
 
 ---
@@ -374,7 +378,7 @@ M4 没有新增 agent 能力，只加了三类「可重复演示 / 可量化」�
 
 | 命令 | 什么时候用 | 一句话 |
 |---|---|---|
-| `npm run check` | 改完代码 / 演示前 | typecheck + 266 单测 + `npm run term` + `npm run demo:check`，失败即停 |
+| `npm run check` | 改完代码 / 演示前 | typecheck + 277 单测 + `npm run term` + `npm run demo:check`，失败即停 |
 | `npm run demo:check` | 1 分钟自检（无模型，~10s） | 5 个演示 marker：真 PTY / 接管 / 记忆 / 回放 / 工具面（清单见 [`17 §0.1`](../demo/17-runbook.md)） |
 | `npm run metrics` | 想要运行数据 | 离线解析 `<workspace>/.harness/` 出指标表；`--out=metrics.csv` 落盘，不改运行时 |
 | `npm run eval` | 写论文「评估」章 | 3 任务 × 4 模式 = 12 组走查；数据与结论见 [`eval-cases`](../eval-cases.md) |
@@ -423,5 +427,5 @@ M4 没有新增 agent 能力，只加了三类「可重复演示 / 可量化」�
 - 每个用例都有「步骤 / 预期 / 通过标准 / 失败上报内容」
 - 开头写明了**每个用例前必须重置 sandbox** 的协议
 
-当前自动化基线是 **266 条单测 / 25 个测试文件**（`npm test`）；M1–M4 验收结论见
+当前自动化基线是 **277 条单测 / 27 个测试文件**（`npm test`）；M1–M4 验收结论见
 `docs/testing/30-acceptance-history.md`，演示自检见 `docs/demo/17-runbook.md §0.1`。

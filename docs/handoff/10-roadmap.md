@@ -20,7 +20,7 @@
 | **当前** | 仓库改进（P0/P1） | 🔄 | [`32`](32-repo-improvements.md) |
 | **M5** | 论文与答辩（T23 已完成） | ⬜ | [`thesis-outline.md`](../thesis-outline.md) |
 
-当前质量基线：**266 单测 / 25 文件**；`npm run check` 全绿；`demo:check` 5/5。
+当前质量基线：**277 单测 / 27 文件**；`npm run check` 全绿；`demo:check` 5/5。
 
 ---
 
@@ -36,7 +36,7 @@
 | **P1** | `terminal read` 加 `cwd` | ✅ 已加（OSC 未上报时回退） |
 | **P1** | 事件/指标/文档同步 | ✅ 已同步（CSV 新增 `human_interrupts`） |
 | **P2** | MCP `list_changed` 自动刷新 | ⏸ 暂缓（不影响实验主线） |
-| **实验** | G2 最小版（通知 + 自读终端） | ⬜ 未开始；方案见 32 §2 |
+| **实验** | G2 最小版（通知 + 自读终端） | ✅ **v1 已实现**：handback/keys/interrupt → per-terminal version → `runTurn` 前缀通知；**不支持中途接管** |
 
 改完每个 P0 至少跑：`npm run typecheck` → 相关单测 → `npm test` → `npm run check`。
 
@@ -79,10 +79,9 @@
 
 ## 5. 完成定义（整个项目）
 
-- [x] `npm test` 全绿（266/25），含架构测试与安全回归；
+- [x] `npm test` 全绿（277/27），含架构测试与安全回归；
 - [x] `npm run check` 全绿；`npm run term` → `detectedBy=osc`；
 - [x] M1–M4 验收并打 tag；
 - [ ] P0 竞态/事件归因修复并有回归；
 - [ ] 论文四章与实现一一对应；
 - [ ] 新接手者读 `AGENTS.md` + 本文件即可继续。
-

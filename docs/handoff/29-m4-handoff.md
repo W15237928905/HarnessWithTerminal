@@ -30,7 +30,7 @@
 ## 2. 命令与产物
 
 ```powershell
-npm run check        # typecheck + 266 单测 + term-demo + demo-check（全绿才继续）
+npm run check        # typecheck + 277 单测 + term-demo + demo-check（全绿才继续）
 npm run demo:check   # 5 个演示 marker，无模型，~10s
 npm run metrics      # 离线解析 .harness/ → 表格；--out=metrics.csv 落盘
 npm run eval         # 12 组走查；产物在 .harness/eval/
@@ -56,7 +56,7 @@ npm run eval         # 12 组走查；产物在 .harness/eval/
 
 | 项 | 结果 |
 |---|---|
-| 单测 | **261 passed / 25 files**（M4 当时数据；P0 回归后当前 **266**） |
+| 单测 | **261 passed / 25 files**（M4 当时数据；P0/G2 后当前 **277**） |
 | typecheck | 干净 |
 | `npm run check` | **ALL CHECKS PASSED**（含 term-demo `detectedBy=osc`） |
 | `npm run demo:check` | **PASS 5/5** |
@@ -71,10 +71,9 @@ npm run eval         # 12 组走查；产物在 .harness/eval/
 3. **`resolveInside` 是字符串校验，不解析 symlink/junction**；
 4. **`agent_recovery_ms` 在第一批 12 组里全 0**：人工交还后 agent 都只用 `terminal read` 观察、没再提交命令。
    但 C1 复跑有 3 组非 0（1742/2192/2663 ms），所以“全 0”不是稳定结论，只能当假设（见 `30 §4.1`）；
-5. 历史测试文档里的 143/164/236/237/261 是各阶段快照，**当前以 266 为准**（`docs/INDEX.md §6` 已登记）；
-6. **人类动作的语义回流（G2）未实现**：人接管/交还/输入都进事件流（带 `seq`、可回放），但**没有自动注入**下一轮
-   模型上下文；agent 目前靠 `blocked` 原因与 `terminal read` 感知。这是论文「局限」里最需要写明的一条，
-   也是 M5 最自然的增量（见 `00 §4.3(b)`、[`30`](../testing/30-acceptance-history.md) 的 E1 记录）。
+5. 历史测试文档里的 143/164/236/237/261 是各阶段快照，**当前以 277 为准**（`docs/INDEX.md §6` 已登记）；
+6. **人类动作的语义回流（G2）**：M4 当时**未实现**——人接管/交还/输入都进事件流，但不自动注入下一轮上下文。
+   **后续 G2 v1 已补通用通知**（下一次 `runTurn` 的 prompt；不支持中途接管；完整动作语义仍未，见 [`32`](32-repo-improvements.md) §8）。
 
 ## 6. 文档增量（M4）
 

@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+
+import { InterventionTracker, formatInterventionPrompt, type InterventionNotice } from '../../src/cli/repl.js';
+import type { TermEvent } from '../../src/terminal/events.js';
+
+let seq = 0;
+const ev = (stream: string, type: TermEvent['type'], payload?: unknown): TermEvent => ({
+  seq: ++seq,
+  at: seq,
+  stream,
+  type,
+  ...(payload !== undefined ? { payload } : {}),
+});
+
+const handback = (id: string, reason?: string): TermEvent =>
+  ev(id, 'floor', { type: 'handback', owner: 'none', ...(reason !== undefined ? { reason } : {}) });
+const preempt = (id: string): TermEvent => ev(id, 'floor', { type: 'preempted', owner: 'human' });
+const keys = (id: string, src: 'human' | 'agent'): TermEvent => ev(id, 'keys', { src, key: 'ctrl+c' });
+const interrupt = (id: string, src: 'human' | 'agent'): TermEvent =>
+  ev(id, 'interrupt', { src, signal: 'SIGINT' });
+const closed = (id: string): TermEvent => ev('__manager__', 'session_closed', { id });
+
+describe('InterventionTracker（G2 v1）', () => {
+  it('human handback 增加版本；preempt / setup / agent handback 不增加', () => {
+    const t = new InterventionTracker();
+    t.record(preempt('s1'));
+    t.record(handback('s1', 'setup'));
+    t.record(ev('s1', 'floor', { type: 'handback', owner: 'agent' }));
+    expect(t.pending()).toEqual([]);
+
+    t.record(handback('s1', 'passthrough-exit'));
+    expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: false }]);
+  });
+
+  it('human keys 增加；agent keys 不增加；cli-key 的紧随 handback 不重复计数', () => {
+    const t = new InterventionTracker();
+    t.record(keys('s1', 'agent'));
+    expect(t.pending()).toEqual([]);
+    t.record(keys('s1', 'human'));
+    t.record(handback('s1', 'cli-key'));
+    expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: false }]);
+  });
+
+  it('human interrupt 增加；agent interrupt 不增加', () => {
+    const t = new InterventionTracker();
+    t.record(interrupt('s1', 'agent'));
+    expect(t.pending()).toEqual([]);
+    t.record(interrupt('s1', 'human'));
+    expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: false }]);
+  });
+
+  it('同一终端多次介入累积版本；confirm 只消费本轮快照', () => {
+    const t = new InterventionTracker();
+    t.record(handback('s1'));
+    t.record(keys('s1', 'human'));
+    expect(t.pending()).toEqual([{ terminalId: 's1', version: 2, closed: false }]);
+
+    const snapshot: InterventionNotice[] = [{ terminalId: 's1', version: 1, closed: false }];
+    t.confirm(snapshot);
+    expect(t.pending()).toEqual([{ terminalId: 's1', version: 2, closed: false }]);
+
+    t.confirm(t.pending());
+    expect(t.pending()).toEqual([]);
+  });
+
+  it('多终端隔离', () => {
+    const t = new InterventionTracker();
+    t.record(handback('a'));
+    t.record(handback('b'));
+    expect(t.pending().map((n) => n.terminalId)).toEqual(['a', 'b']);
+
+    t.confirm([{ terminalId: 'a', version: 1, closed: false }]);
+    expect(t.pending().map((n) => n.terminalId)).toEqual(['b']);
+  });
+
+  it('session_closed：无 pending 清理；有 pending 保留并标记 closed', () => {
+    const t = new InterventionTracker();
+    t.record(closed('no-pending'));
+    expect(t.pending()).toEqual([]);
+
+    t.record(handback('pending'));
+    t.record(closed('pending'));
+    expect(t.pending()).toEqual([{ terminalId: 'pending', version: 1, closed: true }]);
+
+    t.confirm(t.pending());
+    expect(t.pending()).toEqual([]);
+  });
+
+  it('通知期间终端关闭：本轮 confirm 后仍保留 closed pending', () => {
+    const t = new InterventionTracker();
+    t.record(handback('s1'));
+    const snapshot = t.pending(); // closed:false
+    t.record(closed('s1'));
+    t.confirm(snapshot);
+    expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: true }]);
+    t.confirm(t.pending());
+    expect(t.pending()).toEqual([]);
+  });
+});
+
+describe('formatInterventionPrompt', () => {
+  it('无 pending 时原样返回', () => {
+    expect(formatInterventionPrompt('task', [])).toBe('task');
+  });
+
+  it('中性通知：说明可能变化，不指挥模型、不描述人类命令', () => {
+    const text = formatInterventionPrompt('task', [{ terminalId: 's1', version: 1, closed: false }]);
+    expect(text).toContain('[Human Intervention]');
+    expect(text).toContain('terminal s1');
+    expect(text).toContain('may have changed');
+    expect(text).not.toContain('terminal read');
+    expect(text).not.toContain('Inspect');
+    expect(text).not.toContain('you must');
+    expect(text.endsWith('task')).toBe(true);
+  });
+
+  it('多终端 + 已关闭终端：每个终端一条，关闭状态明确', () => {
+    const text = formatInterventionPrompt('task', [
+      { terminalId: 'a', version: 1, closed: false },
+      { terminalId: 'b', version: 2, closed: true },
+    ]);
+    expect(text.match(/\[Human Intervention\]/g)).toHaveLength(2);
+    expect(text).toContain('terminal a');
+    expect(text).toContain('terminal b');
+    expect(text).toContain('closed since then');
+  });
+});

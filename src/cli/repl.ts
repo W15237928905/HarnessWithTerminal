@@ -23,6 +23,7 @@ import { makeTaskTool } from '../harness/subagent.js';
 import { RecordingProvider, ReplayProvider } from '../harness/provider/recorder.js';
 import { TerminalManager } from '../terminal/manager.js';
 import type { TerminalSession } from '../terminal/session.js';
+import type { TermEvent } from '../terminal/index.js';
 import type { Message, Provider } from '../harness/provider/types.js';
 import * as out from './print.js';
 import { C } from './print.js';
@@ -64,6 +65,129 @@ export interface ReplOptions {
 }
 
 type AskResult = { kind: 'line'; value: string } | { kind: 'takeover' } | { kind: 'eof' };
+
+/** 待注入的「人工介入」通知；version 是本轮读取时的快照。 */
+export interface InterventionNotice {
+  terminalId: string;
+  version: number;
+  closed: boolean;
+}
+
+interface InterventionState {
+  version: number;
+  notifiedVersion: number;
+  closed: boolean;
+  notifiedClosed: boolean;
+}
+
+/**
+ * G2 v1：每个终端独立的「人工介入」版本记录。
+ *
+ * 只记录事实，不解释人类做了什么；不保存 session，不调用模型。
+ * 事件来源由 `TerminalManager.watch()` 提供（终端事件流里的 `stream` 就是终端 id）。
+ */
+export class InterventionTracker {
+  private readonly states = new Map<string, InterventionState>();
+
+  /** 吃一条终端/管理器事件；只认 human 的 handback / keys / interrupt。 */
+  record(e: TermEvent): void {
+    const p = (e.payload ?? {}) as Record<string, unknown>;
+
+    if (e.stream === '__manager__') {
+      if (e.type === 'session_closed' && typeof p['id'] === 'string') this.close(p['id']);
+      return;
+    }
+
+    if (e.type === 'floor') {
+      // handback 只在 human 持有后发生（floor.handback 内部会检查 owner）；
+      // 排除 setup（配置重放）与 cli-key（keys 事件已经记过一次，避免重复）。
+      if (
+        p['type'] === 'handback' &&
+        p['owner'] === 'none' &&
+        p['reason'] !== 'setup' &&
+        p['reason'] !== 'cli-key'
+      ) {
+        this.mark(e.stream);
+      }
+      return;
+    }
+
+    if (e.type === 'keys' && p['src'] === 'human') {
+      this.mark(e.stream);
+      return;
+    }
+
+    if (e.type === 'interrupt' && p['src'] === 'human') {
+      this.mark(e.stream);
+    }
+  }
+
+  /** 取当前所有未通知的终端快照；closed 表示终端已关闭。 */
+  pending(): InterventionNotice[] {
+    const out: InterventionNotice[] = [];
+    for (const [terminalId, s] of this.states) {
+      const versionPending = s.version > s.notifiedVersion;
+      const closePending = s.closed && !s.notifiedClosed;
+      if (!versionPending && !closePending) continue;
+      out.push({ terminalId, version: s.version, closed: s.closed });
+    }
+    return out.sort((a, b) => a.terminalId.localeCompare(b.terminalId));
+  }
+
+  /**
+   * 本轮通知成功持久化后调用。
+   * 只确认**本轮读取时的 version 快照**；期间新增的介入保留为 pending。
+   */
+  confirm(notices: InterventionNotice[]): void {
+    for (const n of notices) {
+      const s = this.states.get(n.terminalId);
+      if (!s) continue;
+      s.notifiedVersion = Math.max(s.notifiedVersion, n.version);
+      if (n.closed) s.notifiedClosed = true;
+      if (s.closed && s.notifiedClosed && s.version <= s.notifiedVersion) {
+        this.states.delete(n.terminalId);
+      }
+    }
+  }
+
+  private mark(terminalId: string): void {
+    const s = this.states.get(terminalId) ?? {
+      version: 0,
+      notifiedVersion: 0,
+      closed: false,
+      notifiedClosed: false,
+    };
+    s.version += 1;
+    this.states.set(terminalId, s);
+  }
+
+  private close(terminalId: string): void {
+    const s = this.states.get(terminalId);
+    if (!s) return;
+    const pending = s.version > s.notifiedVersion || (s.closed && !s.notifiedClosed);
+    if (!pending) {
+      this.states.delete(terminalId);
+      return;
+    }
+    s.closed = true;
+  }
+}
+
+/** 中性通知：只说明发生过介入，不描述过程、不要求具体动作。 */
+export function formatInterventionPrompt(text: string, notices: InterventionNotice[]): string {
+  if (notices.length === 0) return text;
+  const blocks = notices.map((n) => {
+    const lines = [
+      '[Human Intervention]',
+      '',
+      `There has been human intervention on terminal ${n.terminalId}.`,
+      'The terminal state may have changed.',
+    ];
+    if (n.closed) lines.push('That terminal has been closed since then.');
+    return lines.join('\n');
+  });
+  return `${blocks.join('\n\n')}\n\n${text}`;
+}
 
 /** 读 package.json 判断当前目录是不是本项目的仓库根。 */
 function isHarnessRepo(dir: string): boolean {
@@ -206,6 +330,10 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   };
   process.stdout.on('resize', onHostResize);
 
+  // G2 v1：记录每个终端的人工介入；通知在 runTurn 开头注入，持久化成功后才确认消费。
+  const interventions = new InterventionTracker();
+  terminals.watch((e) => interventions.record(e));
+
   let current = await terminals.default();
   let history: Message[] = resumed?.messages ?? [];
   let exitResolve: (() => void) | undefined;
@@ -307,6 +435,9 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
 
     // 压缩只作用于「喂给模型」的这一份；落盘（appendTurn）始终是全量历史（决策 D9）
     const forModel = compactMessages(history).messages;
+    // G2：在 runTurn 开头取 pending 快照；通知前缀进 prompt，随 user message 持久化。
+    const pending = interventions.pending();
+    const prompt = formatInterventionPrompt(text, pending);
     const result = await runAgent({
       provider,
       system: buildSystemPrompt({
@@ -316,7 +447,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         skillsText: skills.promptSection(),
         mcpText: mcp.instructionsText(),
       }),
-      prompt: text,
+      prompt,
       messages: forModel,
       tools: registry.list(),
       ctx: { cwd: workspace, terminals, logDir: join(workspace, '.harness', 'logs') },
@@ -365,6 +496,8 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     // D1 修复：把「本轮新增」拼回**全量**历史，避免压缩结果泄漏进落盘 / --resume
     history = mergeTurnDelta(history, forModel, result.messages);
     store.appendTurn(sessionId, history);
+    // 只有 appendTurn 成功返回后才确认消费；失败时 pending 留到下一轮。
+    interventions.confirm(pending);
     process.stdout.write('\n');
     out.info(
       `turns=${result.turns} stop=${result.stopReason} tokens=${result.usage.inputTokens}/${result.usage.outputTokens}`,
