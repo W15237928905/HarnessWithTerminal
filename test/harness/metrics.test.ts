@@ -51,6 +51,55 @@ describe('指标（T19 离线解析）', () => {
     expect(s.rewrites).toBe(1);
   });
 
+  it('跨终端交错时，接管和恢复时间只在本终端配对', () => {
+    const summary = summarizeEvents([
+      ev(1, 10, 'floor', { type: 'preempted' }),
+      { ...ev(1, 20, 'floor', { type: 'preempted' }), stream: 's2' },
+      ev(2, 30, 'floor', { type: 'handback' }),
+      { ...ev(2, 40, 'submit', { src: 'agent' }), stream: 's3' },
+      { ...ev(2, 60, 'floor', { type: 'handback' }), stream: 's2' },
+      ev(3, 80, 'submit', { src: 'agent' }),
+    ]);
+    expect(summary.handbackTotalMs).toBe(60);
+    expect(summary.agentRecoveryTotalMs).toBe(50);
+  });
+
+  it('多会话不重复累计事件，旧日志的重叠与窗外事件只计总数', () => {
+    const dir = tmp();
+    const sessionsDir = join(dir, 'sessions');
+    const eventsDir = join(dir, 'events');
+    mkdirSync(sessionsDir);
+    mkdirSync(eventsDir);
+    for (const [id, start] of [['a', 10], ['b', 20]] as const) {
+      const records = [{ type: 'meta', id, createdAt: start }, { type: 'turn', at: 40, messages: [] }];
+      writeFileSync(join(sessionsDir, id + '.jsonl'), records.map(r => JSON.stringify(r)).join('\n'));
+    }
+    const records = [
+      ev(1, 15, 'write', { src: 'human' }),
+      ev(2, 30, 'keys', { src: 'human' }),
+      ev(3, 50, 'keys', { src: 'human' }),
+      { ...ev(4, 60, 'submit', { src: 'human' }), group: 'b' },
+      { ...ev(5, 15, 'submit', { src: 'human' }), group: 'pruned' },
+    ];
+    writeFileSync(join(eventsDir, 's1.jsonl'), records.map(r => JSON.stringify(r)).join('\n'));
+    const { rows, totals } = computeMetrics({ eventsDir, sessionsDir });
+    expect(rows[0]).toMatchObject({ events: 1, humanWrites: 1, humanSubmits: 0 });
+    expect(rows[1]).toMatchObject({ events: 1, humanWrites: 0, humanSubmits: 1 });
+    expect(totals).toMatchObject({ events: 5, humanSubmits: 2, humanKeys: 2 });
+  });
+
+  it('录制中的重复 usage 帧不重复计费', () => {
+    const dir = tmp();
+    const records = [
+      { __request: true }, { type: 'usage', inputTokens: 10, outputTokens: 1 },
+      { type: 'usage', inputTokens: 10, outputTokens: 5 }, { type: 'stop' },
+      { __request: true }, { type: 'usage', inputTokens: 8, outputTokens: 3 },
+    ];
+    writeFileSync(join(dir, 'record.jsonl'), records.map(r => JSON.stringify(r)).join('\n'));
+    const { totals } = computeMetrics({ eventsDir: join(dir, 'e'), sessionsDir: join(dir, 's'), recordsDir: dir });
+    expect(totals).toMatchObject({ tokensIn: 18, tokensOut: 8 });
+  });
+
   it('readTermEvents 跳过坏行；目录不存在返回空', () => {
     const d = tmp();
     writeFileSync(join(d, 'a.jsonl'), `${JSON.stringify(ev(1, 1, 'write', { src: 'human' }))}\n坏行\n`, 'utf8');

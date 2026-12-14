@@ -13,7 +13,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { TermEvent } from '../terminal/events.js';
+import type { TermEvent } from '../terminal/index.js';
+import { UsageCounter } from './provider/usage.js';
 import type { Message } from './provider/types.js';
 
 export interface MetricsRow {
@@ -109,8 +110,8 @@ export function summarizeEvents(events: TermEvent[]): EventSummary {
   let blocked = 0;
   let rewrites = 0;
   const handbackDurations: number[] = [];
-  let lastPreempt: number | undefined;
-  let lastHandback: number | undefined;
+  const preempted = new Map<string, number>();
+  const handedBack = new Map<string, number>();
   let recoveryTotal = 0;
 
   for (const ev of sorted) {
@@ -121,9 +122,10 @@ export function summarizeEvents(events: TermEvent[]): EventSummary {
         break;
       case 'submit':
         if (p['src'] === 'human') humanSubmits += 1;
-        if (p['src'] === 'agent' && lastHandback !== undefined) {
-          recoveryTotal += ev.at - lastHandback;
-          lastHandback = undefined;
+        if (p['src'] === 'agent') {
+          const since = handedBack.get(ev.stream);
+          if (since !== undefined) recoveryTotal += ev.at - since;
+          handedBack.delete(ev.stream);
         }
         break;
       case 'keys':
@@ -140,12 +142,14 @@ export function summarizeEvents(events: TermEvent[]): EventSummary {
         const type = p['type'];
         if (type === 'preempted') {
           takeovers += 1;
-          lastPreempt = ev.at;
+          preempted.set(ev.stream, ev.at);
+          handedBack.delete(ev.stream);
         } else if (type === 'handback') {
           handbacks += 1;
-          if (lastPreempt !== undefined) handbackDurations.push(ev.at - lastPreempt);
-          lastPreempt = undefined;
-          lastHandback = ev.at;
+          const since = preempted.get(ev.stream);
+          if (since !== undefined) handbackDurations.push(ev.at - since);
+          preempted.delete(ev.stream);
+          handedBack.set(ev.stream, ev.at);
         }
         break;
       }
@@ -236,12 +240,21 @@ export function readSessions(dir: string): SessionSummary[] {
 // ───────────────────────── 汇总 ─────────────────────────
 
 export function computeMetrics(opts: MetricsOptions): { rows: MetricsRow[]; totals: MetricsTotals } {
-  const events = summarizeEvents(readTermEvents(opts.eventsDir));
+  const raw = readTermEvents(opts.eventsDir);
+  const events = summarizeEvents(raw);
   const sessions = readSessions(opts.sessionsDir);
   const { tokensIn, tokensOut } = sumRecordTokens(opts.recordsDir);
 
-  // 事件流没有 session 归属：按时间把事件分摊给「覆盖它的会话」（重叠时归第一个），
-  // 落不到任何会话的（比如管理器事件）只进 totals。这是刻意的近似，见文档。
+  // 新日志按分组精确归属，包括最后一轮结束后的人工操作。旧日志仅在时间窗唯一时归属。
+  const bySession = new Map(sessions.map(s => [s.sessionId, [] as TermEvent[]]));
+  for (const event of raw) {
+    let id = event.group;
+    if (id === undefined) {
+      const matches = sessions.filter(s => s.start <= event.at && event.at <= s.end);
+      if (matches.length === 1) id = matches[0]!.sessionId;
+    }
+    if (id !== undefined) bySession.get(id)?.push(event);
+  }
   const rows: MetricsRow[] = sessions.map((s) => {
     const end = s.end > 0 ? s.end : s.start;
     return {
@@ -253,18 +266,7 @@ export function computeMetrics(opts: MetricsOptions): { rows: MetricsRow[]; tota
       durationS: Math.max(0, Math.round((end - s.start) / 1000)),
       turns: s.turns,
       toolCalls: s.toolCalls,
-      events: events.events,
-      humanWrites: events.humanWrites,
-      humanSubmits: events.humanSubmits,
-      humanKeys: events.humanKeys,
-      humanInterrupts: events.humanInterrupts,
-      takeovers: events.takeovers,
-      handbacks: events.handbacks,
-      handbackTotalMs: events.handbackTotalMs,
-      handbackMedianMs: events.handbackMedianMs,
-      agentRecoveryTotalMs: events.agentRecoveryTotalMs,
-      blocked: events.blocked,
-      rewrites: events.rewrites,
+      ...summarizeEvents(bySession.get(s.sessionId) ?? []),
     };
   });
 
@@ -307,26 +309,25 @@ export function toCsv(rows: MetricsRow[]): string {
 // ───────────────────────── 内部 ─────────────────────────
 
 function sumRecordTokens(dir: string | undefined): { tokensIn: number; tokensOut: number } {
-  let tokensIn = 0;
-  let tokensOut = 0;
-  if (dir === undefined || !existsSync(dir)) return { tokensIn, tokensOut };
+  const usage = new UsageCounter();
+  if (!dir || !existsSync(dir)) return { tokensIn: 0, tokensOut: 0 };
   for (const f of readdirSync(dir)) {
     if (!f.endsWith('.jsonl')) continue;
+    usage.beginRequest();
     const raw = readFileSync(join(dir, f), 'utf8');
     for (const line of raw.split('\n')) {
       if (line.trim() === '') continue;
       try {
-        const ev = JSON.parse(line) as { type?: string; inputTokens?: number; outputTokens?: number };
-        if (ev.type === 'usage') {
-          tokensIn += Number(ev.inputTokens ?? 0);
-          tokensOut += Number(ev.outputTokens ?? 0);
-        }
+        const ev = JSON.parse(line) as { __request?: boolean; type?: string; inputTokens?: number; outputTokens?: number };
+        if (ev.__request === true || ev.type === 'stop') usage.beginRequest();
+        if (ev.type === 'usage') usage.observe(ev);
       } catch {
         /* 坏行跳过 */
       }
     }
   }
-  return { tokensIn, tokensOut };
+  const totals = usage.totals();
+  return { tokensIn: totals.inputTokens, tokensOut: totals.outputTokens };
 }
 
 function median(xs: number[]): number {

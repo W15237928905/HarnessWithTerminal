@@ -1,7 +1,7 @@
 /**
  * 事件流：终端层的一切状态变化都产出带 `seq` 的事件。
  *
- * 为什么需要它（见 docs/10 T1、docs/00 §2.2）：
+ * 为什么需要它（见 docs/architecture/08）：
  *  1. **可回放**：没有事件流，「人接管过」「命令被拦过」就无法在事后重建。
  *  2. **可测试**：事件是纯数据，断言的粒度比屏幕文本细。
  *  3. **可进上下文**：人类动作要作为事件回流给模型，而不是让模型看屏幕猜。
@@ -38,6 +38,8 @@ export interface TermEvent {
   at: number;
   /** 事件所属流：终端 id，或 '__manager__' */
   stream: string;
+  /** 可选的落盘分组标识，由上层指定。同一组可包含多个终端流。 */
+  group?: string;
   type: TermEventType;
   payload?: unknown;
   /** 变化后的屏幕指纹（对 state / osc / snapshot 有意义） */
@@ -166,7 +168,7 @@ export function memorySink(): { sink: (e: TermEvent) => void; events: TermEvent[
  * 按 stream 分文件的 sink：每个流写 `<dir>/<stream>.jsonl`。
  * 会话 id 在创建时才确定，所以不能用固定的 fileSink。
  */
-export function dirSink(dir: string): (e: TermEvent) => void {
+export function dirSink(dir: string, group?: string): (e: TermEvent) => void {
   const cache = new Map<string, (e: TermEvent) => void>();
   return (e: TermEvent) => {
     let sink = cache.get(e.stream);
@@ -174,7 +176,7 @@ export function dirSink(dir: string): (e: TermEvent) => void {
       sink = fileSink(`${dir}/${e.stream}.jsonl`);
       cache.set(e.stream, sink);
     }
-    sink(e);
+    sink(group === undefined ? e : { ...e, group });
   };
 }
 
@@ -182,7 +184,7 @@ export function dirSink(dir: string): (e: TermEvent) => void {
 export function mergeLogs(logs: EventLog[]): TermEvent[] {
   return logs
     .flatMap((l) => [...l.all()])
-    .sort((a, b) => (a.at === b.at ? (a.stream < b.stream ? -1 : 1) : a.at - b.at));
+    .sort((a, b) => a.at - b.at || a.stream.localeCompare(b.stream) || a.seq - b.seq);
 }
 
 /** 把一条时间线写成 JSONL。 */
