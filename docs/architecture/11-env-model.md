@@ -132,7 +132,8 @@ terminal create({
 - `src/terminal/env.ts`：`baseEnvSnapshot` / `mergeEnv` / `envFingerprint` / `loadEnvFile` / `composeEnv`（纯函数，可单测）；
 - `TerminalManager` 构造时对 `process.env` **取一次 L0 快照**（剔除密钥类变量），每次 `create()` 重读 `.harness/env.json`；
 - `terminal` 工具（模型的入口）在 `action=create` 上暴露 `profile` / `setup` / `env`，返回值带 `env_fingerprint`；
-- `setup` 以**人的身份**提交（配置不是 agent 的动作，不该被 policy 拦），跑完立刻 `handback`。
+- `setup` 按发起者归因。模型调用 `terminal create` 时，显式命令和所选 profile 的命令都经 `submit('agent', ...)`，受模式和 guard 约束。被拒或失败时工具返回终端 id 和原因，保留仍存活的终端供检查。
+- 直接调用管理器的 `create()` 仍表示宿主配置重放，按 human 提交，结束后交还。模型侧不开放来源参数。
 
 ---
 
@@ -155,8 +156,3 @@ terminal create({
 `env_fingerprint` 算法：`sha1(PATH | 关键变量存在性)` 取前 8 位十六进制。
 关键变量 = `VIRTUAL_ENV` / `CONDA_PREFIX` / `NODE_OPTIONS` / `PYTHONPATH` / `JAVA_HOME` /
 `GOPATH` / `RUSTUP_HOME` / `TERM_PROGRAM`。**只看存在性、只看 PATH 的值，从不回显任何变量值。**
-
-未实现（**保留为局限/未来工作，不是 M4 任务**；结论见 [29-m4-handoff §5](../handoff/29-m4-handoff.md)）：
-
-- `terminal env --capture --from <id>` 的侧信道同步（§5）——隐式继承的风险大于收益，暂不做；
-- L3 的可复现性：会话里 `export` / `activate` 出来的东西**不由我们追踪**，也就无法回放。

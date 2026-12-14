@@ -219,7 +219,7 @@ shell integration 已生效（检测来源为 OSC）
 | PTY / ConPTY | 复用 `node-pty` | 平台差异 + 原生绑定，自己写不值 |
 | VT 解析、缓冲、光标、宽字符、alt-screen | 复用 `@xterm/headless` | **20 年坑，自己写必翻车** |
 | 屏幕快照 | 自研（读 buffer 行文本） | 不引入 `addon-serialize`（依赖清单固定为 `node-pty` + `@xterm/headless`） |
-| 渲染到 CLI | 自研（文本层） | 我们不是图形终端，只需把 buffer 变 `string[]`；无 TUI 框架（见 04） |
+| 渲染到 CLI | 自研（文本层） | 我们不是图形终端，只需把 buffer 变 `string[]`；无 TUI 框架（见 12） |
 | shell integration 脚本 | 复用（MIT）+ 可选自研最小版 | 省 2 周 |
 | OSC 633/133 解析 | 自研（~150 行） | 极简，且是后续一切语义的基础 |
 | **会话状态机 / 命令边界** | **自研** | 复用协议，但状态机是我们的 |
@@ -227,33 +227,3 @@ shell integration 已生效（检测来源为 OSC）
 | **FloorControl / 抢占 / 事件化** | **自研** | 课题核心 |
 | **CommandGuard（submit 前）** | **自研** | 课题核心 |
 | 独立 ptyHost 进程隔离 | **不做** | 单进程够用，写进「简化」 |
-
----
-
-## 6. 对 02 计划的增量（模块与工期微调）→ **已落地，路径以实际为准**
-
-| v1.0 计划文件 | 实际落地 | 说明 |
-|---|---|---|
-| `src/broker/osc.ts` | `src/terminal/osc.ts` | 增量 OSC 扫描器（633 + 133 + 1337），输出 `OscEvent[]` ✅ |
-| `src/broker/session-state.ts` | `src/terminal/state.ts` | `prompt / running / done` 状态机 + 命令边界事件 ✅ |
-| `src/broker/prompt-detect.ts` | **并入 `state.ts`** | 进程级启发式（`inferWaitingForInput`）不再单列文件 ✅ |
-| `vendor/shell-integration/*` | **不 vendor** | 运行时定位 VS Code 脚本（见 §4.5） ✅ |
-
-P1（W3–W5）实际任务顺序：
-
-1. `pty.ts` + `screen.ts`
-2. **`osc.ts` + `state.ts`** ← 先于启发式
-3. `state.ts` 内的进程级启发式
-4. **`bash` + `terminal` 两工具**（v1.0 写的 `term.*` 四工具未采用，见 [06](../harness/06-tool-surface.md)）
-
-**这不是加工作量，是减工作量**：有了 OSC，`read({until:'prompt'})` 不必再靠「静默 400ms」猜，多数场景直接等事件。
-
----
-
-## 7. 论文里怎么写这段（可直接用）
-
-> 本系统不重新实现终端仿真。终端仿真（VT 解析、缓冲、宽字符、备用屏）与伪终端抽象分别复用 xterm.js 的 headless 实现与 node-pty，二者均为工业级成熟组件，自研风险与收益不成比例。
-> 我们实现的层次是**终端服务层**：会话生命周期、人机共享下的控制权仲裁、命令边界与输入状态的判定、以及面向模型的事件化表示。
-> 其中「命令边界」的可靠性来自 Shell Integration 协议（OSC 633 / OSC 133）而非轮询启发式；由于本系统在字节流层解析该协议，不依赖标记在屏幕缓冲中的位置，因此在 ConPTY 重绘导致标记错位的环境下仍然稳定。
-
-这段话把「用了别人的东西」变成了「有依据的工程取舍」，是这个毕设最容易得分的一节。

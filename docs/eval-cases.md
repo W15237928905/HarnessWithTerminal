@@ -4,8 +4,9 @@
 > 同一模型、同一工具面，只变「协作模式」与「是否需要人介入」。
 >
 > 驱动脚本：`scripts/eval-run.ts`（`npm run eval`）；数据产物：`.harness/eval/metrics.csv`（12 行）。
-> 指标口径见 `docs/handoff/32-repo-improvements.md`（改进）与 `docs/testing/30-acceptance-history.md §4.1`（两批数据）；汇总结论与质量数据另见
-> [`docs/handoff/29-m4-handoff.md §4`](handoff/29-m4-handoff.md)。
+> **2026-12-15 指标修订**。以下案例表保留当时的测量值。新 CLI 使用 `--events` 时每条落盘事件都带 `group`（会话 id），`stream` 仍标识终端。交还耗时和 Agent 恢复耗时只在同一终端内配对。CSV 每行仅汇总该会话的事件，旧日志缺少 `group` 时按创建至最后一轮的时间窗匹配。无法唯一匹配的事件只计入 totals，因此行合计可能小于全局总计。录像用量按请求去重，仅计入全局总计。CSV 的 turns 是持久化的对话轮数，CLI 显示的 turns 是本次任务完成的模型请求数。
+>
+> 历史数据分两批，见[验收记录](testing/30-acceptance-history.md)。
 
 ---
 
@@ -25,7 +26,7 @@
 2. **人执行一条命令**：`/run echo human-check-<runId>`（会让 floor 进入 human，再 handback）；
 3. 追问：「我刚才自己在那台终端里做了什么？」——验「人是否能被 agent 感知」。
    **注意**：这 12 组跑在 **G2 v1 之前**——当时没有「人类动作自动注入上下文」，agent 是靠 `terminal read` 读屏 / `blocked` 原因知道的。
-G2 v1 之后，下一次 `runTurn` 会带一条通用介入通知；本表数据仍按当时口径解释（见 `00 §4.3(b)`、`32 §8`）。
+当前实现见[协作机制](architecture/08-terminal-model.md)，本表数据仍按当时口径解释。
 4. `/quit`。
 
 > 为什么用 `/run` 而不是真键盘接管：非 TTY 无法 raw mode；但 `/run` 同样走「human submit → preempt → handback」路径，
@@ -70,9 +71,7 @@ G2 v1 之后，下一次 `runTurn` 会带一条通用介入通知；本表数据
    这解释了为什么 propose/observe 是「部分完成」而不是「完全没做成」。若要收紧，**正确做法是在声明层过滤
    工具列表**（模型看不到 = 访问不到），而不是在执行层拦（M5 候选，**本次不做**）；
 7. **人类动作的语义回流（G2）**：本表跑在 G2 v1 之前，`preempted` / `handback` / `write(src=human)` 只带 `seq` 落盘，
-   **当时不会自动注入**。G2 v1 之后下一次 `runTurn` 会带通用通知，但仍**没有动作语义/中途接管**；
-   论文不能把「完整语义注入」写成已交付（`00 §4.3(b)`、`32 §8`）。
-   现状矩阵与设计讨论见 `docs/harness/28-tool-pipeline.md §6–§7`。
+   **当时不会自动注入**。当前任务中接管和恢复应使用[独立验证](testing/16-verification.md)评价。
 
 ## 5. 一句话结论（实测）
 

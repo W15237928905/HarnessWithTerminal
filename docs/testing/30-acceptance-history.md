@@ -2,9 +2,9 @@
 
 > 用途：把 M1–M4 的**验收结论**压在一页，替代已删除的多份手工测试计划/交接（13/20/24/27 等）。
 > 历史细节：M1 的 10 个缺陷见 [`14-fixes-summary.md`](14-fixes-summary.md)；
-> M4 交接见 [`29-m4-handoff.md`](../handoff/29-m4-handoff.md)；验证命令见 [`16-verification.md`](16-verification.md)。
+> 现行验证见 [16](16-verification.md)。
 >
-> 当前基线（2026-11-28）：**280 单测 / 27 文件**；`npm run check` 全绿；四个 tag 齐全。
+> 历史基线（2026-11-28）：**280 单测 / 27 文件**；`npm run check` 全绿；四个 tag 齐全。
 
 ---
 
@@ -57,7 +57,7 @@ M1 教学主线（26/26）→ M2 能力扩展（14/14）→ M3 工程收口（9/
 | M3 | **D1** 压缩结果泄漏进落盘历史 | `runAgent` 返回的是压缩版 messages，直接赋给 history | `mergeTurnDelta` 只取本轮增量，拼回全量 |
 | M3 | **D2** `sandbox:reset` 删掉录像 | `git clean -fdx` 只排除 sessions | 双 `-e`：sessions + records |
 
-> M3 的两个缺陷都是“单测发现不了、集成才暴露”的类型；教训见 [`29-m4-handoff.md §5`](../handoff/29-m4-handoff.md)。
+
 
 ---
 
@@ -90,27 +90,15 @@ M1 教学主线（26/26）→ M2 能力扩展（14/14）→ M3 工程收口（9/
 
 ---
 
-## 5. 现在怎么验（当前基线）
+## 5. 共享终端可靠性改造
 
-```powershell
-npm run check        # typecheck + 280 单测 + term-demo + demo:check
-npm run demo:check   # 5 marker，无模型，约 10s
-npm run metrics      # 离线解析 .harness/ → CSV
-npm run eval         # 12 组，需要模型
-```
+2026-12-15，实时接管前的基线为 306 项测试、31 个文件。随后增加了执行中的控制权交接与恢复，[当前验证](16-verification.md)单独记录。
 
-- `npm run check` 全绿 = 280/280、`detectedBy=osc`、5/5 marker；
-- `npm run eval` 属“需要模型 + 费用”的验收，不作为每次提交门槛；
-- 手工接管（`Ctrl+T`/`Ctrl+]`）仍需真 TTY，自动测试只覆盖机制层。
+| 范围 | 修正与回归 |
+|---|---|
+| 会话 | 异步审批后复核租约，串行提交，按键和中断记录来源 |
+| 多终端 | 合并并发默认终端创建，启动时保留名称，退出后清理映射 |
+| 工具 | setup 按发起者应用策略，MCP 工具列表更新后保留审批包装 |
+| 对话 | 拒绝截断的工具批次，按请求累计用量，分开处理上下文压缩和持久化 |
 
----
-
-## 6. 已删除的历史文档去哪了
-
-本轮整理删除了 11 份已完成里程碑的过程文档：`02`（旧计划）、`13`（M1 手工脚本）、
-`15`（M1 交接）、`19`（M2 开工）、`20`（M2 手工脚本）、`21`（M2 交接）、`22`（M3 开工）、
-`24`（M3 手工脚本）、`25`（M3 交接）、`26`（M4 开工）、`27`（演示清单）。
-
-- 结论已并入本文、[`14`](14-fixes-summary.md)、[`17`](../demo/17-runbook.md)、[`29`](../handoff/29-m4-handoff.md)；
-- 原文仍在 git 历史里：`git log -- <path>` / `git show <commit>:<path>`；
-- 不要再引用已删除的文件路径；需要“当时怎么做的”请查 git 历史。
+早期交接记录、旧路线图和重复的手工测试计划可通过 Git 历史查阅。
