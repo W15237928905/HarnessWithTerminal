@@ -282,6 +282,17 @@ describe('McpManager（连真 fixture server）', () => {
     expect(files.length).toBe(1);
   }, 20_000);
 
+  it('接管后停止等待已发出的调用，不声称远端已撤销，可以继续使用连接', async () => {
+    const m = mkManager({ demo: demo() });
+    await m.init();
+    const tool = m.tools().find(t => t.name === 'mcp__demo__sleep')!;
+    const plan = new AbortController();
+    const result = tool.run({ ms: 500 }, { ...ctxOf(process.cwd(), tmpdir()), signal: plan.signal });
+    plan.abort();
+    expect((await result).text).toContain('结果未知');
+    expect(m.status()[0]?.state).toBe('connected');
+  });
+
   it('调用超时 → 该次调用失败，但 server 还活着', async () => {
     const m = mkManager({ demo: demo({ timeoutMs: 150 }) });
     await m.init();

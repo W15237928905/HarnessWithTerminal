@@ -24,11 +24,21 @@ import { dirname } from 'node:path';
 import type { Provider, ProviderEvent, ProviderRequest } from './types.js';
 
 const MARK = '__request';
+const INTERRUPTED = '{"__interrupted":true}';
 
 /** 包一层：事件原样透传给上层，同时落盘。 */
 export class RecordingProvider implements Provider {
   readonly name: string;
   readonly model: string;
+  private readonly markInterrupted = (): void => {
+    try {
+      appendFileSync(this.file, INTERRUPTED + '\n');
+    } catch {
+      // 事件回调中抛错会终止进程。将错误带回下一次请求。
+      this.failed = true;
+    }
+  };
+  private failed = false;
   private readonly inner: Provider;
   private readonly file: string;
 
@@ -41,6 +51,9 @@ export class RecordingProvider implements Provider {
 
   async *stream(req: ProviderRequest): AsyncGenerator<ProviderEvent> {
     mkdirSync(dirname(this.file), { recursive: true });
+    // 已录下的工具可能因接管而跳过。原样回放会把这些旧操作真的执行一遍。
+    if (this.failed) throw new Error('无法标记录像中断，请勿回放该文件');
+    req.signal?.addEventListener('abort', this.markInterrupted, { once: true });
     appendFileSync(this.file, `${JSON.stringify({ [MARK]: true })}\n`, 'utf8');
     for await (const ev of this.inner.stream(req)) {
       appendFileSync(this.file, `${JSON.stringify(ev)}\n`, 'utf8');
@@ -58,6 +71,8 @@ export class ReplayProvider implements Provider {
   readonly model = 'replay';
   private readonly lines: string[];
   private cursor = 0;
+  private interrupted = false;
+  private readonly stop = (): void => { this.interrupted = true; };
 
   constructor(file: string) {
     if (!existsSync(file)) throw new Error(`找不到录像文件：${file}`);
@@ -65,6 +80,7 @@ export class ReplayProvider implements Provider {
       .split('\n')
       .map((l) => l.trim())
       .filter((l) => l !== '');
+    if (this.lines.includes(INTERRUPTED)) throw new Error('录像包含任务中途接管，无法安全重放旧计划');
   }
 
   /** 还剩多少条事件没放（给 CLI 显示用）。 */
@@ -72,7 +88,9 @@ export class ReplayProvider implements Provider {
     return this.lines.length - this.cursor;
   }
 
-  async *stream(_req: ProviderRequest): AsyncGenerator<ProviderEvent> {
+  async *stream(req: ProviderRequest): AsyncGenerator<ProviderEvent> {
+    if (this.interrupted) throw new Error('接管后录像已与现场不符，请结束回放。');
+    req.signal?.addEventListener('abort', this.stop, { once: true });
     // 跳过本轮起点分隔行
     while (this.cursor < this.lines.length && isMark(this.lines[this.cursor]!)) this.cursor += 1;
 

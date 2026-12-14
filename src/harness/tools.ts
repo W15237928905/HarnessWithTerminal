@@ -14,11 +14,12 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 
-import type { TerminalManager } from '../terminal/manager.js';
-import type { TerminalSession } from '../terminal/session.js';
+import type { TerminalManager, TerminalSession } from '../terminal/index.js';
 import type { ToolSpec } from './provider/types.js';
 
 export interface ToolContext {
+  signal?: AbortSignal;
+  onActive?: (session: TerminalSession) => void;
   cwd: string;
   terminals: TerminalManager;
   /** 输出落盘目录（bash 的完整输出写这里，模型可用 read 回看） */
@@ -218,7 +219,7 @@ const bashTool: ToolDef = {
   description:
     '在终端里键入一行并回车，等待结果。默认使用「默认终端」；传 terminal:"new" 可新开一个隔离终端，' +
     '传 terminal:"<id|name>" 可指定。终端是有状态的：cwd 与环境变量跨调用保持，不要写 `cd x && y`。' +
-    '返回 state=running 表示还没结束；waiting_for_input=true 表示进程在等输入，再调用一次 bash 传入要输入的内容即可。' +
+    'state=running 表示可能仍在执行，waiting_for_input 是提示，先核实前台程序再发送输入。' +
     '输出过长时完整日志在 output_log 里，用 read 回看。',
   schema: {
     type: 'object',
@@ -234,20 +235,29 @@ const bashTool: ToolDef = {
   },
   async run(input, ctx) {
     const command = String(input['command'] ?? '');
-    const timeout = Math.min(120_000, Math.max(1_000, Number(input['timeout_ms'] ?? 30_000)));
+    const requested = Number(input['timeout_ms']);
+    const timeout = Number.isFinite(requested) ? Math.min(120_000, Math.max(1_000, requested)) : 30_000;
 
     const target = await resolveTarget(ctx, input['terminal']);
     if ('error' in target) return { text: target.error, isError: true };
     const session = target.session;
+    if (ctx.signal?.aborted) return { text: '人工介入，命令未提交。', isError: true };
+    ctx.onActive?.(session);
 
-    const { submit, snapshot: snap } = await session.run(command, { maxWaitMs: timeout, idleMs: 700 });
+    const { submit, snapshot: snap } = await session.run(command, { maxWaitMs: timeout, idleMs: 700, signal: ctx.signal });
+    if (ctx.signal?.aborted) {
+      const status = submit.status === 'submitted' ? '命令已提交，结果未知，请先核实，勿直接重跑' : '命令未提交';
+      return { text: `terminal_id=${session.id}  state=interrupted\n人工介入，${status}。`, isError: true };
+    }
 
     // 被控制权或策略拦截：不执行，把原因如实回给模型
     if (submit.status === 'blocked') {
       const reason = submit.reason;
       // 实测缺陷 #2：模型被 guard 拦住后会「拆成等价命令」绕过（如 Remove-Item 去掉 -Recurse）。
       // 机制上没有完美办法（规则是字面匹配），这里至少把「不许绕」写成硬约束，并给出申诉路径。
-      const hint = reason.startsWith('guard:')
+      const hint = reason === 'floor:human-draft'
+        ? '人可能留下了未提交的输入。请提醒用户接管处理，不要代按回车或重试。'
+        : reason.startsWith('guard:')
         ? '（命令未执行：被安全策略拦截。**不要用等价改写绕过**——拆分命令、换用别的命令或脚本、改路径写法来达成同一效果都不允许。' +
           '如确需执行，请让用户接管终端（Ctrl+T / 人自己运行）或切换协作模式。）'
         : reason === 'mode:propose'
@@ -308,7 +318,8 @@ const KEY_MAP: Record<string, string> = {
 };
 
 export function resolveKeySequence(name: string): string | null {
-  return KEY_MAP[name.trim().toLowerCase()] ?? null;
+  const key = name.trim().toLowerCase();
+  return Object.hasOwn(KEY_MAP, key) ? KEY_MAP[key]! : null;
 }
 
 const terminalTool: ToolDef = {
@@ -374,13 +385,13 @@ const terminalTool: ToolDef = {
               )
             : undefined;
 
-        const created = await ctx.terminals.create({
+        const { session: created, setupError } = await ctx.terminals.createWithSetup({
           ...(name !== undefined ? { name } : {}),
           ...(cwd !== undefined ? { cwd } : {}),
           ...(profile !== undefined ? { profile } : {}),
           ...(setup !== undefined ? { setup } : {}),
           ...(env !== undefined ? { env } : {}),
-        });
+        }, 'agent', ctx.signal, ctx.onActive);
         const info = ctx.terminals.list().find((t) => t.id === created.id);
         const bits = [
           `已创建终端 id=${created.id}`,
@@ -392,6 +403,7 @@ const terminalTool: ToolDef = {
           // 那是异步上报的，刚 spawn 完经常还没有（M2 手工测试 D1/D3 复现过）。
           info?.cwd !== undefined ? `cwd=${info.cwd}` : '',
         ].filter(Boolean);
+        if (setupError) return { text: `${bits.join('  ')}\n${setupError}`, isError: true };
         return { text: bits.join('  ') };
       }
       case 'list': {
@@ -413,8 +425,12 @@ const terminalTool: ToolDef = {
       case 'read': {
         const picked = await pickSession();
         if ('error' in picked) return { text: picked.error, isError: true };
+        if (picked.session.humanDraft) return { text: '人可能留有未提交的输入，暂不展示屏幕，请用户先接管处理。', isError: true };
         const n = Math.min(500, Math.max(1, Number(input['lines'] ?? 60)));
-        const snap = picked.session.snapshot(n);
+        if (ctx.signal?.aborted) return { text: '已取消读取。', isError: true };
+        ctx.onActive?.(picked.session);
+        const snap = await picked.session.observe(n);
+        if (ctx.signal?.aborted) return { text: '已取消读取。', isError: true };
         // OSC cwd 是异步上报的；未上报时回退到 manager 记录的创建目录
         const info = ctx.terminals.list().find((t) => t.id === picked.session.id);
         const cwd = snap.cwd ?? info?.cwd ?? '?';
@@ -425,16 +441,23 @@ const terminalTool: ToolDef = {
       case 'keys': {
         const picked = await pickSession();
         if ('error' in picked) return { text: picked.error, isError: true };
+        if (ctx.signal?.aborted) return { text: '人工介入，按键未发送。', isError: true };
+        ctx.onActive?.(picked.session);
         const keyName = String(input['keys'] ?? '');
         const seq = resolveKeySequence(keyName);
         if (seq === null) {
           return { text: `不认识的键：${keyName}。可用：${Object.keys(KEY_MAP).join(', ')}`, isError: true };
         }
-        picked.session.keys('agent', seq);
+        try {
+          picked.session.keys('agent', seq);
+        } catch (e) {
+          return { text: `按键未发送：${e instanceof Error ? e.message : String(e)}`, isError: true };
+        }
         return { text: `已向 ${picked.session.id} 发送 ${keyName}` };
       }
       case 'kill': {
         if (!idArg) return { text: 'kill 需要显式指定 id（避免误杀默认终端）', isError: true };
+        if (ctx.terminals.get(idArg)?.humanDraft) return { text: '终端可能有人工草稿，不能关闭。', isError: true };
         const ok = await ctx.terminals.kill(idArg);
         return ok ? { text: `已销毁终端 ${idArg}` } : { text: `找不到终端：${idArg}`, isError: true };
       }

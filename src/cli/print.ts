@@ -1,7 +1,7 @@
 /**
  * CLI 输出层：三类块 + 状态行。
  *
- * 铁律（docs/04 §3.5）：**对话流里永不出现原始 ANSI**——终端内容一定先过 ScreenModel
+ * 铁律（docs/usage/12）：**对话流里永不出现原始 ANSI**——终端内容一定先过 ScreenModel
  * 变成纯文本再进这里。
  */
 
@@ -18,6 +18,10 @@ export const C = {
 } as const;
 
 const W = 72;
+
+export function screenLines(lines: string[]): void {
+  for (const line of lines) console.log(`  ${line}`);
+}
 
 export function banner(lines: string[]): void {
   for (const l of lines) console.log(`${C.dim}${l}${C.reset}`);

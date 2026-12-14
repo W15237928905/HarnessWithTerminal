@@ -42,6 +42,28 @@ describe('四档模式', () => {
     expect(proposed2).toHaveLength(0);
   });
 
+  it('拒绝多行和终端控制字符，不能把它们交给 readline 预填', async () => {
+    const p = new Policy({ mode: 'propose', onPropose: () => { throw new Error('不应预填'); } });
+    for (const text of ['echo a\necho b', 'echo a\r', '\x1b[A']) {
+      expect(await p.beforeSubmit(req(text))).toMatchObject({ action: 'block', reason: expect.stringContaining('single-line') });
+    }
+  });
+
+  it('提案包含目标终端，未知模式拒绝启动', async () => {
+    let target = '';
+    const p = new Policy({ mode: 'propose', onPropose: (_, __, id) => { target = id; } });
+    await p.beforeSubmit(req('echo ok'));
+    expect(target).toBe('t1');
+    expect(() => new Policy({ mode: 'constructor' as Mode })).toThrow('未知模式');
+  });
+
+  it('人工确认期间切换到观察模式不再允许提交', async () => {
+    const p = new Policy({ mode: 'share', askHuman: () => 'allow' });
+    const pending = p.beforeSubmit(req('rm -rf ./build'));
+    p.setMode('observe');
+    expect((await pending).action).toBe('block');
+  });
+
   it('模式可切换，profile 与 describe 同步', () => {
     const p = new Policy({ mode: 'share' });
     expect(p.profile.label).toBe('共享');

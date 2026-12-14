@@ -84,7 +84,7 @@ async function main(): Promise<void> {
     console.log(`shell integration ${st.detectedBy === 'osc' ? '已生效（检测来源为 OSC）' : '未生效（检测来源为启发式）'}`);
     console.log(`事件流: ${session.events.lastSeq} 条（seq 从 1 递增，可 toJSONL 回放）`);
   } finally {
-    session.dispose();
+    await session.disposeAsync();
   }
 }
 

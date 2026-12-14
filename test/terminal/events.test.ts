@@ -113,7 +113,7 @@ describe('dirSink', () => {
 
 // ───────────────────────── 与会话/管理器集成 ─────────────────────────
 
-const mk = (opts: { eventDir?: string } = {}): TerminalManager =>
+const mk = (opts: { eventDir?: string; eventGroup?: string } = {}): TerminalManager =>
   new TerminalManager({ shellIntegration: false, cols: 100, rows: 24, ...opts });
 
 describe('会话事件（真实 shell）', () => {
@@ -185,7 +185,7 @@ describe('会话事件（真实 shell）', () => {
 
   it('eventDir 会把会话事件落成 JSONL', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'hx-managed-'));
-    const m = mk({ eventDir: dir });
+    const m = mk({ eventDir: dir, eventGroup: 'run-1' });
     try {
       const s = await m.create({ name: 'e4' });
       await s.submit('agent', 'echo hi');
@@ -196,6 +196,8 @@ describe('会话事件（真实 shell）', () => {
 
       const parsed = EventLog.parseJSONL(readFileSync(join(dir, `${s.id}.jsonl`), 'utf8'));
       expect(parsed.length).toBeGreaterThan(0);
+      expect(parsed.every(e => e.group === 'run-1')).toBe(true);
+      expect(EventLog.parseJSONL(readFileSync(join(dir, '__manager__.jsonl'), 'utf8'))[0]?.group).toBe('run-1');
       expect(parsed.map((e) => e.seq)).toEqual([...parsed.map((e) => e.seq)].sort((a, b) => a - b));
     } finally {
       await m.killAll();

@@ -17,7 +17,7 @@
 import { TerminalSession } from './session.js';
 import { EventLog, dirSink, type TermEvent } from './events.js';
 import { baseEnvSnapshot, composeEnv, loadEnvFile } from './env.js';
-import type { SessionStateKind, ShellSpec } from './types.js';
+import type { Origin, SessionStateKind, ShellSpec } from './types.js';
 
 export interface TerminalInfo {
   id: string;
@@ -46,7 +46,7 @@ export interface CreateOptions {
   env?: Record<string, string>;
   /** L1：`.harness/env.json` 里声明的命名 profile */
   profile?: string;
-  /** 创建后用人的身份重放一次（`source .venv/bin/activate` / `nvm use 20`） */
+  /** 创建后重放一次（`source .venv/bin/activate` / `nvm use 20`） */
   setup?: string;
 }
 
@@ -64,11 +64,13 @@ export interface ManagerOptions {
    * 主要是为了让 `npm run term -- --events` 能 dump 出可回放的事件流。
    */
   eventDir?: string;
+  /** 同一管理器和所属终端共享的落盘分组。 */
+  eventGroup?: string;
   /**
    * 每当创建一个会话后调用一次。harness 用它给**所有**会话装上策略钩子
    * （否则 `terminal create` 出来的新终端会绕过 policy）。
    */
-  onCreate?: (session: TerminalSession) => void;
+  onCreate?: (session: TerminalSession) => void | Promise<void>;
 }
 
 export class TerminalManager {
@@ -76,7 +78,11 @@ export class TerminalManager {
   readonly events: EventLog;
   private readonly sessions = new Map<string, TerminalSession>();
   private readonly nameToId = new Map<string, string>();
-  private defaultSession: TerminalSession | null = null;
+  private defaultPending?: Promise<TerminalSession>;
+  private readonly starting = new Set<Promise<TerminalSession>>();
+  private readonly reserved = new Set<string>();
+  private readonly closing = new Set<Promise<void>>();
+  private draining?: Promise<void>;
   private readonly watchers = new Set<(e: TermEvent) => void>();
   private readonly opts: ManagerOptions;
   /** L0：构造时对 `process.env` 取一次快照（排除密钥类变量） */
@@ -97,20 +103,49 @@ export class TerminalManager {
     this.l0Env = baseEnvSnapshot(process.env, { allowSecret: opts.allowSecret === true });
     this.events = new EventLog({
       stream: '__manager__',
-      ...(opts.eventDir !== undefined ? { sinks: [dirSink(opts.eventDir)] } : {}),
+      ...(opts.eventDir !== undefined ? { sinks: [dirSink(opts.eventDir, opts.eventGroup)] } : {}),
     });
   }
 
   // ───────────────────────── 生命周期 ─────────────────────────
 
   async create(o: CreateOptions = {}): Promise<TerminalSession> {
-    if (o.name) {
-      const existing = this.nameToId.get(o.name);
-      if (existing && this.sessions.has(existing)) {
-        throw new Error(`终端名已存在：${o.name}（id=${existing}）`);
-      }
-    }
+    return (await this.createWithSetup(o, 'human')).session;
+  }
 
+  /** setup 的来源由调用入口指定，不从外部工具参数读取。失败时保留终端供人检查。 */
+  async createWithSetup(o: CreateOptions, src: Origin, signal?: AbortSignal, onReady?: (s: TerminalSession) => void): Promise<{ session: TerminalSession; setupError?: string }> {
+    if (o.name === '__default__') throw new Error('终端名 __default__ 已保留');
+    const { session, setup } = await this.open(o);
+    if (signal?.aborted) return { session, setupError: '人工介入，未执行 setup' };
+    onReady?.(session);
+    if (setup === undefined) return { session };
+    const setupError = await this.runSetup(session, setup, src, signal);
+    if (setupError) this.opts.onWarn?.(setupError);
+    if (session.closed) throw new Error(`终端 ${session.id} 在 setup 期间关闭`);
+    return { session, setupError };
+  }
+
+  private async open(o: CreateOptions): Promise<{ session: TerminalSession; setup?: string }> {
+    if (this.draining) throw new Error('正在关闭所有终端');
+    const name = o.name;
+    if (name && (this.reserved.has(name) || this.get(name))) {
+      throw new Error(`终端名已存在：${name}`);
+    }
+    if (name) this.reserved.add(name);
+    let pending: Promise<TerminalSession> | undefined;
+    try {
+      const { spec, fingerprint, setup } = this.prepare(o);
+      pending = this.startSession(spec, name, fingerprint);
+      this.starting.add(pending);
+      return { session: await pending, setup };
+    } finally {
+      if (pending) this.starting.delete(pending);
+      if (name) this.reserved.delete(name);
+    }
+  }
+
+  private prepare(o: CreateOptions): { spec: ShellSpec; fingerprint: string; setup?: string } {
     // env 是「启动参数」，不是「运行状态」：L0 快照 ← L1(defaultEnv) ← L1(profile) ← L2(显式)。
     // 每次 create 都重读 `.harness/env.json`，这样改完 profile 不用重启（成本只有一次小文件读）。
     const workspace = this.opts.cwd ?? process.cwd();
@@ -127,7 +162,7 @@ export class TerminalManager {
     const cols = o.cols ?? this.opts.cols ?? 120;
     const rows = o.rows ?? this.opts.rows ?? 30;
     // cwd 默认**继承默认终端当前目录**（docs/11 §3）：agent 先 `cd app` 再 create，新终端就该在 app。
-    const cwd = o.cwd ?? this.defaultSession?.status().cwd ?? this.opts.cwd;
+    const cwd = o.cwd ?? this.peekDefault()?.status().cwd ?? this.opts.cwd;
     const si = o.shellIntegration ?? this.opts.shellIntegration;
 
     const spec: ShellSpec = { cols, rows, env: composed.env };
@@ -135,80 +170,66 @@ export class TerminalManager {
     if (o.shell !== undefined) spec.file = o.shell;
     if (si !== undefined) spec.shellIntegration = si;
 
-    const sinks = this.opts.eventDir !== undefined ? [dirSink(this.opts.eventDir)] : [];
+    return { spec, fingerprint: composed.fingerprint, setup: o.setup ?? composed.setup };
+  }
+
+  private async startSession(spec: ShellSpec, name: string | undefined, fingerprint: string): Promise<TerminalSession> {
+    const sinks = this.opts.eventDir !== undefined ? [dirSink(this.opts.eventDir, this.opts.eventGroup)] : [];
     const session = await TerminalSession.start(spec, {
-      ...(o.name !== undefined ? { name: o.name } : {}),
+      name,
       ...(sinks.length > 0 ? { eventSinks: sinks } : {}),
     });
 
-    this.sessions.set(session.id, session);
-    if (o.name) this.nameToId.set(o.name, session.id);
-    this.envFingerprints.set(session.id, composed.fingerprint);
-    this.initialCwds.set(session.id, cwd ?? process.cwd());
-
-    // 让 harness 给这个会话装配策略（所有会话都要，不能只在默认会话上装）
+    // 策略装配失败的会话不能发布给调用方，也不能遗留后台进程。
     try {
-      this.opts.onCreate?.(session);
-    } catch {
-      /* 装配失败不影响会话本身 */
+      if (session.closed) throw new Error('终端在启动期间退出');
+      await this.opts.onCreate?.(session);
+      if (session.closed) throw new Error('终端在初始化期间关闭');
+    } catch (e) {
+      await session.disposeAsync();
+      throw e;
     }
 
-    // 会话事件 → 合并流
-    session.events.on((e) => this.broadcast(e));
-
-    // 会话退出后自动摘除，避免管理器里堆死会话
-    session.events.on((e) => {
-      if (e.type !== 'exit') return;
-      // kill() 会先摘除再 dispose，所以这里只在「自然退出、仍被跟踪」时才发 closed
-      const wasTracked = this.sessions.get(session.id) === session;
-      if (!wasTracked) return;
-      this.sessions.delete(session.id);
-      this.envFingerprints.delete(session.id);
-      this.initialCwds.delete(session.id);
-      if (this.defaultSession === session) this.defaultSession = null;
-      if (o.name && this.nameToId.get(o.name) === session.id) this.nameToId.delete(o.name);
-      this.emit('session_closed', { id: session.id, ...(o.name ? { name: o.name } : {}) });
+    this.sessions.set(session.id, session);
+    if (name) this.nameToId.set(name, session.id);
+    this.envFingerprints.set(session.id, fingerprint);
+    this.initialCwds.set(session.id, spec.cwd ?? process.cwd());
+    session.on((e) => {
+      this.broadcast(e);
+      if (e.type === 'exit' && this.detach(session)) this.notifyClosed(session);
     });
-
-    // setup：以**人的身份**重放（它来自配置，不是 agent 的动作，不该被 policy 拦），
-    // 跑完把控制权交还 agent，否则这个终端从创建起就归 human 了。
-    // 来源二选一：profile 里的 setup，或 create 时显式传的 setup（显式优先）。
-    const setup = o.setup ?? composed.setup;
-    if (setup !== undefined) await this.runSetup(session, setup);
-
-    this.emit('session_created', { id: session.id, ...(o.name ? { name: o.name } : {}) });
+    this.emit('session_created', { id: session.id, name });
     return session;
   }
 
-  /** 创建后重放一次 setup 命令；失败不抛（终端仍可用），但一定让人看见。 */
-  private async runSetup(session: TerminalSession, setup: string): Promise<void> {
+  private async runSetup(session: TerminalSession, setup: string, src: Origin, signal?: AbortSignal): Promise<string | undefined> {
     try {
-      const res = await session.submitAndRead('human', setup, { maxWaitMs: 30_000 });
-      session.floor.handback('setup');
-      if (res.submit.status !== 'submitted') {
-        this.opts.onWarn?.(`setup 未能提交（${setup}）：${res.submit.reason}`);
-        return;
-      }
+      const res = await session.submitAndRead(src, setup, { maxWaitMs: 30_000, signal });
+      if (signal?.aborted && res.submit.status === 'submitted') return 'setup 已提交，人工介入后结果未知';
+      if (res.submit.status === 'blocked') return `setup 未能提交：${res.submit.reason}`;
       const exit = res.snapshot.exitCode;
-      if (exit !== undefined && exit !== 0) {
-        this.opts.onWarn?.(`setup 执行失败（${setup}）：exit=${exit}`);
-      }
+      if (exit !== undefined && exit !== 0) return `setup 执行失败：exit=${exit}`;
+      if (res.snapshot.state === 'running') return 'setup 尚未结束，请检查终端状态';
     } catch (e) {
-      this.opts.onWarn?.(`setup 出错（${setup}）：${e instanceof Error ? e.message : String(e)}`);
+      return `setup 出错：${e instanceof Error ? e.message : String(e)}`;
+    } finally {
+      if (src === 'human') session.floor.handback('setup');
     }
+    return undefined;
   }
 
-  /** 默认会话：懒创建，跨调用保持。 */
+  /** 默认终端首次并发访问共享一次启动，失败后允许再次创建。 */
   async default(): Promise<TerminalSession> {
-    if (this.defaultSession && this.sessions.has(this.defaultSession.id)) return this.defaultSession;
-    const s = await this.create({ name: '__default__' });
-    this.defaultSession = s;
-    return s;
+    if (this.draining) throw new Error('正在关闭所有终端');
+    const existing = this.peekDefault();
+    if (existing) return existing;
+    return this.defaultPending ??= this.open({ name: '__default__' })
+      .then(({ session }) => session)
+      .finally(() => { this.defaultPending = undefined; });
   }
 
-  /** 只读：如果默认会话已存在就返回，不创建。 */
   peekDefault(): TerminalSession | null {
-    return this.defaultSession && this.sessions.has(this.defaultSession.id) ? this.defaultSession : null;
+    return this.get('__default__') ?? null;
   }
 
   get(id: string): TerminalSession | undefined {
@@ -220,7 +241,7 @@ export class TerminalManager {
 
   list(): TerminalInfo[] {
     return [...this.sessions.values()].map((s) => {
-      const info = s.info(this.defaultSession === s);
+      const info = s.info(this.peekDefault() === s);
       const fingerprint = this.envFingerprints.get(s.id);
       // OSC 还没报 cwd 时回退到「创建时实际用的 cwd」，避免返回值时有时无
       const cwd = info.cwd ?? this.initialCwds.get(s.id);
@@ -256,26 +277,41 @@ export class TerminalManager {
     return this.sessions.size;
   }
 
-  async kill(id: string): Promise<boolean> {
-    const s = this.get(id);
-    if (!s) return false;
-    this.sessions.delete(s.id);
+  /** 自然退出和主动关闭共用同一份清理逻辑，只有成功摘除的一方发布关闭事件。 */
+  private detach(s: TerminalSession): boolean {
+    if (!this.sessions.delete(s.id)) return false;
     this.envFingerprints.delete(s.id);
     this.initialCwds.delete(s.id);
-    if (this.defaultSession === s) this.defaultSession = null;
-    for (const [name, sid] of this.nameToId) if (sid === s.id) this.nameToId.delete(name);
-    await s.disposeAsync();
-    this.emit('session_closed', { id: s.id });
+    if (s.name) this.nameToId.delete(s.name);
     return true;
   }
 
-  async killAll(): Promise<void> {
-    for (const id of [...this.sessions.keys()]) await this.kill(id);
-    this.sessions.clear();
-    this.nameToId.clear();
-    this.envFingerprints.clear();
-    this.initialCwds.clear();
-    this.defaultSession = null;
+  private notifyClosed(s: TerminalSession): void {
+    this.emit('session_closed', { id: s.id, name: s.name });
+  }
+
+  async kill(id: string): Promise<boolean> {
+    const s = this.get(id);
+    if (!s || !this.detach(s)) return false;
+    const pending = s.disposeAsync();
+    this.closing.add(pending);
+    try {
+      await pending;
+      return true;
+    } finally {
+      this.closing.delete(pending);
+      this.notifyClosed(s);
+    }
+  }
+
+  killAll(): Promise<void> {
+    return this.draining ??= this.drain().finally(() => { this.draining = undefined; });
+  }
+
+  private async drain(): Promise<void> {
+    // 等启动中的 PTY 完成登记，避免清空索引后才有新会话出现。
+    await Promise.allSettled(this.starting);
+    await Promise.all([...this.closing, ...[...this.sessions.keys()].map((id) => this.kill(id))]);
   }
 
   // ───────────────────────── 事件 ─────────────────────────

@@ -12,8 +12,8 @@ describe('TerminalManager', () => {
       expect(m.size).toBe(0);
       expect(m.peekDefault()).toBeNull();
 
-      const a = await m.default();
-      const b = await m.default();
+      const [a, b] = await Promise.all([m.default(), m.default()]);
+      expect(await m.default()).toBe(a);
 
       expect(a.id).toBe(b.id);
       expect(m.size).toBe(1);

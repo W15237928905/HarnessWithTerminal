@@ -23,6 +23,7 @@ describe('resolveKeySequence', () => {
 
   it('未知键返回 null（由工具层转成可读错误）', () => {
     expect(resolveKeySequence('hyper+space')).toBeNull();
+    expect(resolveKeySequence('constructor')).toBeNull();
   });
 });
 

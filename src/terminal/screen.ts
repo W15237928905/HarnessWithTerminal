@@ -94,8 +94,14 @@ export class ScreenModel {
 
   /** 最后 n 行非空内容（等价于 `tail -n`）。 */
   tail(n: number): string[] {
-    const lines = this.trimmedLines();
-    return lines.slice(Math.max(0, lines.length - n));
+    // 轮询、状态判断和指纹只需尾部，避免每 50ms 转换全部 scrollback。
+    const buf = this.term.buffer.active;
+    const lines: string[] = [];
+    for (let y = buf.length - 1; y >= 0 && lines.length < n; y--) {
+      const line = buf.getLine(y)?.translateToString(true) ?? '';
+      if (line !== '' || lines.length > 0) lines.push(line);
+    }
+    return lines.reverse();
   }
 
   /** 全部可见文本（尾部空行已去）。 */

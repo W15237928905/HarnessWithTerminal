@@ -81,6 +81,10 @@ describe('架构不变量（AGENTS §5）', () => {
     expect(filesImporting('src/terminal/', /\/harness\/|\/cli\//)).toEqual([]);
   });
 
+  it('harness 只能通过 terminal/index.js 依赖终端层', () => {
+    expect(filesImporting('src/harness/', /\/terminal\/(?!index\.js$)/)).toEqual([]);
+  });
+
   it('harness 层不 import cli（依赖方向：cli → harness，不可反向）', () => {
     expect(filesImporting('src/harness/', /\/cli\//)).toEqual([]);
   });
@@ -107,7 +111,7 @@ describe('架构不变量（AGENTS §5）', () => {
 
   it('产品代码里没有 console.log（打印只走 cli/print.ts）', () => {
     const logs = filesMatching(/console\.log\(/);
-    expect(logs.filter((f) => f !== 'src/cli/print.ts' && f !== 'src/cli/repl.ts')).toEqual([]);
+    expect(logs.filter((f) => f !== 'src/cli/print.ts')).toEqual([]);
   });
 
   it('厂商格式隔离：provider/anthropic 只能被 provider 目录 import', () => {

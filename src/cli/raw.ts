@@ -45,3 +45,19 @@ export function splitOnDetach(chunk: string): { body: string; detached: boolean 
   if (i < 0) return { body: chunk, detached: false };
   return { body: chunk.slice(0, i), detached: true };
 }
+
+/** 任务运行时只接受两个控制键。普通输入不能泄漏到后续审批。 */
+export function listenDuringRun(take: () => void, interrupt: () => void): (keepRaw?: boolean) => void {
+  const state = enterRaw();
+  const handle = (chunk: Buffer | string): void => {
+    for (const ch of chunk.toString()) {
+      if (ch === '\x14') return take();
+      if (ch === '\x03') return interrupt();
+    }
+  };
+  process.stdin.on('data', handle);
+  return keepRaw => {
+    process.stdin.off('data', handle);
+    if (!keepRaw) exitRaw(state);
+  };
+}

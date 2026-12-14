@@ -8,10 +8,9 @@
 import { OscScanner } from './osc.js';
 import { PtyProcess, resolveShell, type ResolvedShell } from './pty.js';
 import { ScreenModel } from './screen.js';
-import { SessionStateMachine, inferWaitingForInput } from './state.js';
+import { SessionStateMachine } from './state.js';
 import type {
   Origin,
-  OscEvent,
   SessionStatus,
   ShellSpec,
   Snapshot,
@@ -21,6 +20,8 @@ import { EventLog, type TermEvent, type TermEventType } from './events.js';
 import { FloorControl } from './floor.js';
 
 export interface ReadOptions {
+  /** 取消等待及尚未提交的输入，不向前台进程发信号。 */
+  signal?: AbortSignal;
   /** 等待条件；默认 'quiet' */
   until?: 'quiet' | 'prompt' | 'exit' | RegExp;
   /** 多久没新数据算「安静」 */
@@ -92,7 +93,23 @@ export class TerminalSession {
   private readonly osc = new OscScanner();
   private readonly state = new SessionStateMachine();
   private lastDataAt = Date.now();
-  private disposed = false;
+  private outputVersion = 0;
+  private closing?: Promise<void>;
+  private submitting = false;
+  private rawInputPending = false;
+  private draft = false;
+
+  /** 保守估计。透传看不到行编辑器的缓冲区，只有人自己提交后才允许 Agent 续写。 */
+  get humanDraft(): boolean { return this.draft; }
+
+  private noteHumanInput(text: string): void {
+    if (!text || text === '\x03') return;
+    this.draft = !/[\r\n]$/.test(text);
+  }
+
+  get closed(): boolean {
+    return this.closing !== undefined || this.proc.isExited;
+  }
 
   private constructor(shell: ResolvedShell, spec: ShellSpec, meta: SessionMeta = {}) {
     this.id = `s_${Date.now().toString(36)}_${++sessionCounter}`;
@@ -109,6 +126,7 @@ export class TerminalSession {
     this.proc = new PtyProcess(shell, spec);
 
     this.proc.onData((chunk) => {
+      this.outputVersion++;
       this.lastDataAt = Date.now();
       this.screen.write(chunk);
       const parsed = this.osc.feed(chunk);
@@ -205,22 +223,29 @@ export class TerminalSession {
    * 注意「安静」的判定要求 **开始 read 之后确实有新输出**，否则命令还没开始输出
    * 就会因为之前的 idle 而立刻返回。
    */
+  async observe(tailLines = 60): Promise<Snapshot> {
+    await this.screen.drain();
+    return this.snapshot(tailLines);
+  }
+
   async read(opts: ReadOptions = {}): Promise<Snapshot> {
+    return this.waitForOutput(opts, this.outputVersion);
+  }
+
+  private async waitForOutput(opts: ReadOptions, version: number): Promise<Snapshot> {
     const until = opts.until ?? 'quiet';
     const idleMs = opts.idleMs ?? 700;
     const maxWaitMs = opts.maxWaitMs ?? 30_000;
     const tailLines = opts.tailLines ?? 200;
     const deadline = Date.now() + maxWaitMs;
-    const startedAt = opts.since ?? Date.now();
-    const sawNewOutput = (): boolean => this.lastDataAt > startedAt;
+    const sawNewOutput = (): boolean =>
+      opts.since === undefined ? this.outputVersion > version : this.lastDataAt > opts.since;
 
     for (;;) {
       await this.screen.drain();
-      if (this.proc.isExited) break;
+      if (this.closed || opts.signal?.aborted) break;
 
-      const st = this.status();
-      const tail = this.screen.tail(60);
-      const text = tail.join('\n');
+      this.floor.tick();
       const quiet = sawNewOutput() && this.idleMs >= idleMs;
 
       let done = false;
@@ -229,13 +254,13 @@ export class TerminalSession {
           done = false;
           break;
         case 'prompt':
-          done = st.state === 'prompt' && quiet;
+          done = quiet && this.status().state === 'prompt';
           break;
         case 'quiet':
           done = quiet;
           break;
         default:
-          done = until.test(text) && quiet;
+          done = quiet && until.test(this.screen.tail(60).join('\n'));
           break;
       }
       if (done) break;
@@ -255,10 +280,40 @@ export class TerminalSession {
    * 人写入时会**自动抢占**控制权（T3）——「人动键盘」在语义上就等于接管。
    */
   write(src: Origin, text: string): void {
-    if (this.disposed) return;
-    if (src === 'human') this.floor.preempt('human-input');
+    this.authorizeInput(src, 'write');
+    if (src === 'human') {
+      this.floor.preempt('human-input');
+      this.noteHumanInput(text);
+    }
+    this.rawInputPending = true;
     this.proc.write(text);
-    this.emit('write', { src, text });
+    this.emit('write', src === 'human'
+      ? { src, bytes: Buffer.byteLength(text), interrupt: text.includes('\x03'), draft: this.draft }
+      : { src, text });
+  }
+
+  /** 原始输入也要拿到控制权。被拒时抛给调用方，不能把未发送的键报成成功。 */
+  private authorizeInput(src: Origin, operation: 'write' | 'keys' | 'interrupt'): void {
+    if (this.closed) throw new Error('终端已关闭');
+    if (src === 'human') {
+      // 人在确认期间按键或中断，也会使旧审批失效，无需永久占有控制权。
+      if (this.submitting && operation !== 'write') this.floor.release();
+      return;
+    }
+    const reason = this.submitting ? 'floor:submit-pending' : this.requestFloor(operation).reason;
+    if (reason) {
+      this.emit('guard', { action: 'block', src, operation, reason });
+      throw new Error(reason);
+    }
+  }
+
+  private requestFloor(operation: string): { leaseId?: string; reason?: string } {
+    if (this.draft && this.floor.owner !== 'human') return { reason: 'floor:human-draft' };
+    const grant = this.floor.request({ reason: operation, leaseMs: this.leaseMsOverride });
+    if (!grant.granted || !grant.lease) return { reason: `floor:${grant.reason ?? 'denied'}` };
+    // 同步事件监听器也可能在授权通知里抢占。
+    if (this.closed || this.floor.lease?.id !== grant.lease.id) return { reason: 'floor:lost-during-hook' };
+    return { leaseId: grant.lease.id };
   }
 
   /**
@@ -267,31 +322,43 @@ export class TerminalSession {
    *  2. 再过 `BeforeSubmit` 钩子（harness 的策略在这里插入），可 allow / block / rewrite；
    *  3. 人提交时自动抢占，且**不经过钩子**（人是最终权威）。
    */
-  async submit(src: Origin, text: string): Promise<SubmitResult> {
-    if (this.disposed) return { status: 'blocked', reason: 'disposed' };
+  submit(src: Origin, text: string): Promise<SubmitResult> {
+    return this.dispatch(src, text);
+  }
+
+  private async dispatch(src: Origin, text: string, beforeWrite?: () => void, signal?: AbortSignal): Promise<SubmitResult> {
+    if (this.closed) return { status: 'blocked', reason: 'disposed' };
 
     if (src === 'human') {
       this.floor.preempt('human-input');
+      beforeWrite?.();
       this.writeAndSubmit(src, text);
       return { status: 'submitted', text, edited: false };
     }
 
-    const granted = this.floor.request({
-      reason: 'submit',
-      ...(this.leaseMsOverride !== undefined ? { leaseMs: this.leaseMsOverride } : {}),
-    });
-    if (!granted.granted) {
-      const reason = `floor:${granted.reason ?? 'denied'}`;
+    // 同一会话只允许一个待裁决提交，避免续租共用 id 导致后发先写或互相释放。
+    if (this.submitting) {
+      const reason = 'floor:submit-pending';
       this.emit('guard', { action: 'block', reason, src, text });
       return { status: 'blocked', reason };
     }
-    // 钩子可能 await；期间人可能抢占/释放/租约过期。记录本次授权的 lease id，
-    // 返回后必须确认「仍是同一个租约」，仅看 owner==='agent' 不够（可能已被新租约接管）。
-    const leaseId = granted.lease?.id;
-    // 申请到了但最终没写：把租约交还，别让 agent 白占着终端
-    const releaseIfUnused = (): void => {
-      if (granted.lease) this.floor.release(granted.lease.id);
-    };
+    this.submitting = true;
+    try {
+      return await this.submitAgent(text, beforeWrite, signal);
+    } finally {
+      this.submitting = false;
+    }
+  }
+
+  private async submitAgent(text: string, beforeWrite?: () => void, signal?: AbortSignal): Promise<SubmitResult> {
+    const src = 'agent';
+    if (signal?.aborted) return { status: 'blocked', reason: 'cancelled' };
+    const { leaseId, reason } = this.requestFloor('submit');
+    if (reason) {
+      this.emit('guard', { action: 'block', reason, src, text });
+      return { status: 'blocked', reason };
+    }
+    const releaseIfUnused = (): void => { this.floor.release(leaseId); };
 
     let finalText = text;
     let edited = false;
@@ -323,16 +390,17 @@ export class TerminalSession {
     }
 
     // 异步钩子返回后，确认控制权仍在本次授权手里；否则绝不提交。
-    const stillOwns =
-      this.floor.owner === 'agent' &&
-      this.floor.lease !== null &&
-      this.floor.lease.id === leaseId;
-    if (!stillOwns) {
-      const reason = 'floor:lost-during-hook';
+    if (signal?.aborted) {
+      releaseIfUnused();
+      return { status: 'blocked', reason: 'cancelled' };
+    }
+    if (this.closed || this.floor.lease?.id !== leaseId) {
+      const reason = this.closed ? 'disposed' : 'floor:lost-during-hook';
       this.emit('guard', { action: 'block', reason, src, text: finalText });
       return { status: 'blocked', reason };
     }
 
+    beforeWrite?.();
     this.writeAndSubmit(src, finalText);
     return { status: 'submitted', text: finalText, edited };
   }
@@ -350,6 +418,8 @@ export class TerminalSession {
   /** 真正的写入 + 回车 + 状态事件（内部）。 */
   private writeAndSubmit(src: Origin, text: string): void {
     const prevState = this.state.peek().state;
+    this.rawInputPending = false;
+    this.draft = false;
     this.state.noteSubmit(text);
     this.proc.write(`${text}\r`);
     this.emit('submit', { src, text });
@@ -360,7 +430,9 @@ export class TerminalSession {
 
   /** 发送原始键序列，例如 '\x03'（Ctrl-C）、'\x1b[A'（上箭头）。 */
   keys(src: Origin, seq: string): void {
-    if (this.disposed) return;
+    this.authorizeInput(src, 'keys');
+    if (src === 'human') this.noteHumanInput(seq);
+    this.rawInputPending = true;
     this.proc.write(seq);
     const label = seq === '\x03' ? 'ctrl+c' : seq === '\x04' ? 'ctrl+d' : JSON.stringify(seq);
     this.emit('keys', { src, key: label });
@@ -393,7 +465,7 @@ export class TerminalSession {
   }
 
   interrupt(src: Origin): void {
-    if (this.disposed) return;
+    this.authorizeInput(src, 'interrupt');
     this.proc.interrupt();
     this.emit('interrupt', { src, signal: 'SIGINT' });
   }
@@ -427,33 +499,28 @@ export class TerminalSession {
   /**
    * 提交并读取结果。
    *
-   * 关键：`since` 在 submit **之前**取。否则极快的命令（`echo`）可能在 read 开始前
-   * 就输出完了，`sawNewOutput()` 永远为 false，于是白白等满 maxWaitMs。
+   * 在实际写入前取输出版本。钩子等待中的旧输出不算，同一毫秒内的新输出也不会漏。
    */
   async submitAndRead(
     src: Origin,
     text: string,
     opts: ReadOptions = {},
   ): Promise<{ submit: SubmitResult; snapshot: Snapshot }> {
-    const since = Date.now();
-    const submit = await this.submit(src, text);
+    let version = this.outputVersion;
+    const submit = await this.dispatch(src, text, () => { version = this.outputVersion; }, opts.signal);
     if (submit.status === 'blocked') {
       return { submit, snapshot: this.snapshot(opts.tailLines ?? 60) };
     }
-    return { submit, snapshot: await this.read({ until: 'quiet', ...opts, since }) };
+    return { submit, snapshot: await this.waitForOutput(opts, version) };
   }
 
   dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    void this.shutdown();
+    void this.disposeAsync();
   }
 
-  /** 异步版本：先让 shell 体面退出，再兜底 kill。管理器用它来保证顺序。 */
-  async disposeAsync(): Promise<void> {
-    if (this.disposed) return;
-    this.disposed = true;
-    await this.shutdown();
+  /** 所有关闭请求共享同一个完成信号，避免外层过早清理工作目录。 */
+  disposeAsync(): Promise<void> {
+    return this.closing ??= Promise.resolve().then(() => this.shutdown());
   }
 
   /**
@@ -469,7 +536,8 @@ export class TerminalSession {
       if (!this.proc.isExited) {
         const st = this.state.status(this.screen.tail(4), this.idleMs);
         // 只在 shell 空闲（prompt / 刚启动）时注入 `exit`：此时不会把字符误送进子进程
-        if (st.state === 'prompt' || st.state === 'starting') {
+        // 有未提交的草稿时，追加 exit 和回车可能把人的半行命令一起执行。
+        if (!this.rawInputPending && (st.state === 'prompt' || st.state === 'starting')) {
           this.proc.write('exit\r');
           const deadline = Date.now() + 2000;
           while (!this.proc.isExited && Date.now() < deadline) {
@@ -482,6 +550,11 @@ export class TerminalSession {
     }
     // 只在 shell 没能自己退出时才 kill（kill 会触发 node-pty 的 conpty 控制台枚举，
     // 在 Windows 上可能往 stderr 喷 AttachConsole failed）
-    if (!this.proc.isExited) this.proc.kill();
+    if (!this.proc.isExited) {
+      this.proc.kill();
+      // ConPTY 在 kill() 返回后才异步释放 cwd。不能让同步的临时目录清理阻塞退出事件。
+      const deadline = Date.now() + 2000;
+      while (!this.proc.isExited && Date.now() < deadline) await sleep(40);
+    }
   }
 }

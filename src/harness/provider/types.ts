@@ -25,6 +25,7 @@ export type ProviderEvent =
   | { type: 'stop'; reason: 'end_turn' | 'tool_use' | 'max_tokens' | 'other' };
 
 export interface ProviderRequest {
+  signal?: AbortSignal;
   system: string;
   messages: Message[];
   tools: ToolSpec[];

@@ -97,6 +97,7 @@ export class AnthropicProvider implements Provider {
 
     const res = await fetch(this.cfg.endpoint, {
       method: 'POST',
+      signal: req.signal,
       headers: {
         'content-type': 'application/json',
         'x-api-key': this.cfg.apiKey,
@@ -120,7 +121,7 @@ export class AnthropicProvider implements Provider {
       try {
         ev = JSON.parse(data);
       } catch {
-        continue;
+        throw new Error('模型返回的 SSE 数据无法解析，本轮已中止');
       }
 
       switch (ev.type) {
@@ -162,8 +163,11 @@ export class AnthropicProvider implements Provider {
               try {
                 input = JSON.parse(raw);
               } catch {
-                input = { __raw: raw };
+                throw new Error(`工具 ${acc.name} 的参数不是完整的 JSON，本轮已中止`);
               }
+            }
+            if (!input || typeof input !== 'object' || Array.isArray(input)) {
+              throw new Error(`工具 ${acc.name} 的参数必须是对象`);
             }
             yield { type: 'tool_use', id: acc.id, name: acc.name, input };
           }
@@ -193,6 +197,9 @@ export class AnthropicProvider implements Provider {
       }
     }
 
+    if ([...tools.values()].some(t => !t.closed) || stopReason.reason === 'tool_use' && tools.size === 0) {
+      throw new Error('模型返回的工具调用不完整，本轮已中止');
+    }
     yield stopReason;
   }
 }

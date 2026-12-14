@@ -336,6 +336,7 @@ export class McpClient {
   private readonly pending = new Map<number, Pending>();
   private buffer = '';
   private toolsCache: McpTool[] = [];
+  private listVersion = 0;
   private stderrRing: string[] = [];
   private readonly noise: string[] = [];
   private readonly exitHandlers = new Set<() => void>();
@@ -412,8 +413,15 @@ export class McpClient {
     }
 
     this.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
-    this.toolsCache = await this.listTools();
+    await this.refreshTools();
     return { ...(this.serverInfo !== undefined ? { serverInfo: this.serverInfo } : {}), ...(this.instructions !== undefined ? { instructions: this.instructions } : {}) };
+  }
+
+  private async refreshTools(): Promise<void> {
+    const version = ++this.listVersion;
+    const tools = await this.listTools();
+    // 连续通知可能乱序返回，旧响应不得覆盖最近一次工具声明。
+    if (this.connected && version === this.listVersion) this.toolsCache = tools;
   }
 
   async listTools(): Promise<McpTool[]> {
@@ -443,11 +451,11 @@ export class McpClient {
     return all;
   }
 
-  async callTool(name: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
+  async callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<{ text: string; isError: boolean }> {
     const res = await this.request<Record<string, unknown>>(
       'tools/call',
       { name, arguments: args },
-      this.cfg.timeoutMs ?? DEFAULT_CALL_TIMEOUT,
+      this.cfg.timeoutMs ?? DEFAULT_CALL_TIMEOUT, signal,
     );
     const isError = res['isError'] === true;
     const text = flattenContent(res['content']);
@@ -498,8 +506,17 @@ export class McpClient {
     stdin.write(`${JSON.stringify(msg)}\n`);
   }
 
-  private request<T>(method: string, params: unknown, timeoutMs: number): Promise<T> {
+  private request<T>(method: string, params: unknown, timeoutMs: number, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted();
     const id = this.nextId++;
+    const abort = (): void => {
+      const call = this.pending.get(id);
+      if (!call) return;
+      this.pending.delete(id);
+      clearTimeout(call.timer);
+      call.reject(new Error('人工介入，已停止等待。请求已发出，结果未知，请先核实。'));
+    };
+    signal?.addEventListener('abort', abort, { once: true });
     return new Promise<T>((resolvePromise, rejectPromise) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
@@ -519,7 +536,7 @@ export class McpClient {
         this.pending.delete(id);
         rejectPromise(e instanceof Error ? e : new Error(String(e)));
       }
-    });
+    }).finally(() => signal?.removeEventListener('abort', abort));
   }
 
   private onStdout(chunk: string): void {
@@ -576,13 +593,9 @@ export class McpClient {
 
     // 通知
     if (msg['method'] === 'notifications/tools/list_changed') {
-      void this.listTools()
-        .then((tools) => {
-          this.toolsCache = tools;
-        })
-        .catch(() => {
-          /* 保持旧缓存 */
-        });
+      void this.refreshTools().catch(() => {
+        /* 保持旧缓存 */
+      });
     }
   }
 
@@ -634,7 +647,6 @@ export interface McpManagerOptions {
 export class McpManager {
   private readonly clients = new Map<string, McpClient>();
   private readonly statuses = new Map<string, McpStatus>();
-  private cached: CapabilityTool[] = [];
   private readonly builtinNames = new Set(ALL_TOOLS.map((t) => t.name));
   private readonly warn: (m: string) => void;
 
@@ -645,7 +657,6 @@ export class McpManager {
   async init(): Promise<McpStatus[]> {
     const names = Object.keys(this.opts.servers).sort((a, b) => a.localeCompare(b));
     await Promise.all(names.map((name) => this.connectOne(name)));
-    this.rebuild();
     return this.status();
   }
 
@@ -661,7 +672,7 @@ export class McpManager {
 
   /** 当前可用的 MCP 工具（已按 `mcp__` 命名；不含权限包装，那是 registry 的事）。 */
   tools(): CapabilityTool[] {
-    return [...this.cached];
+    return this.collectTools();
   }
 
   stderrTail(name: string): string[] {
@@ -680,7 +691,7 @@ export class McpManager {
     const lines: string[] = [];
     for (const name of [...this.clients.keys()].sort((a, b) => a.localeCompare(b))) {
       const text = this.clients.get(name)?.instructions;
-      if (text === undefined || text === '') continue;
+      if (this.statuses.get(name)?.state !== 'connected' || !text) continue;
       lines.push(`- [mcp:${name}] ${text}`);
     }
     if (lines.length === 0) return '';
@@ -693,7 +704,6 @@ export class McpManager {
     this.clients.delete(name);
     this.statuses.delete(name);
     await this.connectOne(name);
-    this.rebuild();
     const st = this.statuses.get(name);
     if (!st) throw new Error(`没有配置 server：${name}`);
     return st;
@@ -702,7 +712,7 @@ export class McpManager {
   async close(): Promise<void> {
     await Promise.all([...this.clients.values()].map((c) => c.close().catch(() => {})));
     this.clients.clear();
-    this.rebuild();
+    this.statuses.clear();
   }
 
   // ───────── 内部 ─────────
@@ -726,8 +736,8 @@ export class McpManager {
     );
     this.clients.set(name, client);
     client.onExit(() => {
+      if (this.clients.get(name) !== client) return;
       this.statuses.set(name, { name, state: 'dead', error: 'MCP server 已退出（可 /mcp restart 重连）' });
-      this.rebuild();
     });
 
     try {
@@ -746,7 +756,8 @@ export class McpManager {
     }
   }
 
-  private rebuild(): void {
+  /** 只在 client 缓存声明；每次读取按当前连接和声明构建快照。 */
+  private collectTools(): CapabilityTool[] {
     const out: CapabilityTool[] = [];
     const seen = new Set<string>();
     for (const name of [...this.clients.keys()].sort((a, b) => a.localeCompare(b))) {
@@ -766,11 +777,11 @@ export class McpManager {
               : { type: 'object' },
           source: `mcp:${name}`,
           mcp: { server: name, tool: tool.name },
-          run: async (input, _ctx) => {
+          run: async (input, ctx) => {
             const args =
               input !== null && typeof input === 'object' ? (input as Record<string, unknown>) : {};
             try {
-              const res = await client.callTool(tool.name, args);
+              const res = await client.callTool(tool.name, args, ctx.signal);
               const capped = capResult(res.text, {
                 logDir: this.opts.logDir,
                 tag: `${name}-${tool.name.replace(/[^A-Za-z0-9_-]/g, '_')}`,
@@ -784,6 +795,6 @@ export class McpManager {
         });
       }
     }
-    this.cached = out;
+    return out;
   }
 }

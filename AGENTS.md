@@ -10,18 +10,13 @@
 **这是什么**：一个最小 Agent Harness（毕业设计）。它的 `bash` 工具不是「spawn 子进程」，而是
 **写入一个由人与 Agent 共同持有的 PTY 会话**——人可以实时看见、随时接管。
 
-**现在到哪**：终端层（events / floor / manager 就绪）与 Harness 层打通，端到端能跑。
-**M1 验收完成**：26 个端到端用例全过（见 `docs/testing/30`、`docs/testing/14`），10 个缺陷已修。
-**M2 验收完成**：14 个手工用例全过（见 `docs/testing/30`），产品缺陷 0。
-**M3 验收完成**：9 个手工用例全过（见 `docs/testing/30`），修 2 个集成缺陷（D1 压缩泄漏、D2 reset 删录像）；当时 256 单测。
-**M4（交付层）已完成 T18/T19/T20**：`npm run check` / `demo:check` / `metrics` / `eval`，**当前 280 单测 / 27 个测试文件**；
-**T21 attach 已砍**；**M4 验收完成（tag `m4-accepted`；D1 五剧本×3 跳过）**（交接见 `docs/handoff/29-m4-handoff.md`）。
+**当前进度**：共享终端、工具、记忆与评估已接通。交互式 REPL 支持任务中接管、旧计划失效和同一任务内恢复。历史验收见 [30](docs/testing/30-acceptance-history.md)，当前行为见 [08](docs/architecture/08-terminal-model.md)。
 
 **立刻验证环境（四条命令；更省事的一条 `npm run check` 见 §4，但不含真实模型；怎么读见 `docs/16`）**：
 
 ```bash
 npm run typecheck                 # 无输出 = 通过
-npm test                          # 280 个测试 / 27 文件，应全绿
+npm test                          # 测试规模见 docs/testing/16
 npm run term                      # 真实 PTY，应看到 detectedBy=osc
 npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调用与结果
 ```
@@ -59,6 +54,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 屏幕模型 | `src/terminal/screen.ts` | ✅ `@xterm/headless` + `drain()` 语义 |
 | OSC 解析 | `src/terminal/osc.ts` | ✅ 633 / 133 / 1337，含跨 chunk 切断 |
 | 状态机 | `src/terminal/state.ts` | ✅ 两级「是否在等输入」 |
+| 本轮重构 | `src/terminal` · `src/harness` · `src/cli` | ✅ 并发默认会话去重、关闭等待、Agent 原始输入仲裁、模型 setup 走策略、跨终端提案、MCP 动态刷新、按会话与终端归属指标 |
 | 会话门面 | `src/terminal/session.ts` | ✅ **T3 已接线**：submit 自动申请 floor、`BeforeSubmit` 钩子（allow/block/rewrite）、人写入自动抢占 |
 | 终端管理 | `src/terminal/manager.ts` | ✅ `TerminalManager`：create / list / get / kill / killAll、命名、default 懒创建、优雅关闭 |
 | Env 模型 | `src/terminal/env.ts` + `manager.ts` | ✅ **T13**：L0 快照（默认剔除名字像密钥的变量）← L1 `.harness/env.json` profile ← L2 显式覆盖；`setup` 重放；`env_fingerprint`；**cwd 默认继承默认终端** |
@@ -69,6 +65,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 事件流 | `src/terminal/events.ts` | ✅ `EventLog`：seq / JSONL / `since` / `watch` 合流 / `dirSink` 落盘 |
 | 控制权 | `src/terminal/floor.ts` | ✅ `FloorControl`：agent 租约 / 人可强占 / 自动过期 / 事件进流（已接线 T3） |
 | 策略/拦截 | `src/harness/policy.ts` / `guard.ts` | ✅ 四档模式（delegate/share/propose/observe）+ 21 条命令规则 + ask/block/rewrite |
+| 接管和恢复 | `src/harness/control.ts`、`intervention.ts` | 任务级信号失效，终端级事实回流，交还后重新决策 |
 | CLI | `src/cli/` | ✅ REPL：`/run /take /screen /term /mode /send /key /abort /skill /mcp /tools`、`Ctrl+T` 接管、提案预填 |
 | Skill | `src/harness/capability/skill.ts` | ✅ **T10**：扫描 `<workspace>/.harness/skills/`（`SKILL.md` 优先、单 `.md` 回退）→ 系统提示只列「名字+描述+路径」；正文/代码/资源由模型用 `read` / `bash` 自己用；`/skill` 可列可看 |
 | MCP | `src/harness/capability/mcp.ts` | ✅ **T11**：手写 stdio JSON-RPC client（initialize → tools/list → tools/call、分页、超时、崩溃摘除、大结果落盘）；工具名 `mcp__<server>__<tool>` 动态并入工具面；`/mcp` 可看状态 / 重连 / 看 stderr；fixture server 兼作演示与测试 |
@@ -79,11 +76,7 @@ npm run agent -- "看看项目结构"    # 真实模型，应看到 ▸ bash 调
 | 录制回放 | `src/harness/provider/recorder.ts` | ✅ **T17**：录 `ProviderEvent` 到 `.harness/records/<name>.jsonl`；`--replay` 不联网不需要 key，**工具仍真执行**（详解见 `docs/harness/23`） |
 | 交付层（M4） | `src/harness/metrics.ts` + `scripts/check-all.ts` / `demo-check.ts` / `metrics.ts` / `eval-run.ts` | ✅ **T18–T20**：`npm run check` 一键全检 / `demo:check` 5 marker（无模型）/ `metrics` 离线 CSV / `eval` 12 组走查；**T21 attach 已砍** |
 
-**最近验证**：`npm test` → 280 passed / 27 files；`npm run check` → ALL CHECKS PASSED；`npm run demo:check` → PASS 5/5；
-`npm run eval` → 12/12 组（`docs/handoff/29-m4-handoff.md §4`）；`npm run term` → `detectedBy=osc`；
-`M2 手工验收 14/14`、`M3 手工验收 9/9`（汇总见 `docs/testing/30`）；`--record` → `reset` → `--replay` → `--resume` 全链路实测通过。
-
----
+当前验证见 [16](docs/testing/16-verification.md)。
 
 ## 3. 环境与首次运行
 
@@ -111,7 +104,7 @@ cp .env.example .env     # 然后填入真实 key
 
 | 命令 | 用途 | 要模型吗 |
 |---|---|---|
-| `npm test` | 全部单测（280 个 / 27 文件，含 4 条密钥安全回归） | ❌ |
+| `npm test` | 全部单测（含 4 条密钥安全回归） | ❌ |
 | `npx tsc -p tsconfig.json --noEmit` | 类型检查（必须干净） | ❌ |
 | `npm run term` | 终端层 6 个场景演示 | ❌ |
 | `npm run term -- --no-si` | 同上，强制启发式，用于对比两条路径 | ❌ |
@@ -165,6 +158,8 @@ src/
 │   ├── provider/types.ts  Message / ProviderEvent / ToolSpec
 │   ├── provider/anthropic.ts
 │   ├── provider/recorder.ts  录制回放（M3/T17：RecordingProvider / ReplayProvider）
+│   ├── control.ts         单次任务的暂停与计划失效
+│   ├── intervention.ts    人工介入版本与恢复事实
 │   ├── loop.ts            AgentLoop + buildSystemPrompt
 │   ├── store.ts           会话记忆（M3/T14：SessionStore，工作区级 JSONL）
 │   ├── context.ts         上下文压缩（M3/T15：compactMessages / mergeTurnDelta）
@@ -237,7 +232,7 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 8 | Windows 上 `code` 是 `.cmd` | `execFileSync('code', …)` 会失败，必须走 shell（已用 `execSync`） |
 | 9 | shell integration 启动慢 ~1s | 定位脚本要 spawn 一次 `code`。已缓存结果；`HARNESS_SI=0` 可关 |
 | 10 | 终端是共享的、有状态的 | 测试/演示别在真实 cwd 里做破坏性操作；`bash` 的 cwd 跨调用保持，不要写 `cd x && y` |
-| 11 | **人 write 会自动抢占控制权** | 人敲一下键盘 `floor.owner` 就变 `human`，此后 agent 的 `submit` 被拦成 `blocked`，直到调用 `floor.handback()`；写测试时记得交还 |
+| 11 | **人 write 会自动抢占控制权** | 人敲一下键盘 `floor.owner` 就变 `human`，此后 agent 的 `submit` 被拦成 `blocked`，直到调用 `floor.handback()`；交还后未提交的人工草稿仍受保护 |
 | 12 | **别在项目根目录直接让 agent 跑** | `npm run dev` 会自动把工作区设成 `./sandbox`（不存在则创建）；要用别的目录就 `--dir=<dir>`。指向项目根（`--dir=.`）会打印警告——agent 可能改到自己的源码 |
 | 13 | **`edit` 与 CRLF** | Windows 上工作区文件常是 CRLF（`core.autocrlf=true`），而 `read` 拆行后模型看到的是 LF。`tests/tools.test.ts` 已覆盖「CRLF 文件 + LF old」；`edit` 内部会归一化行尾并保持原文件风格，别改回裸 `indexOf` |
 | 14 | **别在测试后 `git add -A`** | sandbox 里可能正躺着 agent 的改动：`a75d9ac` 就是这样把「已修好的 calc.js」提交了，导致 reset 后基线再没有 bug。提交前先看 `git status sandbox/`，只 add 自己要改的文件 |
@@ -245,7 +240,7 @@ probe/api-probe.mjs        零依赖 API 探针（连通性/流式/工具调用/
 | 16 | **`Ctrl+C` 不等于清行** | 本实现里 `Ctrl+C` = 向终端发 SIGINT（不清 readline 输入行）；清行用 `Ctrl+U`。提案模式下若用 Ctrl+C 再回车，会把预填的 `/run ...` 执行掉 |
 | 17 | **npm 11 不转发自定义 flag** | `npm run dev -- --mode=delegate` 里的 `--mode` 会被 npm 当成自己的配置，**不进 `process.argv`**（只写成 `npm_config_mode` 环境变量）。`src/index.ts` / `agent-demo.ts` 已读该环境变量兜底，所以文档里的写法仍可用；新增 flag 时别忘了加这条兜底 |
 | 18 | **`--workspace` 已删除** | 统一用 `--dir=<path>`；直接传 `--workspace` 会报错 |
-| 19 | **回放时工具有副作用** | `--replay` 只替换模型，`bash` 照常真执行——录像里的 `rm` 会真的删。**回放前先 `npm run sandbox:reset`**，否则模型台词对不上现场（`docs/harness/23 §7`） |
+| 19 | **回放时工具有副作用** | `--replay` 只替换模型，`bash` 照常真执行——录像里的 `rm` 会真的删。**回放前先 `npm run sandbox:reset`**，否则模型台词对不上现场（`docs/harness/23`） |
 | 20 | **`sandbox:reset` 不删记忆与录像** | `git clean` 带了 `-e sandbox/.harness/sessions -e sandbox/.harness/records`；想清空自己删对应目录。换 `--dir=` 换工作区 = 换一份记忆 |
 | 21 | **`cmd.exe` 没有 shell integration** | 自动降级到启发式（`detectedBy=heuristic`），功能不减、只慢；要稳定演 OSC 就统一用 `pwsh` |
 | 22 | **`npm run dev` 里 `Ctrl+C` 不退出** | 被 readline 拦截并转发给终端（停当前命令），REPL 存活；退出用 `/quit` 或 `Ctrl+D`。`Ctrl+C` 只在一次性模式（`npm run agent` / `npm run term`）才会结束进程 |
@@ -271,28 +266,9 @@ npm run agent -- "跑一个真实小任务"    # 改过 loop/tools 就要跑
 
 ---
 
-## 12. 已完成里程碑与下一步
+## 12. 项目进度
 
-**M1（教学主线，已冻结 tag `m1-accepted`）**：终端资源化 / 事件流 / 控制权 / 门面接线 / 策略拦截 / CLI / 集成验证
-（T0–T6 + T9 自动化）；26/26 用例、10 个缺陷（当时 164 单测），汇总见 `docs/testing/30`、细节见 `docs/testing/14`。
-
-**M2（能力扩展，已验收 tag `m2-accepted`）**：Skill（T10）/ MCP client（T11）/ 能力注册表（T12）/ env 模型（T13）；
-14/14 用例、产品缺陷 0（当时 237 单测），汇总见 `docs/testing/30`。
-
-**M3（工程收口，已验收 tag `m3-accepted`）**：会话记忆（T14）/ 确定性压缩（T15）/ `task` 子代理（T16）/
-录制回放（T17）；9/9 用例 + D1/D2 两个集成缺陷（当时 256 单测），汇总见 `docs/testing/30`。
-
-**M4（交付层，2026-11-03）**：T18 一键检查（`npm run check` + `demo:check`）、T19 离线指标（`npm run metrics`）、
-T20 12 组案例走查（`npm run eval`）；**T21 attach 已砍**；**T22 完成、tag `m4-accepted`（D1 五剧本×3 跳过）**。
-11 项记录表：8 通过 / 1 跳过 / 2 可选跳过 / 0 失败，见 `docs/testing/30`。
-
-**G2 v1 已实现（2026-11-28）**：human handback / keys / interrupt → per-terminal `version/notifiedVersion`；
-下一次 `runTurn` 的 user prompt 前缀中性通知，模型自己 `terminal read` 观察。**仍不支持 `runTurn` 中途接管/实时注入**
-（当前 CLI 限制）；完整“人动作语义注入”仍是未来工作（见 `docs/handoff/32`、`00 §4.3(b)`）。
-**当前优先：仓库改进**——P0 异步抢占竞态、`keys` 事件归因、`interrupt` 缺事件，见 `docs/handoff/32`；
-M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/handoff/10`。
-
----
+M1–M4 已验收，记录见 [30](docs/testing/30-acceptance-history.md)。M5 已有论文大纲。共享终端的接管与恢复见 [08](docs/architecture/08-terminal-model.md)。
 
 ## 13. 决策记录（**不要重新论证这些**）
 
@@ -311,44 +287,13 @@ M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/hand
 | 子代理形态 | `task` 默认不注册；独立 messages + 独立 PTY；不可递归；复用同一 Policy | 保持「5 个工具」的主线不被稀释；最小版单层串行 |
 | 回放范围 | 只替换**模型**，`bash`/MCP 仍真执行 | 断网可演的前提；不把终端与文件系统也「假掉」 |
 | T21 attach | **不做** | 成本高，且会破坏「一个 TTY 一个 stdin」的可验证性；第二视角用 `/screen` + `--events` + `--record` 覆盖，论文写「未来工作」 |
-| 工具管控 | **M4 不做工具级权限**：四档模式只管 `bash` 执行；「模型能看见哪些工具」是另一层面的开关，最初就定最小实现。若将来做，**在声明层过滤工具列表**（模型看不到 = 访问不到），**不在执行层拦** | 范围外的最小实现；设计与现状矩阵见 `docs/harness/28 §7` |
+| 工具管控 | **M4 不做工具级权限**：四档模式约束 Agent 提交（`bash` 与模型触发的 `setup`）；「模型能看见哪些工具」是另一层面的开关，最初就定最小实现。若将来做，**在声明层过滤工具列表**（模型看不到 = 访问不到），**不在执行层拦** | 范围外的最小实现；设计与现状矩阵见 `docs/harness/06` |
 
 ---
 
-## 14. 文档地图（谁拥有什么）
+## 14. 文档地图
 
-| 文档 | 拥有什么 | 什么时候读 |
-|---|---|---|
-| `README.md` | 快速开始、进度表、已知限制 | 第一次 |
-| `docs/INDEX.md` | **文档总览与设计一页纸**：结论、地图、漂移登记、变更史 | 读完 AGENTS 后立刻读 |
-| `docs/overview/00-thesis-architecture.md` | 选题论证、L0–L4 分级、四档模式、风险 | 写论文 / 答辩 |
-| `docs/overview/01-requirement-origin.md` | 需求溯源（来自一次 ChatGPT 讨论） | 写「研究动机」章 |
-| `docs/architecture/03-terminal-layering.md` | VS Code 五层拆解、复用清单、OSC 633 详解 | 动终端层之前**必读** |
-| `docs/usage/04-cli-ux-spec.md` | 命令表、模式、键位、输出块、CLI 验收 | 做 CLI 之前**必读** |
-| `docs/architecture/05-project-structure.md` | 两部分边界、接口契约、依赖规则、ARCH 测试 | 动目录/接口之前 |
-| `docs/harness/06-tool-surface.md` | 五个工具的设计与取舍（执行 vs 生命周期） | 想加工具之前 |
-| `docs/harness/07-api-and-stack.md` | API 选型、Provider 契约、三层归一 | 动 provider 之前 |
-| `docs/architecture/08-terminal-model.md` | **终端资源模型**：多终端、进程形态、显示与模态 | 动 terminal 层或 CLI 之前 |
-| `docs/architecture/09-terminal-primer.md` | 终端原理速查 + 提案自查 8 问 | 听到终端相关建议时先读 |
-| `docs/handoff/10-roadmap.md` | **当前路线图**：仓库改进 P0/P1 + M5 论文任务 | 决定先做什么 |
-| `docs/architecture/11-env-model.md` | **环境变量模型**：L0–L3、`setup` 重放、安全 | 动 env / 新建终端前 |
-| `docs/usage/12-usage.md` | **使用手册**：启动、四种模式、接管、命令、排错 | 自己用 / 演示 |
-| `docs/脚本参数速查.md` | **脚本与参数速查**：npm scripts、参数、默认值、覆盖范围 | 查命令 / 改脚本 |
-| `docs/testing/14-fixes-summary.md` | M1 10 个缺陷的「现象→根因→修复→回归」 | 答辩素材 / 交接 |
-| `docs/testing/16-verification.md` | 验证命令（一键 + 三条基础）、预期与排错 | 验收 / 改完代码 |
-| `docs/demo/17-runbook.md` | 演示手册：五剧本、5 marker、成功判据、常见意外 | 演示 / 答辩 |
-| `docs/handoff/18-pre-m1-context.md` | 2026-10-30 的设计原话与决策来源（历史还原） | 写「设计依据」时 |
-| `docs/harness/23-record-replay.md` | 录制回放：格式、代码、限制、30 秒讲法 | 改 recorder / 断网演示 |
-| `docs/eval-cases.md` | 12 组案例走查：方法、第一批结果、已知偏差 | 写评估 / 复跑 |
-| `docs/harness/28-tool-pipeline.md` | 工具供给全链路 + 工具级权限设计（未实现） | 答辩「工具怎么给」 |
-| `docs/handoff/29-m4-handoff.md` | M4 交接：交付、决策、质量数据、已知边界 | 接手 / 理解边界 |
-| `docs/testing/30-acceptance-history.md` | **M1–M4 验收总表**：用例数、缺陷、tag、M4 记录、两批 eval 数据 | 验收 / 答辩自查 |
-| `docs/31-codex-handoff.txt` | Codex 交接原文（2026-11-28，输入材料） | 追溯改进建议来源 |
-| `docs/handoff/32-repo-improvements.md` | **仓库改进清单**：P0 竞态/事件归因、P1 MCP/cwd、G2 设计 | 决定改什么 |
-| `docs/thesis-outline.md` | M5-T23 论文大纲：8 章 + 17 图 / 16 表 | 写论文 / 出 PPT |
-| `docs/conversation_export.txt` | 原始需求讨论（只读，勿改） | 需要背景时 |
-
----
+见 [索引](docs/INDEX.md)。改终端前读 03、08、09，改 CLI 前读 12，改接口读 05，改环境读 11，改 Provider 读 07。原始需求讨论只读。
 
 ## 15. 提交约定
 
@@ -356,18 +301,6 @@ M5 只完成 T23 大纲（`docs/thesis-outline.md`），T24–T26 见 `docs/hand
 - **一个 commit 一件事，提交后仓库必须能 build、测试必须绿。**
 - 不要提交：`dist/`、`.harness/`（日志）、`.env`、`node_modules/`。
 - 改动接口或架构决策时，同一个 commit 里同步文档（§14）。
-
----
-
-## 16. 如果你只有 10 分钟
-
-1. 跑 `npm test` 和 `npm run term`，确认环境没问题；
-2. 读 `docs/architecture/05-project-structure.md` §0–2（边界原则 + 接口契约）；
-3. 读 `docs/usage/04-cli-ux-spec.md` §3（命令表）和 §7（M1 验收）；
-4. **M4 已验收**（T18–T20 交付、T21 砍、T22 完成；tag `m4-accepted`；D1 跳过）；当前优先是仓库改进（P0 竞态/事件归因，见 `docs/handoff/32`），M5 只完成 T23 大纲（`docs/handoff/10`）。
-
-**最容易被破坏、也最值钱的两个东西**：`write/submit` 的分离，和 `terminal` 层不依赖 LLM。
-动任何代码前先想想会不会碰到它们。
 
 ---
 

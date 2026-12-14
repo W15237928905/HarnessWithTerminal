@@ -47,7 +47,7 @@ describe('submit 与控制权（T3）', () => {
 
   it('人交还控制权后 agent 可以继续提交', async () => {
     await withSession(async (s) => {
-      s.write('human', 'x');
+      s.write('human', 'echo HUMAN\r');
       expect(s.floor.owner).toBe('human');
       expect((await s.submit('agent', 'echo A')).status).toBe('blocked');
 

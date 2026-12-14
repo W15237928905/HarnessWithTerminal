@@ -1,29 +1,33 @@
 /**
  * REPL：把已有的机制、策略、终端资源接上键盘。
  *
- * 交互规格见 docs/04。这里的职责只有三件：
+ * 交互规格见 docs/usage/12。这里的职责只有三件：
  *   1. 读一行 → 是斜杠命令就执行，否则发给 agent；
  *   2. `Ctrl+T` / `/take` 进入接管（passthrough），`Ctrl+]` 退出并**交还控制权**；
  *   3. 把 agent 的流式输出、工具调用、控制权事件按「三类块」打印出来。
  */
 
 import { loadConfig, describeConfig } from '../config.js';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isHarnessRepo, resolveWorkspace } from './workspace.js';
+import { parseCommand, proposalLine } from './commands.js';
+import { RunControl } from '../harness/control.js';
+import { isTTY, listenDuringRun } from './raw.js';
 import { AnthropicProvider } from '../harness/provider/anthropic.js';
 import { buildSystemPrompt, runAgent } from '../harness/loop.js';
 import { ALL_TOOLS, resolveKeySequence } from '../harness/tools.js';
 import { SkillRegistry } from '../harness/capability/skill.js';
 import { McpManager, loadMcpConfig } from '../harness/capability/mcp.js';
 import { CapabilityRegistry } from '../harness/capability/registry.js';
-import { Policy, MODE_PROFILES, type Mode } from '../harness/policy.js';
+import { Policy, MODE_PROFILES, isMode, type Mode } from '../harness/policy.js';
 import { SessionStore, type SessionMeta } from '../harness/store.js';
 import { compactMessages, mergeTurnDelta } from '../harness/context.js';
 import { makeTaskTool } from '../harness/subagent.js';
 import { RecordingProvider, ReplayProvider } from '../harness/provider/recorder.js';
 import { TerminalManager } from '../terminal/manager.js';
 import type { TerminalSession } from '../terminal/session.js';
-import type { TermEvent } from '../terminal/index.js';
+import { InterventionTracker, type InterventionNotice } from '../harness/intervention.js';
 import type { Message, Provider } from '../harness/provider/types.js';
 import * as out from './print.js';
 import { C } from './print.js';
@@ -32,7 +36,7 @@ import { InputRouter } from './input-router.js';
 
 const HELP = [
   '命令：',
-  '  /run <命令>      在默认终端执行一条命令',
+  '  /run <命令>      在当前终端执行命令（/run@<id> 指定终端）',
   '  /take           进入接管（等价 Ctrl+T）；Ctrl+] 退出并交还控制权',
   '  /screen [n]     打印当前终端快照',
   '  /term [id]      列出终端 / 切换当前终端',
@@ -65,167 +69,6 @@ export interface ReplOptions {
 }
 
 type AskResult = { kind: 'line'; value: string } | { kind: 'takeover' } | { kind: 'eof' };
-
-/** @internal 测试用：待注入的「人工介入」通知；version 是本轮读取时的快照。 */
-export interface InterventionNotice {
-  terminalId: string;
-  version: number;
-  closed: boolean;
-}
-
-interface InterventionState {
-  version: number;
-  notifiedVersion: number;
-  closed: boolean;
-  notifiedClosed: boolean;
-}
-
-// 明确的 human handback reason。`setup`（配置重放）与 `cli-key`（keys 已单独计数）不在其中；
-// 未知 reason 也不计入，避免把程序化/agent 路径误判为人工介入。
-const HUMAN_HANDBACK_REASONS = new Set(['handback', 'cli-run', 'cli-send', 'passthrough-exit']);
-
-/**
- * @internal 仅用于测试与 CLI 内部；不是包级公共 API。
- * G2 v1：每个终端独立的「人工介入」版本记录。
- *
- * 只记录事实，不解释人类做了什么；不保存 session，不调用模型。
- * 事件来源由 `TerminalManager.watch()` 提供（终端事件流里的 `stream` 就是终端 id）。
- */
-export class InterventionTracker {
-  private readonly states = new Map<string, InterventionState>();
-  // 终端关闭后仍可能收到一条晚到的 handback（例如 /run exit：先 exit、后 handback）。
-  // 只记 id，不保留 Session；晚到事件据此生成“已关闭”通知。
-  private readonly closedIds = new Set<string>();
-
-  // 已经生成并确认过 closed 通知的终端：后续晚到/误操作事件不再重复制造 pending。
-  private readonly closedDoneIds = new Set<string>();
-
-  /** 吃一条终端/管理器事件；只认 human 的 handback / keys / interrupt。 */
-  record(e: TermEvent): void {
-    const p = (e.payload ?? {}) as Record<string, unknown>;
-
-    if (e.stream === '__manager__') {
-      if (e.type === 'session_closed' && typeof p['id'] === 'string') this.close(p['id']);
-      return;
-    }
-
-    if (e.type === 'floor') {
-      // 只按明确的 human handback reason 归属；agent 的释放走 `released`，不在这里。
-      const reason = typeof p['reason'] === 'string' ? p['reason'] : 'handback';
-      if (p['type'] === 'handback' && HUMAN_HANDBACK_REASONS.has(reason)) {
-        this.mark(e.stream);
-      }
-      return;
-    }
-
-    if (e.type === 'keys' && p['src'] === 'human') {
-      this.mark(e.stream);
-      return;
-    }
-
-    if (e.type === 'interrupt' && p['src'] === 'human') {
-      this.mark(e.stream);
-    }
-  }
-
-  /** 取当前所有未通知的终端快照；closed 表示终端已关闭。 */
-  pending(): InterventionNotice[] {
-    const out: InterventionNotice[] = [];
-    for (const [terminalId, s] of this.states) {
-      const versionPending = s.version > s.notifiedVersion;
-      const closePending = s.closed && !s.notifiedClosed;
-      if (!versionPending && !closePending) continue;
-      out.push({ terminalId, version: s.version, closed: s.closed });
-    }
-    return out.sort((a, b) => a.terminalId.localeCompare(b.terminalId));
-  }
-
-  /**
-   * 本轮通知成功持久化后调用。
-   * 只确认**本轮读取时的 version 快照**；期间新增的介入保留为 pending。
-   */
-  confirm(notices: InterventionNotice[]): void {
-    for (const n of notices) {
-      const s = this.states.get(n.terminalId);
-      if (!s) continue;
-      s.notifiedVersion = Math.max(s.notifiedVersion, n.version);
-      if (n.closed) s.notifiedClosed = true;
-      if (s.closed && s.notifiedClosed && s.version <= s.notifiedVersion) {
-        this.states.delete(n.terminalId);
-        this.closedDoneIds.add(n.terminalId);
-      }
-    }
-  }
-
-  private mark(terminalId: string): void {
-    if (this.closedDoneIds.has(terminalId)) return;
-    const closed = this.closedIds.has(terminalId);
-    const s = this.states.get(terminalId) ?? {
-      version: 0,
-      notifiedVersion: 0,
-      closed,
-      notifiedClosed: false,
-    };
-    if (closed) s.closed = true;
-    s.version += 1;
-    this.states.set(terminalId, s);
-  }
-
-  private close(terminalId: string): void {
-    this.closedIds.add(terminalId);
-    const s = this.states.get(terminalId);
-    if (!s) return;
-    const pending = s.version > s.notifiedVersion || (s.closed && !s.notifiedClosed);
-    if (!pending) {
-      this.states.delete(terminalId);
-      return;
-    }
-    s.closed = true;
-  }
-}
-
-/** @internal 测试用：中性通知；只说明发生过介入，不描述过程、不要求具体动作。 */
-export function formatInterventionPrompt(text: string, notices: InterventionNotice[]): string {
-  if (notices.length === 0) return text;
-  const blocks = notices.map((n) => {
-    const lines = [
-      '[Human Intervention]',
-      '',
-      `There has been human intervention on terminal ${n.terminalId}.`,
-      'The terminal state may have changed.',
-    ];
-    if (n.closed) lines.push('That terminal has been closed since then.');
-    return lines.join('\n');
-  });
-  return `${blocks.join('\n\n')}\n\n${text}`;
-}
-
-/** 读 package.json 判断当前目录是不是本项目的仓库根。 */
-function isHarnessRepo(dir: string): boolean {
-  try {
-    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string };
-    return pkg.name === 'harness-with-terminal';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * 决定 agent 的工作区。
- *
- * 安全默认：在项目根目录直接 `npm run dev` 时，**不让 agent 在源码里乱动**——
- * 自动落到 `./sandbox`；如果 sandbox 不存在就创建它。要指向别处就用 `--dir=<dir>`。
- */
-function resolveWorkspace(explicit?: string): string {
-  if (explicit) return resolve(explicit);
-  const cwd = process.cwd();
-  if (isHarnessRepo(cwd)) {
-    const sandbox = join(cwd, 'sandbox');
-    mkdirSync(sandbox, { recursive: true });
-    return sandbox;
-  }
-  return cwd;
-}
 
 export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   const workspace = resolveWorkspace(opts.workspace);
@@ -273,26 +116,36 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   // MCP：client 在这里连上（每个 server 一个子进程）；工具由 registry 统一组装（见下）。
   const mcpCfg = loadMcpConfig(workspace);
   for (const w of mcpCfg.warnings) out.warn(`mcp: ${w}`);
+  let control: RunControl | undefined;
+  let active: TerminalSession | undefined;
+  let stopListening: ((keepRaw?: boolean) => void) | undefined;
+  const warn = (message: string): void => {
+    if (!control?.paused) out.warn(message);
+  };
   const mcp = new McpManager({
     servers: mcpCfg.servers,
     workspace,
     logDir: join(workspace, '.harness', 'logs'),
-    onWarn: (m) => out.warn(`mcp: ${m}`),
+    onWarn: (m) => warn(`mcp: ${m}`),
   });
 
-  let pendingProposal: { text: string; reason: string } | undefined;
+  let pendingProposal: { text: string; terminalId: string } | undefined;
   const policy = new Policy({
     mode: opts.mode ?? 'share',
-    onPropose: (text, reason) => {
-      pendingProposal = { text, reason };
+    onPropose: (text, _reason, terminalId) => {
+      pendingProposal = { text, terminalId };
     },
     onGuardEvent: (e) => {
-      if (e.action === 'block') out.warn(`已拦截：${e.reason}`);
+      if (e.action === 'block') warn(`已拦截：${e.reason}`);
     },
     askHuman: async (r) => {
+      if (control?.paused) return 'block';
+      // Windows 上来回切换 raw 会丢掉审批接管后的输入，直接把 raw stdin 交给 readline。
+      stopKeys(true);
       out.warn(`需要你确认：${r.reason}\n    ${C.bold}${r.text}${C.reset}`);
       if (r.suggested) out.info(`  建议改成：${r.suggested}`);
       const ans = await askLine(`  [y] 放行 / [Enter] 拒绝 > `);
+      if (control && !control.paused) listen();
       return ans.kind === 'line' && /^y(es)?$/i.test(ans.value.trim()) ? 'allow' : 'block';
     },
   });
@@ -320,7 +173,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     skills,
     mcp,
     askHuman: (r) => policy.confirmTool({ tool: r.tool, reason: r.reason }),
-    onGuard: (info) => out.warn(`已拦截工具调用：${info.tool}（${info.reason}）`),
+    onGuard: (info) => warn(`已拦截工具调用：${info.tool}（${info.reason}）`),
   });
   const mcpStatuses = await registry.init();
 
@@ -333,8 +186,8 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     rows: hostRows(),
     cwd: workspace,
     onCreate: (s) => policy.attach(s),
-    onWarn: (m) => out.warn(m),
-    ...(opts.events ? { eventDir: join(workspace, '.harness', 'events') } : {}),
+    onWarn: warn,
+    ...(opts.events ? { eventDir: join(workspace, '.harness', 'events'), eventGroup: sessionId } : {}),
   });
 
   const onHostResize = (): void => {
@@ -342,9 +195,9 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   };
   process.stdout.on('resize', onHostResize);
 
-  // G2 v1：记录每个终端的人工介入；通知在 runTurn 开头注入，持久化成功后才确认消费。
+  // 每个终端单独记录介入，只有对话持久化后才确认消费。
   const interventions = new InterventionTracker();
-  terminals.watch((e) => interventions.record(e));
+  terminals.watch((e) => interventions.record(e, terminals.get(e.stream)));
 
   let current = await terminals.default();
   let history: Message[] = resumed?.messages ?? [];
@@ -362,16 +215,58 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   let prompt: Prompt | null = null;
   let takeoverRequested = false;
 
+  function stopKeys(keepRaw = false): void {
+    stopListening?.(keepRaw);
+    stopListening = undefined;
+  }
+
+  function listen(): void {
+    if (!isTTY() || stopListening) return;
+    closePrompt();
+    stopListening = listenDuringRun(() => void intervene(true), () => void intervene(false));
+  }
+
+  async function intervene(take: boolean): Promise<void> {
+    const run = control;
+    if (!run || run.paused) return;
+    const target = active && !active.closed ? active : current.closed ? terminals.peekDefault() : current;
+    if (!target || target.closed) return out.warn('没有可接管的终端');
+    if (take && !process.stdout.isTTY) return out.warn('接管需要交互式终端');
+
+    // 第一次 await 前废弃整批计划，撤销未决审批和提案。已有 PTY 进程仍由人控制。
+    run.pause();
+    pendingProposal = undefined;
+    stopKeys();
+    closePrompt();
+    try {
+      if (take) await takeOver(target);
+      else target.interrupt('human');
+    } catch (error) {
+      out.error(String(error));
+    } finally {
+      active = undefined;
+      out.info('人工介入，已取消旧计划中未执行的操作。');
+      run.resume();
+      listen();
+    }
+  }
+
   function ensurePrompt(): Prompt {
     if (!prompt || prompt.isClosed) {
       prompt = new Prompt('❯ ', {
         onKeypress: (_s, k) => {
           if (k.ctrl && k.name === 't') {
+            if (control) return void intervene(true);
             takeoverRequested = true;
             prompt?.close();
           }
         },
         onSigint: () => {
+          if (control) return void intervene(false);
+          if (current.closed) {
+            out.warn('当前终端已关闭');
+            return;
+          }
           current.interrupt('human');
           out.info('已向终端发送 SIGINT（Ctrl+C）');
         },
@@ -402,55 +297,74 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   }
 
   /** 人以自己身份操作完之后，把控制权还给 agent（human 的 floor 没有租约，不 handback 会永久占着）。 */
-  function handbackToAgent(reason: string): void {
-    if (current.floor.owner === 'human') {
-      current.floor.handback(reason);
+  function handbackToAgent(reason: string, session: TerminalSession = current): void {
+    if (session.floor.handback(reason)) {
       out.info('（控制权已交还 agent）');
     }
   }
 
-  async function takeOver(): Promise<void> {
-    closePrompt();
-    if (current.floor.owner !== 'human') current.floor.preempt('cli-takeover');
-    // 接管前同步尺寸：窗口可能在会话期间被拖动过。
-    // 注意 ConPTY 的 resize 会触发**整屏重绘**（ESC[H），所以：
-    //   1) 只在尺寸真的变化时才 resize（resizeAll 内部判断）；
-    //   2) 真变化了就先等重绘落地，再清屏+回放+横幅，避免横幅被重绘覆盖（缺陷 #9）。
-    if (terminals.resizeAll(hostCols(), hostRows())) {
-      await new Promise((r) => setTimeout(r, 120));
+  async function takeOver(target = current): Promise<void> {
+    if (!isTTY() || !process.stdout.isTTY) {
+      out.warn('接管需要交互式终端');
+      return;
     }
+    if (target.closed) {
+      out.warn('当前终端已关闭，请先用 /term 选择可用终端');
+      return;
+    }
+    closePrompt();
+    target.floor.preempt('cli-takeover');
+    try {
+      // ConPTY 变更尺寸会整屏重绘。等它落地后再回显，提示只占窗口标题。
+      if (terminals.resizeAll(hostCols(), hostRows())) {
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
+      const snap = await target.observe(60);
+      if (target.closed) return out.warn('当前终端已关闭');
+      process.stdout.write(`\x1b]0;已接管 ${target.id} · Ctrl+] 交还\x07`);
+      process.stdout.write('\x1b[2J\x1b[H' + snap.lines.join('\n'));
+      const { x, y } = snap.cursor;
+      process.stdout.write(`\x1b[${y + 1};${x + 1}H`);
 
-    // 清屏 + 回放当前屏幕，让人一眼看到「接管后从哪继续」。
-    // 代理信息放**窗口标题**，不占屏幕行：PTY 用绝对行号重绘，屏幕多出额外行就会错位（缺陷 #10）。
-    process.stdout.write(`\x1b]0;已接管 ${current.id} · Ctrl+] 交还\x07`);
-    process.stdout.write('\x1b[2J\x1b[H');
-    const snap = current.snapshot(60);
-    if (snap.lines.length > 0) process.stdout.write(snap.lines.join('\n'));
-    // 把宿主光标对齐到 PTY 认为的位置，后续绝对定位重绘才会落在正确的行
-    const cur = current.cursor();
-    process.stdout.write(`\x1b[${cur.y + 1};${cur.x + 1}H`);
-
-    await new Promise<void>((resolve) => {
-      exitResolve = resolve;
-      router.enter();
-    });
-    process.stdout.write('\x1b]0;HARNESS\x07');
+      await new Promise<void>((resolve) => {
+        exitResolve = resolve;
+        router.enter(target);
+      });
+    } finally {
+      exitResolve = undefined;
+      router.exit();
+      target.floor.handback('passthrough-exit');
+      process.stdout.write('\x1b]0;HARNESS\x07');
+    }
     out.hr();
-    out.event(`你把控制权交还了（${current.id}）`);
+    out.event(`你把控制权交还了（${target.id}）`);
+    if (target.humanDraft) out.warn('可能有未提交的内容，Agent 暂停向该终端输入。请接管检查，处理完输入行再交还。');
   }
 
   // ── 输出 ───────────────────────────────────────────────
 
   async function runTurn(text: string): Promise<void> {
+    control = new RunControl();
+    try {
+      listen();
+      await executeTurn(text, control);
+    } finally {
+      await control.ready();
+      stopKeys();
+      control = undefined;
+      active = undefined;
+    }
+  }
+
+  async function executeTurn(text: string, run: RunControl): Promise<void> {
     out.assistantStart();
     let started = false;
 
     // 压缩只作用于「喂给模型」的这一份；落盘（appendTurn）始终是全量历史（决策 D9）
     const forModel = compactMessages(history).messages;
-    // G2：在 runTurn 开头取 pending 快照；通知前缀进 prompt，随 user message 持久化。
-    const pending = interventions.pending();
-    const prompt = formatInterventionPrompt(text, pending);
+    const seen: InterventionNotice[] = [];
     const result = await runAgent({
+      control: run,
       provider,
       system: buildSystemPrompt({
         cwd: workspace,
@@ -459,10 +373,11 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         skillsText: skills.promptSection(),
         mcpText: mcp.instructionsText(),
       }),
-      prompt,
+      prompt: text,
+      recover: () => interventions.describe(terminals, seen),
       messages: forModel,
       tools: registry.list(),
-      ctx: { cwd: workspace, terminals, logDir: join(workspace, '.harness', 'logs') },
+      ctx: { cwd: workspace, terminals, logDir, onActive: s => { active = s; } },
       maxTurns: opts.maxTurns ?? 24,
       callbacks: {
         onText: (delta) => {
@@ -481,6 +396,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           out.toolCall(name, brief);
         },
         onToolResult: (name, res, input) => {
+          active = undefined;
           // 注意：模型可能在一轮里发出**多个** bash 调用，流式回调会把 onToolCall 全部先触发，
           // 再逐条触发 onToolResult。用「最近一次」的变量会把前一条命令显示错（缺陷 #4），
           // 所以这里直接用该次调用的 input 取命令。
@@ -506,10 +422,11 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
     });
 
     // D1 修复：把「本轮新增」拼回**全量**历史，避免压缩结果泄漏进落盘 / --resume
-    history = mergeTurnDelta(history, forModel, result.messages);
-    store.appendTurn(sessionId, history);
+    const next = mergeTurnDelta(history, forModel, result.messages);
+    store.appendTurn(sessionId, next);
+    history = next;
     // 只有 appendTurn 成功返回后才确认消费；失败时 pending 留到下一轮。
-    interventions.confirm(pending);
+    interventions.confirm(seen);
     process.stdout.write('\n');
     out.info(
       `turns=${result.turns} stop=${result.stopReason} tokens=${result.usage.inputTokens}/${result.usage.outputTokens}`,
@@ -519,8 +436,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
   // ── 命令 ───────────────────────────────────────────────
 
   async function handle(raw: string): Promise<boolean> {
-    const [cmd, ...rest] = raw.trim().split(/\s+/);
-    const arg = rest.join(' ');
+    const { cmd, arg, terminalId } = parseCommand(raw);
     switch (cmd) {
       case '/quit':
       case '/exit':
@@ -537,13 +453,16 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           out.info(`可选：${Object.keys(MODE_PROFILES).join(' / ')}`);
           return true;
         }
-        if (!(arg in MODE_PROFILES)) {
+        if (!isMode(arg)) {
           out.error(`未知模式：${arg}`);
           return true;
         }
-        policy.setMode(arg as Mode);
-        policy.attach(current);
-        out.event(`模式切换为 ${arg}（${MODE_PROFILES[arg as Mode].label}）`);
+        policy.setMode(arg);
+        for (const { id } of terminals.list()) {
+          const session = terminals.get(id);
+          if (session) policy.attach(session);
+        }
+        out.event(`模式切换为 ${arg}（${MODE_PROFILES[arg].label}）`);
         return true;
       }
       case '/term': {
@@ -629,7 +548,6 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           }
           try {
             const st = await mcp.restart(name);
-            registry.refresh();
             if (st.state === 'connected') out.event(`mcp ${name} 已重连，${st.tools} 个工具`);
             else out.warn(`mcp ${name} 仍不可用：${st.error}`);
           } catch (e) {
@@ -673,7 +591,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         const n = Number(arg) || 40;
         const snap = current.snapshot(n);
         out.info(`[${current.id}] state=${snap.state} exit=${snap.exitCode ?? '-'}`);
-        for (const l of snap.lines) console.log(`  ${l}`);
+        out.screenLines(snap.lines);
         return true;
       }
       case '/run': {
@@ -681,26 +599,27 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
           out.error('用法：/run <命令>');
           return true;
         }
-        if (current.status().state === 'exited') {
-          out.warn('当前终端已关闭；请用 /term 切回可用终端。');
+        const target = terminalId ? terminals.get(terminalId) : current;
+        if (!target || target.closed) {
+          out.warn(terminalId ? '目标终端已关闭或不存在，请用 /term 查看可用终端。' : '当前终端已关闭；请用 /term 切回可用终端。');
           return true;
         }
-        // 人主动敲的命令，走 human 提交（绕过策略），与 agent 的 bash 区分开
-        const { submit, snapshot } = await current.submitAndRead('human', arg, { maxWaitMs: 60_000 });
-        if (submit.status === 'blocked') {
-          out.warn(`未执行：${submit.reason}`);
-          return true;
+        try {
+          const { submit, snapshot } = await target.submitAndRead('human', arg, { maxWaitMs: 60_000 });
+          if (submit.status === 'blocked') {
+            out.warn(`未执行：${submit.reason}`);
+            return true;
+          }
+          out.commandBlock({
+            terminalId: target.id,
+            command: submit.text,
+            output: snapshot.lines.join('\n'),
+            exitCode: snapshot.exitCode,
+            state: snapshot.state,
+          });
+        } finally {
+          handbackToAgent('cli-run', target);
         }
-        out.commandBlock({
-          terminalId: current.id,
-          command: submit.text,
-          output: snapshot.lines.join('\n'),
-          ...(snapshot.exitCode !== undefined ? { exitCode: snapshot.exitCode } : {}),
-          ...(snapshot.state ? { state: snapshot.state } : {}),
-        });
-        // 人自己跑完后必须交还控制权：human 的 floor 没有租约、不会过期，
-        // 忘了 handback 会让 agent 之后每一步都被 floor:human-owns 拦住（缺陷 #5）。
-        handbackToAgent('cli-run');
         return true;
       }
       case '/send': {
@@ -761,12 +680,12 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
       const proposal = pendingProposal;
       pendingProposal = undefined;
       if (proposal) {
-        out.event(`agent 提议执行：${proposal.text}`);
+        out.event(`agent 提议在 ${proposal.terminalId} 执行：${proposal.text}`);
         out.info('  已填入输入行：回车 = 以你的身份执行；可以直接编辑；改成别的内容则作为对话发给 agent。');
       }
       const ans = await askLine(
         proposal ? `${C.cyan}❯ ${C.reset}` : '❯ ',
-        proposal ? `/run ${proposal.text}` : undefined,
+        proposal ? proposalLine(proposal.terminalId, current.id, proposal.text) : undefined,
       );
 
       if (ans.kind === 'eof') break;
@@ -778,13 +697,11 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
       const text = ans.value.trim();
       if (text === '') continue;
 
-      if (text.startsWith('/')) {
-        const keep = await handle(text);
-        if (!keep) break;
-        continue;
-      }
-
       try {
+        if (text.startsWith('/')) {
+          if (!(await handle(ans.value))) break;
+          continue;
+        }
         await runTurn(text);
       } catch (e) {
         out.error(`这一轮失败：${e instanceof Error ? e.message : String(e)}`);

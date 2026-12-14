@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { InterventionTracker, formatInterventionPrompt, type InterventionNotice } from '../../src/cli/repl.js';
-import type { TermEvent } from '../../src/terminal/events.js';
+import { InterventionTracker, formatInterventionPrompt, type InterventionNotice } from '../../src/harness/intervention.js';
+import type { TerminalManager, TerminalSession, TermEvent } from '../../src/terminal/index.js';
 
 let seq = 0;
 const ev = (stream: string, type: TermEvent['type'], payload?: unknown): TermEvent => ({
@@ -113,6 +113,37 @@ describe('InterventionTracker（G2 v1）', () => {
     expect(t.pending()).toEqual([{ terminalId: 's1', version: 1, closed: true }]);
     t.confirm(t.pending());
     expect(t.pending()).toEqual([]);
+  });
+});
+
+describe('交还后的事实', () => {
+  it('只描述观测到的变化，区分原命令结束和新命令启动，不复述输入、不重复注入', async () => {
+    const tracker = new InterventionTracker();
+    const events = [
+      ev('s1', 'write', { src: 'human', text: 'private', interrupt: true }),
+      ev('s1', 'osc', { kind: 'command_end', exitCode: 1 }),
+    ];
+    const session = {
+      events: { since: () => events },
+      snapshot: () => ({ cwd: '/old', hash: 'old' }),
+      observe: async () => ({ cwd: '/new', hash: 'new', text: 'private', state: 'prompt', exitCode: 1, detectedBy: 'osc' }),
+      humanDraft: false,
+    } as unknown as TerminalSession;
+    const manager = { get: () => session } as unknown as TerminalManager;
+    tracker.record(preempt('s1'), session);
+    tracker.record(handback('s1', 'passthrough-exit'));
+    const seen: InterventionNotice[] = [];
+    const summary = await tracker.describe(manager, seen);
+    expect(summary).not.toContain('private');
+    expect(JSON.parse(seen[0]!.facts!)).toMatchObject({
+      human_input: true, interrupt_sent: true, command_starts: 0, command_ends: 1,
+      previous_cwd: '/old', cwd: '/new', screen_changed: true, last_exit_code: 1, human_draft: false,
+    });
+    expect(await tracker.describe(manager, seen)).toBe('');
+    tracker.record(handback('s1'));
+    expect(await tracker.describe(manager, seen)).toContain('[Human Intervention]');
+    tracker.confirm(seen);
+    expect(tracker.pending()).toEqual([]);
   });
 });
 

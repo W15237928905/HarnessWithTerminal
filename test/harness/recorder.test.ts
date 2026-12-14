@@ -43,9 +43,9 @@ function fake(turns: ProviderEvent[][]): Provider {
   };
 }
 
-async function collect(p: Provider): Promise<ProviderEvent[]> {
+async function collect(p: Provider, request = req()): Promise<ProviderEvent[]> {
   const out: ProviderEvent[] = [];
-  for await (const ev of p.stream(req())) out.push(ev);
+  for await (const ev of p.stream(request)) out.push(ev);
   return out;
 }
 
@@ -65,6 +65,19 @@ describe('录制（RecordingProvider）', () => {
 });
 
 describe('回放（ReplayProvider）', () => {
+  it('发生接管的录像不能重新执行被取消的计划，普通旧录像不受影响', async () => {
+    const file = join(tmpDir(), 'run.jsonl');
+    const recorder = new RecordingProvider(fake([TURN1, TURN2]), file);
+    const plan = new AbortController();
+    const opts = { ...req(), signal: plan.signal };
+    await collect(recorder, opts);
+    const replay = new ReplayProvider(file);
+    expect(await collect(replay, opts)).toEqual(TURN1);
+    plan.abort();
+    expect(() => new ReplayProvider(file)).toThrow('接管');
+    await expect(collect(replay)).rejects.toThrow('接管');
+  });
+
   it('按轮吐回录制的事件；放完后给干净的 stop', async () => {
     const file = join(tmpDir(), 'rec.jsonl');
     const recorder = new RecordingProvider(fake([TURN1, TURN2]), file);

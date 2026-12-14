@@ -12,8 +12,7 @@
 import type { Provider } from './provider/types.js';
 import { buildSystemPrompt, runAgent } from './loop.js';
 import { ALL_TOOLS, type ToolDef } from './tools.js';
-import { TerminalManager } from '../terminal/manager.js';
-import type { TerminalSession } from '../terminal/session.js';
+import { TerminalManager, type TerminalSession } from '../terminal/index.js';
 
 /** 子代理能用的工具（不含 terminal：它交给自己的 TerminalManager 管；也不含 task：不可递归） */
 export const SUBAGENT_TOOL_NAMES = ['read', 'write', 'edit', 'bash'] as const;
@@ -48,7 +47,7 @@ export function makeTaskTool(deps: TaskToolDeps): ToolDef {
       },
       required: ['prompt'],
     },
-    async run(input) {
+    async run(input, ctx) {
       const prompt = String(input['prompt'] ?? '').trim();
       if (prompt === '') return { text: 'task 需要 prompt', isError: true };
       const description = typeof input['description'] === 'string' ? input['description'] : '';
@@ -71,10 +70,11 @@ export function makeTaskTool(deps: TaskToolDeps): ToolDef {
             })}\n\n## 你现在是子代理\n` +
             '你被主代理派来做一件独立的事，只回最终结论（控制在几行内），不要把过程贴回来。',
           prompt,
-          ctx: { cwd: deps.workspace, terminals: subTerminals, logDir: deps.logDir },
+          ctx: { signal: ctx.signal, cwd: deps.workspace, terminals: subTerminals, logDir: deps.logDir },
           tools: SUB_TOOLS,
           maxTurns: deps.maxTurns ?? 12,
         });
+        if (ctx.signal?.aborted) return { text: '子任务已中止，已执行的操作可能生效，请核对。', isError: true };
         const summary = result.finalText.trim();
         return {
           text: summary === '' ? '子代理没有给出文本结论' : `子代理结果${description !== '' ? `（${description}）` : ''}：\n${summary}`,

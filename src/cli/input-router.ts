@@ -1,18 +1,8 @@
 /**
- * InputRouter：**唯一允许读 `process.stdin` 的地方**（除了 readline 自己）。
- *
- * 两种模式互斥：
- *   chat        → readline 读整行
- *   passthrough → 每个字节直接转发给 PTY（人接管），并把 PTY 输出原样写到屏幕
- *
- * 切换语义（docs/04 §3.1）：
- *   进入：人开始操作 → 底层 `session.write('human')` 会自动 preempt
- *   退出：**必须 handback**，否则 agent 会一直被 blocked
- *
- * ⚠️ 输出方向同样重要：raw mode 下宿主终端不再本地回显，必须由我们把 PTY 的
- * 原始字节写回 stdout，否则「看得见却像没反应」——这正是第一次实测暴露的问题。
+ * 仅在接管期间独占键盘并双向透传。退出或 shell 关闭后解除监听、恢复输入并交还控制权。
  */
 
+import { StringDecoder } from 'node:string_decoder';
 import type { TerminalSession } from '../terminal/index.js';
 import { enterRaw, exitRaw, splitOnDetach, type RawState } from './raw.js';
 
@@ -29,6 +19,8 @@ export class InputRouter {
   private raw?: RawState;
   private handler?: (chunk: Buffer) => void;
   private offOutput?: () => void;
+  private offExit?: () => void;
+  private active?: TerminalSession;
   private forwarded = 0;
 
   constructor(private readonly deps: RouterDeps) {}
@@ -42,12 +34,17 @@ export class InputRouter {
   }
 
   /** 进入接管：raw mode + stdin 直写 PTY + PTY 输出直写屏幕。 */
-  enter(): void {
+  enter(session = this.deps.getSession()): void {
     if (this.mode === 'passthrough') return;
-    this.mode = 'passthrough';
+    if (session.closed) return this.deps.onExit();
     this.raw = enterRaw();
-
-    const session = this.deps.getSession();
+    this.mode = 'passthrough';
+    this.active = session;
+    this.offExit = session.on(e => {
+      if (e.type === 'exit') this.exit();
+    });
+    session.floor.preempt('cli-takeover');
+    const decoder = new StringDecoder('utf8');
 
     // 输出方向：PTY 的原始字节直接交给宿主终端渲染（颜色 / 光标 / vim 都是真的）
     this.offOutput = session.onData((chunk: string) => {
@@ -55,13 +52,15 @@ export class InputRouter {
     });
 
     this.handler = (chunk: Buffer): void => {
-      const text = chunk.toString('utf8');
+      if (session.closed) return this.exit();
+      const text = typeof chunk === 'string' ? chunk : decoder.write(chunk);
       const { body, detached } = splitOnDetach(text);
       if (body !== '') {
         // 人写入 → session.write 内部会自动 preempt 控制权
         session.write('human', body);
-        this.forwarded += body.length;
-        this.deps.onData?.({ forwarded: body.length });
+        const bytes = Buffer.byteLength(body);
+        this.forwarded += bytes;
+        this.deps.onData?.({ forwarded: bytes });
       }
       if (detached) this.exit();
     };
@@ -86,7 +85,10 @@ export class InputRouter {
     }
     process.stdout.write('\n');
     // 关键：不 handback 的话 agent 永远拿不回控制权
-    this.deps.getSession().floor.handback('passthrough-exit');
+    this.offExit?.();
+    this.offExit = undefined;
+    this.active?.floor.handback('passthrough-exit');
+    this.active = undefined;
     this.deps.onExit();
   }
 }

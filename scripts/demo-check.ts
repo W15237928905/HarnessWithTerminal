@@ -51,10 +51,9 @@ async function main(): Promise<void> {
       const mgr = new TerminalManager({ cols: 100, rows: 30, cwd: tmp });
       managers.push(mgr);
       const s = await mgr.default();
-      const r = await s.submit('agent', 'echo demo-check-ok');
+      const { submit: r, snapshot: snap } = await s.run('echo demo-check-ok', { idleMs: 500, maxWaitMs: 15_000 });
       if (r.status !== 'submitted') throw new Error(`submit=${r.status}`);
-      const snap = await s.read({ until: 'quiet', idleMs: 500, maxWaitMs: 15_000 });
-      if (!snap.text.includes('demo-check-ok')) throw new Error('屏幕里没看到 echo 输出');
+      if (!snap.lines.some(line => line.trim() === 'demo-check-ok')) throw new Error('屏幕里没看到 echo 输出');
       if (s.status().exitCode !== 0) throw new Error(`exitCode=${String(s.status().exitCode)}`);
       return `detectedBy=${s.status().detectedBy} exit=0`;
     });
@@ -63,15 +62,19 @@ async function main(): Promise<void> {
       const mgr = new TerminalManager({ cols: 100, rows: 30, cwd: tmp });
       managers.push(mgr);
       const s = await mgr.default();
-      s.write('human', 'x');
+      // 人提交空行，交还时没有残留草稿。
+      s.write('human', '\r');
       const blocked = await s.submit('agent', 'echo should-be-blocked');
       const owner = s.floor.owner;
       s.floor.handback('demo-check');
-      const after = await s.submit('agent', 'echo after-handback');
+      const { submit: after, snapshot } = await s.run('echo after-handback', { maxWaitMs: 15_000 });
       if (blocked.status !== 'blocked') throw new Error(`blocked=${blocked.status}`);
       if (owner !== 'human') throw new Error(`owner=${owner}`);
       if (after.status !== 'submitted') throw new Error(`after=${after.status}`);
-      return 'preempted→blocked→handback→submitted';
+      if (snapshot.exitCode !== 0 || !snapshot.lines.some(line => line.trim() === 'after-handback')) {
+        throw new Error('交还后未看到预期的执行结果');
+      }
+      return 'preempted→blocked→handback→submitted→exit=0';
     });
 
     await check('memory: SessionStore 写入后能按 latest 恢复完整 messages', () => {

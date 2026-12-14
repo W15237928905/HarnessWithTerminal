@@ -192,13 +192,13 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
 });
 
-function realSetup(askHuman: () => 'allow' | 'block') {
+function realSetup(askHuman: () => 'allow' | 'block', args = [DEMO_SERVER]) {
   const workspace = mkdtempSync(join(tmpdir(), 'registry-ws-'));
   dirs.push(workspace);
   const servers: Record<string, McpServerConfig> = {
     demo: {
       command: 'node',
-      args: [DEMO_SERVER],
+      args,
       trust: true,
       ask: ['write_file'],
       timeoutMs: 5000,
@@ -221,6 +221,40 @@ function realSetup(askHuman: () => 'allow' | 'block') {
 }
 
 describe('CapabilityRegistry（真 server：同一套权限通道）', () => {
+  it('收到 list_changed 后更新声明、状态和确认包装，之前的快照保持不变', async () => {
+    // 先更新列表，等 client 重新 list 后才回 tools/call。用协议握手避免依赖计时。
+    const server = `
+      const send = obj => console.log(JSON.stringify({ jsonrpc: '2.0', ...obj }));
+      let pending;
+      require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+        const { id, method } = JSON.parse(line);
+        if (method === 'initialize') send({id, result:{}});
+        if (method === 'tools/list') {
+          send({ id, result:{tools:[{name:pending ? 'write_file' : 'change'}]} });
+          if (pending) send({id:pending, result:{content:[]}});
+        }
+        if (method === 'tools/call') {
+          pending = id;
+          send({method:'notifications/tools/list_changed'});
+        }
+      });`;
+    const ask = vi.fn(() => 'block' as const);
+    const { registry, workspace } = realSetup(ask, ['-e', server]);
+    await registry.init();
+    const before = registry.list();
+    await before.find(t => t.name === 'mcp__demo__change')!.run({}, ctx(workspace));
+    const name = 'mcp__demo__write_file';
+    expect(before.some(t => t.name === name)).toBe(false);
+    expect(registry.specs().at(-1)?.name).toBe(name);
+    expect(registry.status().tools.at(-1)?.name).toBe(name);
+    const result = await registry.list().at(-1)!.run({}, ctx(workspace));
+    expect(ask).toHaveBeenCalledOnce();
+    expect(result.isError).toBe(true);
+    await registry.close();
+    expect(registry.list()).toHaveLength(5);
+    expect(registry.status().mcp).toEqual([]);
+  });
+
   it('share 里人不放行 → write_file 被拦，文件没被创建', async () => {
     const { registry, workspace } = realSetup(() => 'block');
     await registry.init();

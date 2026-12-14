@@ -11,7 +11,7 @@
 
 ```powershell
 cd E:\HarnessWithTerminal
-npm run check                # typecheck + 280 单测 + term-demo + demo:check；全绿才继续
+npm run check                # typecheck + 自动测试 + term-demo + demo:check；全绿才继续
 npm run demo:check           # 期望 PASS 5/5（无模型，~10s；5 个 marker 见 §0.1）
 ```
 
@@ -62,25 +62,16 @@ npm run dev
 | `▸ edit` 一次成功 | 工具链完整（read → edit → 复跑） |
 | 最后 `└─ exit 0`、`pass 3` | 它自己闭环验证，不是嘴上说修好了 |
 
-### 剧本 B：人接管终端（3 分钟，核心卖点）
+### 剧本 B · 任务中的接管与恢复
 
-```powershell
-npm run dev
-```
+使用带真实模型的交互式 PowerShell 7。启动 `npm run dev -- --events`。
 
-1. 输入：`用 bash 跑 node app/slow.js`（长驻进程占住终端）；
-2. 等它返回 `state=running`；
-3. 按 **`Ctrl+T`** → 窗口标题变成 `已接管 s_xxx · Ctrl+] 交还`，屏幕回放当前终端内容；
-4. 按 **`Ctrl+C`** → tick 停止、提示符回来；
-5. 按 **`Ctrl+]`** → 标题恢复，回到 `❯`；
-6. 说：`继续，跑一下 echo after-handback` → 正常执行。
+1. 输入「只调用一次 bash 执行 Read-Host CHECKPOINT，等我在终端亲自输入答案，再报告答案。不要替我输入，不要重复执行，可以用 terminal read 核实。」
+2. 出现工具调用后立即按 Ctrl+T，确认窗口标题和屏幕中的 CHECKPOINT。
+3. 在终端输入临时测试词并回车。等提示符回来后按 Ctrl+]。
+4. 观察 Agent 是否直接核实并答对。无需再发聊天消息。检查事件中的一次提交、抢占、人工输入、交还，以及会话中新出现的 `[Human Intervention]`。
 
-要讲的三点：
-
-- **同一个 shell**：你 `cd` 过的地方它就在那儿（可加演示：接管里 `cd app`，交还后让它 `pwd`）；
-- **控制权是系统性质**：退出后它自动拿回租约，不需要重启；
-- **事件可查**：加 `--events` 启动，事后看 `<workspace>/.harness/events/*.jsonl` 里的
-  `floor:preempted` → `write:src=human` → `floor:handback`。
+测试词每次换一个，不用密码。若任务在接管前已经结束，测到的是空闲交接，需要重做。自动化覆盖与局限见[验证](../testing/16-verification.md)。
 
 ### 剧本 C：四种协作模式（2 分钟）
 
@@ -187,77 +178,5 @@ npm run dev -- --subagents
 
 ---
 
-## 2. 其他可跑的命令
 
-> 命令与产物的完整说明在 [`handoff/29 §2`](../handoff/29-m4-handoff.md)；这里只列演示会用到的。
-
-| 命令 | 用途 |
-|---|---|
-| `npm run check` / `npm run demo:check` | 演示前自检（全检 / 5 marker 无模型）；marker 清单见 §0.1 |
-| `npm run term` | 终端层 6 场景演示（无模型，最稳的兜底演示） |
-| `npm run agent -- "<任务>"` | 一次性任务（不进 REPL，适合"跑完就看结果"） |
-| `npm run agent -- --dir=<dir> "<任务>"` | 一次性任务，但在**别的目录**里干活（工作区外的目录也支持） |
-| `npm run dev -- --events` | 交互 REPL + 事件流落盘 |
-| `npm run dev -- --dir=<dir>` | 换工作区（默认 `./sandbox`，缺失自动创建） |
-| `npm run dev -- --resume` | 续上次对话（同工作区；记忆在 `.harness/sessions/`） |
-| `npm run dev -- --record=demo` / `--replay=demo` | 录制 / 回放（回放不联网，工具仍真执行） |
-| `npm run dev -- --subagents` | 打开 `task` 工具（sandbox 里 `/tools` 变 12 = 5 内置 + 6 MCP + task） |
-
-> `sandbox:reset` **保留** `.harness/sessions/` 与 `.harness/records/`，所以「录 → reset → 回放」的标准流程可用；想清空记忆/录像自己删对应目录。
-
----
-
-## 3. 演示成功判据（看一眼就知道）
-
-| 级别 | 判据 |
-|---|---|
-| 自检 | `npm run check` 全绿；`npm run demo:check` 期望 `PASS 5/5`（marker 见 §0.1） |
-| 启动 | 首屏出现 `工作区：...\sandbox`、`mode=share(共享)`、`❯` |
-| 干活 | 命令块有 `$ 命令`、输出、`└─ exit N`（不是它自己说的） |
-| 接管 | `Ctrl+T` 后标题变化、可直接敲命令、`Ctrl+]` 恢复 |
-| 策略 | 危险命令在 share 弹确认、delegate 直接拦、propose 预填 |
-| M2·skill | `/skill` 三个技能；说「按 run-tests 跑测试」轨迹里出现 `read …/SKILL.md` |
-| M2·权限 | `write_file` 弹 `mcp:ask(demo/write_file)` → `y` → 文件落地；`delegate` 下不弹确认、直接拦 |
-| M2·env | create 返回值有 `env_fingerprint=<8 hex>`；`profile=demo` 时屏幕有 `env-profile-ready` 且打印 `demo` |
-| M3·记忆 | `--resume` 首屏出现「已恢复 N 轮」且 id 与上次一致；问上一轮的事能答上 |
-| M3·回放 | 首屏「回放：…（模型不联网，工具仍真执行）」；断网可跑；命令块真的重跑 |
-| 收尾 | `/quit` 打印 `已退出。`，PowerShell 无乱码/光标错位 |
-
----
-
-## 4. 演示中常见意外
-
-| 现象 | 处置 |
-|---|---|
-| 首屏 `detectedBy=heuristic` | 没走 shell integration（`cmd.exe` 或 `HARNESS_SI=0`）；功能仍可用，讲的时候说明「降级路径」 |
-| `AttachConsole failed` 堆栈 | node-pty 子进程噪音，不是失败，继续 |
-| 模型只说话不调工具 | 重发同一条；模型偶发 |
-| `Ctrl+T` 没反应 | 确认在 `❯` 提示符处（agent 正在跑时不生效）、在 Windows Terminal 里 |
-| 接管里退格/输入错乱 | 已修（`#8/#10`）；确认跑的是最新版本并重启过 |
-| 网络瞬断 `fetch failed` | REPL 会打「这一轮失败」但继续可用，重试即可 |
-| `/mcp` 显示 `failed · MCP 超时` | 先 `/mcp stderr demo` 看子进程日志；再 `npm run sandbox:reset` 重启；仍不行看 `node` 是否在 PATH |
-| 模型自己把 `slow.js` 停掉（接管演示前） | 它看到长驻进程会帮你清理；重发时明确说「**不要动它**，我要亲自接管」 |
-| `/term` 看不到 `via=osc` | `/term` 不打印 `detectedBy`；看 `terminal list`（工具）或 `npm run term` |
-| `terminal create` 返回值里没有屏幕内容 | setup 的输出在终端屏幕上，用 `/screen` 或 `terminal read` 看，不在返回值里 |
-| 模型说「delegate 下确认没人响应」 | 措辞不准而已：delegate 语义是**不询问人**，直接拦；行为是对的 |
-
----
-
-## 5. 一页速查卡
-
-```
-准备   npm run check（全绿）→ npm run sandbox:reset
-启动   npm run dev [--mode=…] [--dir=] [--events] [--resume|--record=|--replay=|--subagents]
-说话   直接输入中文任务
-接管   Ctrl+T 进入（标题变化）→ 操作 → Ctrl+] 交还
-清行   Ctrl+U（Ctrl+C 是给终端发 SIGINT）
-模式   /mode propose|share|delegate|observe
-终端   /term（▶ = 当前、* = 默认）、/screen、/run <cmd>
-技能   /skill（列目录）、/skill <name>（看正文）
-MCP    /mcp（状态）、/mcp restart demo、/mcp stderr demo
-工具面 /tools（内置 + MCP 来源，技能不占名额）
-记忆   npm run dev -- --resume（续上次对话；记忆在 .harness/sessions/）
-录制   npm run dev -- --record=demo（录完再 --replay=demo；断网可演）
-子代理 npm run dev -- --subagents（task 工具进工具面）
-收尾   /quit
-```
+更多命令见[参数速查](../脚本参数速查.md)。

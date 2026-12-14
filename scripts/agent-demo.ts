@@ -7,8 +7,8 @@
  * 并且可以自己 `terminal create` 开隔离终端跑长任务。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { resolveWorkspace } from '../src/cli/workspace.js';
 
 import { loadConfig, describeConfig } from '../src/config.js';
 import { AnthropicProvider } from '../src/harness/provider/anthropic.js';
@@ -38,20 +38,7 @@ const argOf = (name: string): string | undefined => {
 const WANT_EVENTS = ARGV.includes('--events') || process.env['npm_config_events'] === 'true';
 const EVENT_DIR = '.harness/events';
 
-/** `--dir=<path>` 显式指定工作区；否则按老规则推导。 */
-const WORKSPACE = (() => {
-  const explicit = argOf('dir');
-  if (explicit !== undefined && explicit !== '') return resolve(explicit);
-  const cwd = process.cwd();
-  const sandbox = join(cwd, 'sandbox');
-  try {
-    const pkg = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')) as { name?: string };
-    if (pkg.name === 'harness-with-terminal' && existsSync(sandbox)) return sandbox;
-  } catch {
-    /* 不是项目根目录就用当前目录 */
-  }
-  return cwd;
-})();
+const WORKSPACE = resolveWorkspace(argOf('dir'));
 const MODE = (argOf('mode') ?? 'share') as Mode;
 
 const PROMPT =

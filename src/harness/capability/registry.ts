@@ -44,39 +44,25 @@ export interface RegistryStatus {
 }
 
 export class CapabilityRegistry {
-  private tools: CapabilityTool[] = [];
-  private readonly builtinNames: Set<string>;
+  constructor(private readonly opts: RegistryOptions) {}
 
-  constructor(private readonly opts: RegistryOptions) {
-    this.builtinNames = new Set(opts.builtin.map((t) => t.name));
-    this.rebuild();
-  }
-
-  /** 连接 MCP 并重算工具面（CLI 启动时调一次）。 */
   async init(): Promise<McpStatus[]> {
-    const statuses = await this.opts.mcp.init();
-    this.rebuild();
-    return statuses;
+    return this.opts.mcp.init();
   }
 
-  /** MCP server 重启 / 崩溃后，工具面要跟着变 —— 调用方（CLI）负责调它。 */
-  refresh(): void {
-    this.rebuild();
-  }
-
-  /** 当前生效的工具面（内置在前，MCP 在后，顺序稳定）。 */
+  /** 每轮读一次最新声明并重新应用权限。已发给模型的快照在本轮保持稳定。 */
   list(): CapabilityTool[] {
-    return [...this.tools];
+    return this.assemble();
   }
 
   /** 直接喂给 provider 的工具声明。 */
   specs(): ToolSpec[] {
-    return toSpecs(this.tools);
+    return toSpecs(this.list());
   }
 
   status(): RegistryStatus {
     return {
-      tools: this.tools.map((t) => ({ name: t.name, source: t.source })),
+      tools: this.list().map((t) => ({ name: t.name, source: t.source })),
       mcp: this.opts.mcp.status(),
       skills: this.opts.skills.scan().map((s) => s.name),
     };
@@ -84,12 +70,11 @@ export class CapabilityRegistry {
 
   async close(): Promise<void> {
     await this.opts.mcp.close();
-    this.rebuild();
   }
 
   // ───────── 内部 ─────────
 
-  private rebuild(): void {
+  private assemble(): CapabilityTool[] {
     const builtin: CapabilityTool[] = this.opts.builtin.map((t) => ({ ...t, source: 'builtin' as const }));
     const seen = new Set(builtin.map((t) => t.name));
     const mcp: CapabilityTool[] = [];
@@ -99,7 +84,7 @@ export class CapabilityRegistry {
       seen.add(tool.name);
       mcp.push(this.wrap(tool));
     }
-    this.tools = [...builtin, ...mcp];
+    return [...builtin, ...mcp];
   }
 
   /**
@@ -125,6 +110,7 @@ export class CapabilityRegistry {
             verdict = 'block';
           }
         }
+        if (ctx.signal?.aborted) return { text: '人工介入，确认失效，工具未执行。', isError: true };
         if (verdict !== 'allow') {
           this.opts.onGuard?.({ tool: tool.name, reason });
           return {

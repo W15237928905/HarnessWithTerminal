@@ -2,7 +2,7 @@
  * Policy：协作模式的**策略层**（T4）。
  *
  * 终端层只提供「提交前有个钩子」，这里决定「什么模式下允许提交、危险命令怎么处理」。
- * 四种模式的参数化见 docs/00 §2.3、docs/04 §3.4。
+ * 四种模式的参数化见 docs/harness/06、docs/usage/12。
  *
  * | 模式 | agent 能自己提交 | 危险命令 | 人的角色 |
  * |---|---|---|---|
@@ -34,6 +34,10 @@ export const MODE_PROFILES: Record<Mode, ModeProfile> = {
   observe: { label: '观察', agentMaySubmit: false, dangerPolicy: 'block', leaseMs: 0 },
 };
 
+export function isMode(value: string): value is Mode {
+  return Object.hasOwn(MODE_PROFILES, value);
+}
+
 export type HumanVerdict = 'allow' | 'block' | { rewrite: string };
 
 export interface AskRequest {
@@ -50,7 +54,7 @@ export interface PolicyOptions {
   /** 需要人确认时调用；没提供则按 block 处理（fail-closed） */
   askHuman?: (req: AskRequest) => Promise<HumanVerdict> | HumanVerdict;
   /** propose 模式：把 agent 想执行的命令交给 UI 预填 */
-  onPropose?: (text: string, reason: string) => void;
+  onPropose?: (text: string, reason: string, terminalId: string) => void;
   /** 被拦截/改写时回调，便于 CLI 打印 */
   onGuardEvent?: (info: { action: 'block' | 'rewrite'; reason: string; text: string }) => void;
 }
@@ -59,12 +63,13 @@ export class Policy {
   private currentMode: Mode;
   private readonly guard: CommandGuard;
   private readonly askHuman: ((req: AskRequest) => Promise<HumanVerdict> | HumanVerdict) | undefined;
-  private readonly onPropose: ((text: string, reason: string) => void) | undefined;
+  private readonly onPropose: ((text: string, reason: string, terminalId: string) => void) | undefined;
   private readonly onGuardEvent:
     | ((info: { action: 'block' | 'rewrite'; reason: string; text: string }) => void)
     | undefined;
 
   constructor(opts: PolicyOptions = {}) {
+    if (opts.mode !== undefined && !isMode(opts.mode)) throw new Error(`未知模式：${opts.mode}`);
     this.currentMode = opts.mode ?? 'share';
     this.guard = opts.guard ?? new CommandGuard();
     this.askHuman = opts.askHuman;
@@ -115,10 +120,17 @@ export class Policy {
   async beforeSubmit(req: SubmitHookRequest): Promise<SubmitHookDecision> {
     const profile = this.profile;
 
+    // PTY 和 readline 都会解释控制字符。只允许单行文本进入审批或提案。
+    if (/[\x00-\x1f\x7f-\x9f]/.test(req.text)) {
+      const reason = 'guard:single-line（命令含换行或控制字符，请拆成单行）';
+      this.onGuardEvent?.({ action: 'block', reason, text: req.text });
+      return { action: 'block', reason };
+    }
+
     // ① 模式是否允许 agent 自己提交
     if (!profile.agentMaySubmit) {
       const reason = `mode:${this.currentMode}`;
-      if (this.currentMode === 'propose') this.onPropose?.(req.text, reason);
+      if (this.currentMode === 'propose') this.onPropose?.(req.text, reason, req.terminalId);
       this.onGuardEvent?.({ action: 'block', reason, text: req.text });
       return { action: 'block', reason };
     }
@@ -162,6 +174,7 @@ export class Policy {
       return { action: 'block', reason };
     }
 
+    if (profile !== this.profile) return { action: 'block', reason: 'mode:changed-during-confirmation' };
     if (verdict === 'allow') return { action: 'allow' };
     if (verdict === 'block') {
       const reason = `guard:${decision.ruleId ?? 'danger'}（用户拒绝）`;
@@ -196,7 +209,7 @@ export class Policy {
     }
     try {
       const verdict = await this.askHuman({ text: req.tool, reason });
-      if (verdict === 'allow') return 'allow';
+      if (verdict === 'allow' && profile === this.profile) return 'allow';
       this.onGuardEvent?.({ action: 'block', reason: '用户拒绝', text: req.tool });
       return 'block';
     } catch {
