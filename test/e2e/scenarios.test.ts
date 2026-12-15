@@ -1,5 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../temp-dir.js';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -35,24 +35,12 @@ const bashEchoFile = (): string =>
   process.platform === 'win32' ? 'Get-Content data.txt' : 'cat data.txt';
 
 function tempWorkspace(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'harness-e2e-'));
+  const dir = tempDir();
   mkdirSync(join(dir, '.harness', 'logs'), { recursive: true });
   return dir;
 }
 
-/**
- * Windows 上 `killAll()` 返回时 shell 进程的句柄可能还没完全释放，立刻 `rmSync` 会 EPERM。
- * 清理失败不该让断言结果变红，所以重试几次后放弃（临时目录交给系统回收）。
- */
-function removeDir(dir: string): void {
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-  } catch {
-    /* 见上 */
-  }
-}
-
-describe('S1 · Agent 用 read/edit/bash 完成一次「改文件」任务', () => {
+describe('@integration S1 · Agent 用 read/edit/bash 完成一次「改文件」任务', () => {
   it('四个回合后文件被改、bash 看到新内容、最终文本正确', async () => {
     const dir = tempWorkspace();
     const m = new TerminalManager({ shellIntegration: false, cols: 100, rows: 24, cwd: dir });
@@ -99,12 +87,11 @@ describe('S1 · Agent 用 read/edit/bash 完成一次「改文件」任务', () 
       expect(results[2]?.content).toContain('state=prompt');
     } finally {
       await m.killAll();
-      removeDir(dir);
     }
   }, 60_000);
 });
 
-describe('S2 · 人接管 → agent 被拦 → handback 后恢复（控制权闭环）', () => {
+describe('@integration S2 · 人接管 → agent 被拦 → handback 后恢复（控制权闭环）', () => {
   it('submit → 人写入抢占 → agent blocked(floor) → handback → 恢复，事件流可查', async () => {
     const dir = tempWorkspace();
     const m = new TerminalManager({ shellIntegration: false, cols: 100, rows: 24, cwd: dir });
@@ -143,12 +130,11 @@ describe('S2 · 人接管 → agent 被拦 → handback 后恢复（控制权闭
       expect(writes).toContain('human');
     } finally {
       await m.killAll();
-      removeDir(dir);
     }
   }, 60_000);
 });
 
-describe('S3 · 策略：propose 转提案、delegate 直接拦、人的提交绕过策略', () => {
+describe('@integration S3 · 策略：propose 转提案、delegate 直接拦、人的提交绕过策略', () => {
   it('propose 下 agent 提交被拦并回调提案；人手动提交可执行', async () => {
     const dir = tempWorkspace();
     const m = new TerminalManager({ shellIntegration: false, cols: 100, rows: 24, cwd: dir });
@@ -174,7 +160,6 @@ describe('S3 · 策略：propose 转提案、delegate 直接拦、人的提交�
       expect(s.snapshot(20).lines.join('\n')).toContain('HUMAN_RUN');
     } finally {
       await m.killAll();
-      removeDir(dir);
     }
   }, 60_000);
 
@@ -200,7 +185,6 @@ describe('S3 · 策略：propose 转提案、delegate 直接拦、人的提交�
       expect(asked).toBe(0); // delegate 的语义：不打扰人
     } finally {
       await m.killAll();
-      removeDir(dir);
     }
   }, 60_000);
 });

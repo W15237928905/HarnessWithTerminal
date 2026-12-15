@@ -1,24 +1,18 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../../temp-dir.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   SkillRegistry,
   parseAllowedTools,
   parseFrontmatter,
-} from '../../src/harness/capability/skill.js';
+} from '../../../src/harness/capability/skill.js';
 
 /** 全部用临时目录 + 合成文件，不依赖真实工作区、不依赖网络。 */
-const roots: string[] = [];
-afterEach(() => {
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
-});
-
 function makeWorkspace(): string {
-  const root = mkdtempSync(join(tmpdir(), 'harness-skill-'));
-  roots.push(root);
+  const root = tempDir();
   mkdirSync(join(root, '.harness', 'skills'), { recursive: true });
   return root;
 }
@@ -82,8 +76,7 @@ describe('parseAllowedTools', () => {
 
 describe('SkillRegistry 扫描', () => {
   it('没有技能目录时返回空数组（不算错）', () => {
-    const root = mkdtempSync(join(tmpdir(), 'harness-skill-empty-'));
-    roots.push(root);
+    const root = tempDir();
     const skills = new SkillRegistry({ workspace: root });
     expect(skills.scan()).toEqual([]);
     expect(skills.promptSection()).toBe('');

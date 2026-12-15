@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AnthropicProvider } from '../../src/harness/provider/anthropic.js';
+import { AnthropicProvider } from '../../../src/harness/provider/anthropic.js';
 
 afterEach(() => vi.unstubAllGlobals());
 

@@ -5,7 +5,7 @@ import { TerminalManager } from '../../src/terminal/manager.js';
 // 这些测试会真的 spawn shell，所以关掉 shell integration 让启动快一点。
 const mk = (): TerminalManager => new TerminalManager({ shellIntegration: false, cols: 100, rows: 24 });
 
-describe('TerminalManager', () => {
+describe('@integration TerminalManager', () => {
   it('默认会话懒创建且复用', async () => {
     const m = mk();
     try {

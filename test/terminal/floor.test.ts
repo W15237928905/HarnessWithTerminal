@@ -190,7 +190,7 @@ describe('FloorControl · 事件与快照', () => {
   });
 });
 
-describe('TerminalSession 集成', () => {
+describe('@integration TerminalSession 集成', () => {
   it('会话自带 floor，且控制权变化进入事件流', async () => {
     const m = new TerminalManager({ shellIntegration: false, cols: 100, rows: 24 });
     try {

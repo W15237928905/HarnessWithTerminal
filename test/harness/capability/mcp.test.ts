@@ -1,10 +1,9 @@
+import { tempDir } from '../../temp-dir.js';
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,12 +22,12 @@ import {
   resolveLaunch,
   splitLines,
   type LaunchPlan,
-} from '../../src/harness/capability/mcp.js';
-import type { McpServerConfig } from '../../src/harness/capability/types.js';
-import type { ToolContext } from '../../src/harness/tools.js';
+} from '../../../src/harness/capability/mcp.js';
+import type { McpServerConfig } from '../../../src/harness/capability/types.js';
+import type { ToolContext } from '../../../src/harness/tools.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = join(HERE, '..', '..');
+const REPO = join(HERE, '..', '..', '..');
 const DEMO_SERVER = join(REPO, 'sandbox', 'mcp-demo-server.mjs');
 
 // ───────────────────────── 纯逻辑（不 spawn） ─────────────────────────
@@ -83,18 +82,12 @@ describe('flattenContent', () => {
 });
 
 describe('capResult（大结果落盘 + 截断）', () => {
-  const dirs: string[] = [];
-  afterEach(() => {
-    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-  });
-
   it('小结果原样返回', () => {
     expect(capResult('hello', { tag: 't' })).toEqual({ text: 'hello' });
   });
 
   it('大结果截断并落盘，提示里给出路径', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mcp-cap-'));
-    dirs.push(dir);
+    const dir = tempDir();
     const big = Array.from({ length: 500 }, (_, i) => `line ${i} ${'y'.repeat(40)}`).join('\n');
     const r = capResult(big, { logDir: dir, tag: 'demo-big' });
     expect(r.logPath).toBeDefined();
@@ -121,11 +114,6 @@ describe('baseEnvForMcp（密钥不进子进程）', () => {
 });
 
 describe('resolveLaunch（Windows .cmd 与相对 args）', () => {
-  const dirs: string[] = [];
-  afterEach(() => {
-    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-  });
-
   const mk = (cfg: McpServerConfig): LaunchPlan => resolveLaunch(cfg, { execPath: '/fake/node' });
 
   it('command "node" 用 process.execPath，不走 PATH', () => {
@@ -135,8 +123,7 @@ describe('resolveLaunch（Windows .cmd 与相对 args）', () => {
   });
 
   it('相对 args 按启动目录解析成绝对路径（存在才解析）', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mcp-args-'));
-    dirs.push(dir);
+    const dir = tempDir();
     writeFileSync(join(dir, 'server.mjs'), '// demo', 'utf8');
     const plan = resolveLaunch(
       { command: 'node', args: ['server.mjs', '--flag', 'nonexistent.txt'] },
@@ -160,25 +147,19 @@ describe('resolveLaunch（Windows .cmd 与相对 args）', () => {
 });
 
 describe('loadMcpConfig', () => {
-  const dirs: string[] = [];
-  afterEach(() => {
-    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-  });
-
-  function mkWorkspace(): string {
-    const dir = mkdtempSync(join(tmpdir(), 'mcp-cfg-'));
-    dirs.push(dir);
+  function configDir(): string {
+    const dir = tempDir();
     mkdirSync(join(dir, '.harness'), { recursive: true });
     return dir;
   }
 
   it('没有配置文件 → 空（不算错）', () => {
-    const dir = mkWorkspace();
+    const dir = configDir();
     expect(loadMcpConfig(dir)).toEqual({ servers: {}, warnings: [] });
   });
 
   it('读配置：trust 默认 false，ask 数组保留', () => {
-    const dir = mkWorkspace();
+    const dir = configDir();
     writeFileSync(
       join(dir, '.harness', 'mcp.json'),
       JSON.stringify({
@@ -202,7 +183,7 @@ describe('loadMcpConfig', () => {
   });
 
   it('坏 JSON 不抛错，返回 warning', () => {
-    const dir = mkWorkspace();
+    const dir = configDir();
     writeFileSync(join(dir, '.harness', 'mcp.json'), '{ oops', 'utf8');
     const r = loadMcpConfig(dir);
     expect(r.servers).toEqual({});
@@ -221,7 +202,7 @@ function mkManager(
   servers: Record<string, McpServerConfig>,
   opts: { workspace?: string; logDir?: string } = {},
 ): McpManager {
-  const workspace = opts.workspace ?? mkdtempSync(join(tmpdir(), 'mcp-ws-'));
+  const workspace = opts.workspace ?? tempDir();
   const m = new McpManager({
     servers,
     workspace,
@@ -247,7 +228,7 @@ const ctxOf = (cwd: string, logDir: string): ToolContext => ({
   terminals: undefined as unknown as ToolContext['terminals'],
 });
 
-describe('McpManager（连真 fixture server）', () => {
+describe('@integration McpManager（连真 fixture server）', () => {
   it('连上、列出工具、名字带 mcp__ 前缀', async () => {
     const status = await mkManager({ demo: demo() }).init();
     expect(status).toHaveLength(1);
@@ -260,7 +241,7 @@ describe('McpManager（连真 fixture server）', () => {
   }, 20_000);
 
   it('调用工具能拿到结果（list_dir 看到工作区文件）', async () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'mcp-ws-call-'));
+    const workspace = tempDir();
     writeFileSync(join(workspace, 'hello.txt'), 'hi', 'utf8');
     const m = mkManager({ demo: demo() }, { workspace });
     await m.init();
@@ -271,7 +252,7 @@ describe('McpManager（连真 fixture server）', () => {
   }, 20_000);
 
   it('大结果截断并落盘（与 bash 的 output_log 同一模式）', async () => {
-    const workspace = mkdtempSync(join(tmpdir(), 'mcp-ws-big-'));
+    const workspace = tempDir();
     const logDir = join(workspace, '.harness', 'logs');
     const m = mkManager({ demo: demo() }, { workspace, logDir });
     await m.init();

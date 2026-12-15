@@ -1,5 +1,5 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../temp-dir.js';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCommand, proposalLine } from '../../src/cli/commands.js';
@@ -20,16 +20,12 @@ describe('提案与手工命令', () => {
   });
 
   it('根目录自动创建 sandbox，显式工作区和其它目录维持原义', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hwt-workspace-'));
-    try {
-      expect(resolveWorkspace(undefined, dir)).toBe(dir);
-      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'harness-with-terminal' }));
-      expect(isHarnessRepo(dir)).toBe(true);
-      expect(resolveWorkspace('.', dir)).toBe(dir);
-      expect(resolveWorkspace(undefined, dir)).toBe(join(dir, 'sandbox'));
-      expect(existsSync(join(dir, 'sandbox'))).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    const dir = tempDir();
+    expect(resolveWorkspace(undefined, dir)).toBe(dir);
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'harness-with-terminal' }));
+    expect(isHarnessRepo(dir)).toBe(true);
+    expect(resolveWorkspace('.', dir)).toBe(dir);
+    expect(resolveWorkspace(undefined, dir)).toBe(join(dir, 'sandbox'));
+    expect(existsSync(join(dir, 'sandbox'))).toBe(true);
   });
 });

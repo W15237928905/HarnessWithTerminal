@@ -1,5 +1,5 @@
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../temp-dir.js';
+import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -96,7 +96,7 @@ describe('mergeLogs / timelineToJSONL', () => {
 
 describe('dirSink', () => {
   it('按 stream 分文件落盘', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hx-events-'));
+    const dir = tempDir();
     const sink = dirSink(dir);
     sink({ seq: 1, at: 1, stream: 's_x', type: 'write' });
     sink({ seq: 2, at: 2, stream: 's_x', type: 'submit' });
@@ -116,7 +116,7 @@ describe('dirSink', () => {
 const mk = (opts: { eventDir?: string; eventGroup?: string } = {}): TerminalManager =>
   new TerminalManager({ shellIntegration: false, cols: 100, rows: 24, ...opts });
 
-describe('会话事件（真实 shell）', () => {
+describe('@integration 会话事件（真实 shell）', () => {
   it('submit 与 state 变化会进入事件流', async () => {
     const m = mk();
     try {
@@ -184,7 +184,7 @@ describe('会话事件（真实 shell）', () => {
   }, 40_000);
 
   it('eventDir 会把会话事件落成 JSONL', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'hx-managed-'));
+    const dir = tempDir();
     const m = mk({ eventDir: dir, eventGroup: 'run-1' });
     try {
       const s = await m.create({ name: 'e4' });

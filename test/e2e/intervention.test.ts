@@ -1,42 +1,22 @@
+import { tempDir } from '../temp-dir.js';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 const TSX_CLI = join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-const WS: string[] = [];
-
-function tempWorkspace(): string {
-  const ws = mkdtempSync(join(tmpdir(), 'g2-cli-'));
-  WS.push(ws);
-  return ws;
-}
-
-afterEach(async () => {
-  for (const ws of WS.splice(0)) {
-    try {
-      rmSync(ws, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
-    } catch {
-      // Windows 上子 shell 可能还短暂占着 cwd；给进程退出留一点时间后重试一次
-      await new Promise((r) => setTimeout(r, 500));
-      rmSync(ws, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
-    }
-  }
-});
 
 function writeRecording(ws: string, turns: string[]): void {
   const dir = join(ws, '.harness', 'records');
@@ -47,18 +27,18 @@ function writeRecording(ws: string, turns: string[]): void {
     lines.push(JSON.stringify({ type: 'text', delta: text }));
     lines.push(JSON.stringify({ type: 'stop', reason: 'end_turn' }));
   }
-  writeFileSync(join(dir, 'g2.jsonl'), `${lines.join('\n')}\n`, 'utf8');
+  writeFileSync(join(dir, 'intervention.jsonl'), `${lines.join('\n')}\n`, 'utf8');
 }
 
 function writeRecordingLines(ws: string, lines: string[]): void {
   const dir = join(ws, '.harness', 'records');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'g2.jsonl'), `${lines.join('\n')}\n`, 'utf8');
+  writeFileSync(join(dir, 'intervention.jsonl'), `${lines.join('\n')}\n`, 'utf8');
 }
 
 function runCli(ws: string, lines: string[]): Promise<{ code: number | null; output: string }> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, [TSX_CLI, 'src/index.ts', `--dir=${ws}`, '--replay=g2'], {
+    const child = spawn(process.execPath, [TSX_CLI, 'src/index.ts', `--dir=${ws}`, '--replay=intervention'], {
       cwd: ROOT,
       env: { ...process.env, HARNESS_SI: '0' },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -88,7 +68,7 @@ interface RunningCli {
 function startCli(ws: string): RunningCli {
   const child: ChildProcessWithoutNullStreams = spawn(
     process.execPath,
-    [TSX_CLI, 'src/index.ts', `--dir=${ws}`, '--replay=g2'],
+    [TSX_CLI, 'src/index.ts', `--dir=${ws}`, '--replay=intervention'],
     {
       cwd: ROOT,
       env: { ...process.env, HARNESS_SI: '0' },
@@ -198,12 +178,12 @@ function lastUserText(turn: Turn): string {
   return '';
 }
 
-describe('G2 v1 · 真实 CLI 的通知注入与持久化', () => {
+describe('@integration 真实 CLI 的通知注入与持久化', () => {
   it('无 pending 不注入；/run handback 后下一轮注入；确认后下一轮不重复', async () => {
-    const ws = tempWorkspace();
+    const ws = tempDir();
     writeRecording(ws, ['ack-0', 'ack-1', 'ack-2']);
 
-    const { code, output } = await runCli(ws, ['task zero', '/run echo g2-ok', 'task one', 'task two', '/quit']);
+    const { code, output } = await runCli(ws, ['task zero', '/run echo intervention-ok', 'task one', 'task two', '/quit']);
     expect(code, output).toBe(0);
 
     const turns = readTurns(ws);
@@ -222,7 +202,7 @@ describe('G2 v1 · 真实 CLI 的通知注入与持久化', () => {
   }, 60_000);
 
   it('appendTurn 失败不消费通知；恢复后下一轮仍通知，成功后才消费', async () => {
-    const ws = tempWorkspace();
+    const ws = tempDir();
     writeRecording(ws, ['ack-0', 'ack-1', 'ack-2', 'ack-3']);
 
     const cli = startCli(ws);
@@ -237,7 +217,7 @@ describe('G2 v1 · 真实 CLI 的通知注入与持久化', () => {
       renameSync(sessions, backup);
       writeFileSync(sessions, 'not a directory', 'utf8');
 
-      cli.write('/run echo g2-ok\n');
+      cli.write('/run echo intervention-ok\n');
       await cli.waitFor(/控制权已交还/);
       cli.write('task one\n');
       await cli.waitFor(/这一轮失败/);
@@ -270,7 +250,7 @@ describe('G2 v1 · 真实 CLI 的通知注入与持久化', () => {
   }, 60_000);
 
   it('终端 handback 后关闭：下一轮通知明确 closed，确认后不重复', async () => {
-    const ws = tempWorkspace();
+    const ws = tempDir();
     writeRecordingLines(ws, [
       JSON.stringify({ __request: true }),
       JSON.stringify({

@@ -20,7 +20,7 @@ const interrupt = (id: string, src: 'human' | 'agent'): TermEvent =>
   ev(id, 'interrupt', { src, signal: 'SIGINT' });
 const closed = (id: string): TermEvent => ev('__manager__', 'session_closed', { id });
 
-describe('InterventionTracker（G2 v1）', () => {
+describe('InterventionTracker', () => {
   it('只按明确的 human handback reason 计数；preempt / setup / unknown / released 不计', () => {
     const t = new InterventionTracker();
     t.record(preempt('s1'));

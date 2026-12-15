@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "term": "tsx scripts/term-demo.ts",
     "test": "vitest run",
+    "test:fast": "vitest run -t \"^(?!.*@integration)\"",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "agent": "tsx scripts/agent-demo.ts",

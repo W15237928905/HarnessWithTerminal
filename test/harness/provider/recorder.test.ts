@@ -1,22 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../../temp-dir.js';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { RecordingProvider, ReplayProvider } from '../../src/harness/provider/recorder.js';
-import type { Provider, ProviderEvent, ProviderRequest } from '../../src/harness/provider/types.js';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-});
-
-function tmpDir(): string {
-  const d = mkdtempSync(join(tmpdir(), 'rec-'));
-  dirs.push(d);
-  return d;
-}
+import { RecordingProvider, ReplayProvider } from '../../../src/harness/provider/recorder.js';
+import type { Provider, ProviderEvent, ProviderRequest } from '../../../src/harness/provider/types.js';
 
 const req = (): ProviderRequest => ({ system: 'sys', messages: [], tools: [] });
 
@@ -51,7 +40,7 @@ async function collect(p: Provider, request = req()): Promise<ProviderEvent[]> {
 
 describe('录制（RecordingProvider）', () => {
   it('落盘：每个 turn 一行分隔 + 逐条事件；上层拿到的流不被改变', async () => {
-    const file = join(tmpDir(), 'rec.jsonl');
+    const file = join(tempDir(), 'rec.jsonl');
     const provider = new RecordingProvider(fake([TURN1, TURN2]), file);
 
     expect(await collect(provider)).toEqual(TURN1);
@@ -66,7 +55,7 @@ describe('录制（RecordingProvider）', () => {
 
 describe('回放（ReplayProvider）', () => {
   it('发生接管的录像不能重新执行被取消的计划，普通旧录像不受影响', async () => {
-    const file = join(tmpDir(), 'run.jsonl');
+    const file = join(tempDir(), 'run.jsonl');
     const recorder = new RecordingProvider(fake([TURN1, TURN2]), file);
     const plan = new AbortController();
     const opts = { ...req(), signal: plan.signal };
@@ -79,7 +68,7 @@ describe('回放（ReplayProvider）', () => {
   });
 
   it('按轮吐回录制的事件；放完后给干净的 stop', async () => {
-    const file = join(tmpDir(), 'rec.jsonl');
+    const file = join(tempDir(), 'rec.jsonl');
     const recorder = new RecordingProvider(fake([TURN1, TURN2]), file);
     await collect(recorder);
     await collect(recorder);
@@ -92,6 +81,6 @@ describe('回放（ReplayProvider）', () => {
   });
 
   it('文件不存在 → 可读错误', () => {
-    expect(() => new ReplayProvider(join(tmpDir(), 'nope.jsonl'))).toThrow(/找不到录像文件/);
+    expect(() => new ReplayProvider(join(tempDir(), 'nope.jsonl'))).toThrow(/找不到录像文件/);
   });
 });

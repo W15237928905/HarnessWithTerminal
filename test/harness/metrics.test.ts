@@ -1,22 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../temp-dir.js';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { computeMetrics, readSessions, readTermEvents, summarizeEvents, toCsv } from '../../src/harness/metrics.js';
 import type { TermEvent } from '../../src/terminal/events.js';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-});
-
-function tmp(): string {
-  const d = mkdtempSync(join(tmpdir(), 'metrics-'));
-  dirs.push(d);
-  return d;
-}
 
 function ev(seq: number, at: number, type: TermEvent['type'], payload?: unknown): TermEvent {
   return { seq, at, stream: 's1', type, ...(payload !== undefined ? { payload } : {}) };
@@ -65,7 +54,7 @@ describe('指标（T19 离线解析）', () => {
   });
 
   it('多会话不重复累计事件，旧日志的重叠与窗外事件只计总数', () => {
-    const dir = tmp();
+    const dir = tempDir();
     const sessionsDir = join(dir, 'sessions');
     const eventsDir = join(dir, 'events');
     mkdirSync(sessionsDir);
@@ -89,7 +78,7 @@ describe('指标（T19 离线解析）', () => {
   });
 
   it('录制中的重复 usage 帧不重复计费', () => {
-    const dir = tmp();
+    const dir = tempDir();
     const records = [
       { __request: true }, { type: 'usage', inputTokens: 10, outputTokens: 1 },
       { type: 'usage', inputTokens: 10, outputTokens: 5 }, { type: 'stop' },
@@ -101,14 +90,14 @@ describe('指标（T19 离线解析）', () => {
   });
 
   it('readTermEvents 跳过坏行；目录不存在返回空', () => {
-    const d = tmp();
+    const d = tempDir();
     writeFileSync(join(d, 'a.jsonl'), `${JSON.stringify(ev(1, 1, 'write', { src: 'human' }))}\n坏行\n`, 'utf8');
     expect(readTermEvents(d)).toHaveLength(1);
     expect(readTermEvents(join(d, 'nope'))).toEqual([]);
   });
 
   it('readSessions：meta + 多轮，tool_calls 取自最后一轮的 assistant tool_use', () => {
-    const d = tmp();
+    const d = tempDir();
     mkdirSync(d, { recursive: true });
     const lines = [
       JSON.stringify({ type: 'meta', v: 1, id: 'sess-1', createdAt: 1000, workspace: 'ws', model: 'm' }),
@@ -143,7 +132,7 @@ describe('指标（T19 离线解析）', () => {
   });
 
   it('computeMetrics + toCsv：表头固定、行数正确、空目录不炸', () => {
-    const d = tmp();
+    const d = tempDir();
     const empty = computeMetrics({ eventsDir: join(d, 'e'), sessionsDir: join(d, 's') });
     expect(empty.rows).toEqual([]);
     expect(empty.totals.sessions).toBe(0);

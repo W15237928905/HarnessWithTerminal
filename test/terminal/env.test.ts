@@ -1,5 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../temp-dir.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,20 +16,10 @@ import {
 import { TerminalManager } from '../../src/terminal/manager.js';
 import { findShellIntegration } from '../../src/terminal/pty.js';
 
-const dirs: string[] = [];
 const managers: TerminalManager[] = [];
-
-function mkWorkspace(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'env-model-'));
-  dirs.push(dir);
-  return dir;
-}
 
 afterEach(async () => {
   for (const m of managers.splice(0)) await m.killAll().catch(() => {});
-  for (const d of dirs.splice(0)) {
-    rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-  }
 });
 
 // ───────────────────────── 纯逻辑 ─────────────────────────
@@ -106,13 +96,13 @@ describe('envFingerprint', () => {
 
 describe('loadEnvFile（.harness/env.json）', () => {
   it('文件不存在 → 空配置，不报错', () => {
-    const r = loadEnvFile(mkWorkspace());
+    const r = loadEnvFile(tempDir());
     expect(r.data).toEqual({ profiles: {}, defaultEnv: {} });
     expect(r.warnings).toEqual([]);
   });
 
   it('读 profile 的 env 与 setup', () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     mkdirSync(join(ws, '.harness'), { recursive: true });
     writeFileSync(
       join(ws, '.harness', 'env.json'),
@@ -130,7 +120,7 @@ describe('loadEnvFile（.harness/env.json）', () => {
   });
 
   it('坏 JSON 只给 warning，不抛错', () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     mkdirSync(join(ws, '.harness'), { recursive: true });
     writeFileSync(join(ws, '.harness', 'env.json'), '{ nope', 'utf8');
     const r = loadEnvFile(ws);
@@ -187,9 +177,9 @@ function mkManager(workspace: string): TerminalManager {
   return m;
 }
 
-describe('TerminalManager（env 模型落地）', () => {
+describe('@integration TerminalManager（env 模型落地）', () => {
   it('L2 的 env 真的进了子进程', async () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     const m = mkManager(ws);
     const s = await m.create({ env: { HARNESS_TEST_FLAG: 'from-l2' } });
     const res = await s.submitAndRead('human', echoEnv('HARNESS_TEST_FLAG'), { maxWaitMs: 20_000 });
@@ -197,7 +187,7 @@ describe('TerminalManager（env 模型落地）', () => {
   }, 30_000);
 
   it('profile 的 env 进子进程，setup 被重放一次', async () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     mkdirSync(join(ws, '.harness'), { recursive: true });
     writeFileSync(
       join(ws, '.harness', 'env.json'),
@@ -216,7 +206,7 @@ describe('TerminalManager（env 模型落地）', () => {
   }, 40_000);
 
   it('显式 setup 参数也会被重放（不只 profile 里的）', async () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     const m = mkManager(ws);
     const s = await m.create({ setup: setEnvCmd('EXPLICIT_SETUP_FLAG', 'explicit-done') });
     const res = await s.submitAndRead('human', echoEnv('EXPLICIT_SETUP_FLAG'), { maxWaitMs: 20_000 });
@@ -224,7 +214,7 @@ describe('TerminalManager（env 模型落地）', () => {
   }, 40_000);
 
   it('PATH 不同 → 指纹不同；相同 → 指纹相同', async () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     const m = mkManager(ws);
     // 指纹 = PATH 的哈希 + 关键变量存在性（docs/11 §3）。这里只改 PATH，不跑命令。
     const sep = isWin ? ';' : ':';
@@ -239,7 +229,7 @@ describe('TerminalManager（env 模型落地）', () => {
   }, 40_000);
 
   it('创建后立刻 list 就有 cwd（OSC 还没上报时回退到创建时实际用的目录）', async () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     const m = mkManager(ws);
     const s = await m.create();
     const info = m.list().find((t) => t.id === s.id);
@@ -249,7 +239,7 @@ describe('TerminalManager（env 模型落地）', () => {
 
   const siReady = findShellIntegration('pwsh') !== null;
   it.skipIf(!siReady)('cwd 默认继承默认终端当前目录（需要 shell integration 才拿得到 cwd）', async () => {
-    const ws = mkWorkspace();
+    const ws = tempDir();
     mkdirSync(join(ws, 'app'), { recursive: true });
     const m = new TerminalManager({ cols: 100, rows: 24, cwd: ws, shellIntegration: true });
     managers.push(m);

@@ -15,7 +15,7 @@ async function withSession(fn: (s: TerminalSession) => Promise<void>): Promise<v
   }
 }
 
-describe('submit 与控制权（T3）', () => {
+describe('@integration submit 与控制权', () => {
   it('agent 提交时自动申请控制权，成功后持有租约', async () => {
     await withSession(async (s) => {
       expect(s.floor.owner).toBe('none');
@@ -73,7 +73,7 @@ describe('submit 与控制权（T3）', () => {
   }, 40_000);
 });
 
-describe('BeforeSubmit 钩子（T3）', () => {
+describe('@integration BeforeSubmit 钩子', () => {
   it('allow 时正常执行', async () => {
     await withSession(async (s) => {
       s.setBeforeSubmit(() => ({ action: 'allow' }));
@@ -204,6 +204,38 @@ describe('BeforeSubmit 钩子（T3）', () => {
       const { submit, snapshot } = await s.run('echo SHOULD_NOT_RUN');
       expect(submit.status).toBe('blocked');
       expect(snapshot.text ?? '').toBeTypeOf('string');
+    });
+  }, 40_000);
+});
+
+describe('@integration TerminalSession.onData（接管的输出通道）', () => {
+  it('能拿到原始字节，且包含 ANSI/命令回显', async () => {
+    await withSession(async (s) => {
+      const chunks: string[] = [];
+      const off = s.onData((c) => chunks.push(c));
+
+      await s.submit('agent', 'echo RAW_PROBE');
+      await s.read({ until: 'prompt', maxWaitMs: 10_000 });
+
+      off();
+      const merged = chunks.join('');
+      expect(merged).toContain('RAW_PROBE');
+      // 原始流里应有控制序列（提示符重绘 / 光标），而不是纯文本快照
+      expect(/[\u001b\u0007]/.test(merged)).toBe(true);
+    });
+  }, 40_000);
+
+  it('取消订阅后不再收到数据', async () => {
+    await withSession(async (s) => {
+      let count = 0;
+      const off = s.onData(() => count++);
+      await s.submit('agent', 'echo A');
+      await s.read({ until: 'prompt', maxWaitMs: 10_000 });
+      off();
+      const after = count;
+      await s.submit('agent', 'echo B');
+      await s.read({ until: 'prompt', maxWaitMs: 10_000 });
+      expect(count).toBe(after);
     });
   }, 40_000);
 });

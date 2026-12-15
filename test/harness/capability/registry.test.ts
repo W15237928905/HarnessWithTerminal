@@ -1,19 +1,20 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tempDir } from '../../temp-dir.js';
+import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { McpManager } from '../../src/harness/capability/mcp.js';
-import { CapabilityRegistry } from '../../src/harness/capability/registry.js';
-import type { SkillRegistry } from '../../src/harness/capability/skill.js';
-import type { CapabilityTool, McpServerConfig, McpStatus } from '../../src/harness/capability/types.js';
-import { ALL_TOOLS } from '../../src/harness/tools.js';
-import type { ToolContext } from '../../src/harness/tools.js';
+import { McpManager } from '../../../src/harness/capability/mcp.js';
+import { CapabilityRegistry } from '../../../src/harness/capability/registry.js';
+import type { SkillRegistry } from '../../../src/harness/capability/skill.js';
+import type { CapabilityTool, McpServerConfig, McpStatus } from '../../../src/harness/capability/types.js';
+import { ALL_TOOLS } from '../../../src/harness/tools.js';
+import type { ToolContext } from '../../../src/harness/tools.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DEMO_SERVER = join(HERE, '..', '..', 'sandbox', 'mcp-demo-server.mjs');
+const DEMO_SERVER = join(HERE, '..', '..', '..', 'sandbox', 'mcp-demo-server.mjs');
 
 /** 技能只提供名字给 `/tools` 用；这里给空实现（技能不占工具面）。 */
 const fakeSkills = {
@@ -186,15 +187,12 @@ describe('CapabilityRegistry（权限：MCP 的 ask 名单）', () => {
 // ───────────────────────── 集成：真 MCP server + 真注册表 ─────────────────────────
 
 const managers: McpManager[] = [];
-const dirs: string[] = [];
 afterEach(async () => {
   for (const m of managers.splice(0)) await m.close().catch(() => {});
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
 });
 
 function realSetup(askHuman: () => 'allow' | 'block', args = [DEMO_SERVER]) {
-  const workspace = mkdtempSync(join(tmpdir(), 'registry-ws-'));
-  dirs.push(workspace);
+  const workspace = tempDir();
   const servers: Record<string, McpServerConfig> = {
     demo: {
       command: 'node',
@@ -220,7 +218,7 @@ function realSetup(askHuman: () => 'allow' | 'block', args = [DEMO_SERVER]) {
   return { registry, workspace };
 }
 
-describe('CapabilityRegistry（真 server：同一套权限通道）', () => {
+describe('@integration CapabilityRegistry（真 server：同一套权限通道）', () => {
   it('收到 list_changed 后更新声明、状态和确认包装，之前的快照保持不变', async () => {
     // 先更新列表，等 client 重新 list 后才回 tools/call。用协议握手避免依赖计时。
     const server = `

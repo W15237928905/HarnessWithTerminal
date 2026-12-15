@@ -1,20 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tempDir } from '../temp-dir.js';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { SessionStore, type SessionMeta } from '../../src/harness/store.js';
 import type { Message } from '../../src/harness/provider/types.js';
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
-});
-
 function mk(keep?: number): { store: SessionStore; ws: string } {
-  const ws = mkdtempSync(join(tmpdir(), 'store-'));
-  dirs.push(ws);
+  const ws = tempDir();
   return { store: new SessionStore({ workspace: ws, ...(keep !== undefined ? { keep } : {}) }), ws };
 }
 

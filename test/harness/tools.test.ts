@@ -1,6 +1,6 @@
+import { tempDir } from '../temp-dir.js';
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -10,8 +10,8 @@ import {
   ALL_TOOLS,
   findTool,
   type ToolContext,
-} from '../src/harness/tools.js';
-import { TerminalManager } from '../src/terminal/manager.js';
+} from '../../src/harness/tools.js';
+import { TerminalManager } from '../../src/terminal/manager.js';
 
 describe('resolveKeySequence', () => {
   it('把键名映射成字节序列', () => {
@@ -70,9 +70,9 @@ describe('工具注册表', () => {
   });
 });
 
-describe('terminal read 的观察信息', () => {
+describe('@integration terminal read 的观察信息', () => {
   it('返回 cwd（OSC 未上报时回退到创建目录）', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'harness-term-read-'));
+    const dir = tempDir();
     const m = new TerminalManager({ shellIntegration: false, cols: 100, rows: 24, cwd: dir });
     try {
       const s = await m.default();
@@ -82,20 +82,15 @@ describe('terminal read 的观察信息', () => {
       expect(res.text).toContain(`cwd=${dir}`);
     } finally {
       await m.killAll();
-      rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
     }
   }, 40_000);
 });
 
 describe('edit 工具的行尾兼容（实测缺陷回归）', () => {
   const withTemp = async (initial: string, fn: (dir: string) => Promise<void>): Promise<void> => {
-    const dir = mkdtempSync(join(tmpdir(), 'harness-edit-'));
-    try {
-      writeFileSync(join(dir, 'f.txt'), initial, 'utf8');
-      await fn(dir);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    const dir = tempDir();
+    writeFileSync(join(dir, 'f.txt'), initial, 'utf8');
+    await fn(dir);
   };
 
   const edit = findTool('edit')!;
