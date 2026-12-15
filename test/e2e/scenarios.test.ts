@@ -14,7 +14,7 @@ import { TerminalManager } from '../../src/terminal/manager.js';
 /**
  * 端到端剧本（T9）——用脚本化 provider + 真实 PTY 跑通三条主链路。
  *
- * 与 `docs/13` 的 26 个手工用例互补：这里不依赖真人按键与模型，可进 `npm test`。
+ * 与 `docs/archive/acceptance.md` 的 26 个手工用例互补：这里不依赖真人按键与模型，可进 `npm test`。
  * 接管的前端渲染（Ctrl+T 的按键、窗口标题、退格）仍属手工项——需要真 TTY。
  */
 

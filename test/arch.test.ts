@@ -125,7 +125,7 @@ describe('架构不变量（AGENTS §5）', () => {
     expect(outsideProvider).toEqual([]);
   });
 
-  it('工具面固定为 5 个且顺序稳定（加第 6 个需先改 docs/06）', () => {
+  it('工具面固定为 5 个且顺序稳定（加第 6 个需先改 docs/harness/tools.md）', () => {
     expect(ALL_TOOLS.map((t) => t.name)).toEqual(['read', 'write', 'edit', 'bash', 'terminal']);
   });
 

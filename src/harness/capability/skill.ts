@@ -1,5 +1,5 @@
 /**
- * Skill：目录里的「做事方法」，**不是工具**（docs/06 §5、docs/handoff/19 §3 D1–D5）。
+ * Skill：目录里的「做事方法」，**不是工具**（docs/harness/tools.md）。
  *
  * 目录约定：
  *   <workspace>/.harness/skills/<name>/
@@ -155,7 +155,7 @@ export class SkillRegistry {
 
   /**
    * 系统提示里的一段（没有技能时返回空串）。
-   * 格式固定，`test/capability/skill.test.ts` 用相等断言锁住。
+   * 格式固定，`test/harness/capability/skill.test.ts` 用相等断言锁住。
    */
   promptSection(): string {
     const list = this.scan();
@@ -236,7 +236,7 @@ export class SkillRegistry {
   }
 
   /**
-   * 入口规则（19 §3 D2）：`SKILL.md` 优先；否则目录**顶层**恰好一个 `.md` 时用它。
+   * 入口规则：`SKILL.md` 优先；否则目录**顶层**恰好一个 `.md` 时用它。
    * 其余情况跳过并给出可操作的提示（不猜、不递归找）。
    */
   private resolveEntry(abs: string, dirName: string): string | undefined {

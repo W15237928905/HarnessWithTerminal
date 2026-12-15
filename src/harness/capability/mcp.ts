@@ -1,7 +1,7 @@
 /**
  * MCP client（M2 / T11）—— **只写 client，server 由别人实现**。
  *
- * 角色对照（docs/handoff/19 §1）：
+ * 角色对照（docs/harness/tools.md）：
  *   host   = 我们的 harness 进程（M1 已有：loop + tools + policy）
  *   client = 这个文件（每个 server 一条 stdio 连接，1:1）
  *   server = 外部进程（验收用 `sandbox/mcp-demo-server.mjs` 这个 fixture）
@@ -11,7 +11,7 @@
  * 外加 `notifications/tools/list_changed` 的重新 list。
  *
  * 明确不做：resources / prompts / sampling / roots / elicitation / HTTP 传输 / OAuth /
- * cancellation / progress。见 19 §2.2。
+ * cancellation / progress。
  */
 
 import { spawn } from 'node:child_process';
@@ -119,7 +119,6 @@ export function capResult(
  * 给 MCP 子进程的最小白名单 env。
  *
  * **不 `{...process.env}`**：那会把我们进程里的一切（包括可能存在的 API key）交给第三方 server。
- * 规则见 19 §3 D14 与 §8.1。
  */
 export function baseEnvForMcp(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const allow = [
@@ -179,7 +178,7 @@ export function findExecutable(
 /**
  * 决定怎么 spawn 一个 server。
  *
- * 两个 Windows 坑（19 §10）：
+ * 两个 Windows 坑：
  *  1. `.cmd`/`.bat` **不能直接 spawn**（Node ≥18.20 直接 EINVAL）→ 走 `cmd.exe /d /s /c`；
  *  2. `command: "node"` 直接用 `process.execPath`，既避开 PATH 也避开 `.cmd`。
  */

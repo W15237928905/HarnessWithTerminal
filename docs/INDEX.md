@@ -1,15 +1,17 @@
 # 项目文档
 
-从[快速开始](../README.md)进入。每个主题只维护一份现行说明，历史数据按当时版本解读。
+第一次使用从[快速开始](../README.md)进入。想直接了解毕业设计的核心，先看[接管与恢复](architecture/collaboration.md)，再按[剧本 B](usage/demo.md)自己试一次。
 
-| 目的 | 入口 |
+| 想了解什么 | 阅读顺序 |
 |---|---|
-| 运行、操作与演示 | [交互手册](usage/12-usage.md) · [脚本参数](脚本参数速查.md) · [演示](demo/17-runbook.md) |
-| 理解共享终端 | [代码链路](architecture/05-project-structure.md) · [控制权与恢复](architecture/08-terminal-model.md) |
-| 理解终端实现 | [终端原理](architecture/09-terminal-primer.md) · [OSC 与终端分层](architecture/03-terminal-layering.md) · [环境模型](architecture/11-env-model.md) |
-| 理解 Agent | [工具与权限](harness/06-tool-surface.md) · [模型接口](harness/07-api-and-stack.md) · [录制回放](harness/23-record-replay.md) |
-| 验证与复现 | [当前验证](testing/16-verification.md) · [历史验收](testing/30-acceptance-history.md) · [M1 缺陷](testing/14-fixes-summary.md) · [案例数据](eval-cases.md) |
-| 论文与需求 | [研究问题](overview/00-thesis-architecture.md) · [需求溯源](overview/01-requirement-origin.md) · [论文大纲](thesis-outline.md) |
-| 原始资料 | [原始需求讨论，只读](conversation_export.txt) · [早期设计记录](handoff/18-pre-m1-context.md) |
+| 怎么使用 | [交互手册](usage/guide.md) · [命令速查](usage/commands.md) · [答辩演示](usage/demo.md) |
+| 人和 Agent 怎样共用终端 | [代码链路](architecture/overview.md) · [终端原理](architecture/terminal.md) · [接管与恢复](architecture/collaboration.md) · [环境模型](architecture/environment.md) |
+| Agent 怎样执行任务 | [模型接口](harness/provider.md) · [工具与权限](harness/tools.md) · [录制回放](harness/replay.md) |
+| 如何验证 | [测试与复核](testing/verification.md) · [历史案例数据](testing/evaluation.md) |
+| 如何写论文 | [需求来源](thesis/requirements.md) · [研究问题](thesis/research.md) · [论文大纲](thesis/outline.md) |
 
-旧路线图、交接清单与重复规格已合并至对应主题。历史版本可通过 Git 查阅。
+## 历史资料
+
+[原始讨论](archive/conversation_export.txt) · [早期设计](archive/early-design.md) · [缺陷记录](archive/fixes.md) · [里程碑验收](archive/acceptance.md)
+
+归档保留当时的编号和结论。复现实验时使用当前手册，引用旧数据时标注批次。

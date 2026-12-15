@@ -1,9 +1,9 @@
-# 23 · 模型录制与回放
+# 模型录制与回放
 
 在独立的实验工作区中，用 `npm run dev -- --record=demo` 录制。以相同的初始文件、配置和输入顺序运行 `npm run dev -- --replay=demo` 即可离线使用。录制会追加到同名文件，重复实验请换名字。
 
 **回放会真实执行工具。** 包括文件写入、终端命令和 MCP。先检查录像和工作区，切勿在重要目录回放。录像可能包含模型生成的代码与文本，请留在本地。
 
-[实现](../../src/harness/provider/recorder.ts)使用工作区的 `.harness/records/<name>.jsonl`。每轮以 `{"__request":true}` 开始，后面依次是[归一化模型事件](07-api-and-stack.md)。回放顺序读取，不包含系统提示、工具结果、PTY 状态或时间轴。已有普通录像仍可读取。
+[实现](../../src/harness/provider/recorder.ts)使用工作区的 `.harness/records/<name>.jsonl`。每轮以 `{"__request":true}` 开始，后面依次是[归一化模型事件](provider.md)。回放顺序读取，不包含系统提示、工具结果、PTY 状态或时间轴。已有普通录像仍可读取。
 
 任务中途接管会使已录下的部分调用失效。录制器写入 `{"__interrupted":true}`，回放器在执行任何工具前拒绝这类录像。回放过程中如果发生接管，也会停止继续使用旧录像。验证自适应恢复请使用实时模型。

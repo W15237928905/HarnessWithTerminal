@@ -1,7 +1,7 @@
 /**
  * CLI 输出层：三类块 + 状态行。
  *
- * 铁律（docs/usage/12）：**对话流里永不出现原始 ANSI**——终端内容一定先过 ScreenModel
+ * 铁律（docs/usage/guide.md）：**对话流里永不出现原始 ANSI**——终端内容一定先过 ScreenModel
  * 变成纯文本再进这里。
  */
 

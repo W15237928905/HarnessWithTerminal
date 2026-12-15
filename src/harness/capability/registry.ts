@@ -5,7 +5,7 @@
  *   MCP 工具是**动态**进来的。如果它们从另一条路直接塞进 `tools` 数组，
  *   `delegate` 模式就管不住它们 ——「同一套权限」这句话在答辩时就是假的。
  *
- * 设计（19 §3 D12）：
+ * 设计：
  *   - 只做两件事：组装（builtin + mcp）+ 裁决（config 的 `ask` 名单走人机确认通道）；
  *   - **不做** `Capability` 抽象类，不做插件系统；
  *   - 权限靠「包装 ToolDef」实现，所以 **`loop.ts` 一行不改** —— `runAgent` 仍然只认 `ToolDef[]`。
@@ -31,7 +31,7 @@ export interface RegistryOptions {
   builtin: ToolDef[];
   skills: SkillRegistry;
   mcp: McpManager;
-  /** 需要人确认时调用。**没提供 → 一律拒绝**（fail-closed，与 19 §8 一致） */
+  /** 需要人确认时调用。**没提供 → 一律拒绝**（fail-closed） */
   askHuman?: (req: AskToolRequest) => Promise<HumanToolVerdict> | HumanToolVerdict;
   /** 被拦时回调，便于 CLI 打印一行提示 */
   onGuard?: (info: { tool: string; reason: string }) => void;

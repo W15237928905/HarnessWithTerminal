@@ -1,12 +1,12 @@
-# 12 · 交互手册
+# 交互手册
 
-启动与模型配置见 [README](../../README.md)，全部启动参数见[脚本速查](../脚本参数速查.md)。
+启动与模型配置见 [README](../../README.md)，全部启动参数见[脚本速查](commands.md)。
 
 在独立实验目录运行。文件工具按工作区限制路径，终端命令可改变目录，回放也会真实执行工具。不要在实验中输入真实凭据。
 
 ## 模式和接管
 
-默认 share 会询问危险操作，delegate 直接拒绝危险操作。propose 让人编辑预填的 /run 命令，observe 拦截 Agent 命令提交。文件工具仍然可用，详见[权限边界](../harness/06-tool-surface.md)。
+默认 share 会询问危险操作，delegate 直接拒绝危险操作。propose 让人编辑预填的 /run 命令，observe 拦截 Agent 命令提交。文件工具仍然可用，详见[权限边界](../harness/tools.md)。
 
 在 `npm run dev` 的交互式终端中，按 **Ctrl+T** 接管，**Ctrl+]** 交还。标题会显示目标终端。接管期间按键直接进入该 PTY。一次性命令与管道输入不提供快捷键接管。
 
@@ -39,4 +39,4 @@
 
 `/term` 选择人工操作的终端。Agent 的 `bash` 省略目标时使用默认终端，指定名称或 id 可以复用其它终端。`/send` 只键入，`/key enter` 才回车。
 
-`--resume` 恢复同一工作区的对话，进程和终端不会复活。`--events` 在 `.harness/events` 记录事件，`--record` 和 `--replay` 见[回放手册](../harness/23-record-replay.md)。
+`--resume` 恢复同一工作区的对话，进程和终端不会复活。`--events` 在 `.harness/events` 记录事件，`--record` 和 `--replay` 见[回放手册](../harness/replay.md)。

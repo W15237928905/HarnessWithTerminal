@@ -2,7 +2,7 @@
  * TerminalSession：终端层对外的门面。
  *
  * 组合 pty + screen + osc + state，向上只暴露「状态 / 读写 / 等待」。
- * 这一层不认识 LLM。（控制权与拦截钩子在后续步骤加，见 docs/05）
+ * 这一层不认识 LLM。控制权与审批路径见 docs/architecture/collaboration.md。
  */
 
 import { OscScanner } from './osc.js';

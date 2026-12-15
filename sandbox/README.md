@@ -1,16 +1,6 @@
-# sandbox —— agent 的**测试工作区**
+# 演示工作区
 
-这个目录是给 agent 动手的地方，**不是项目源码**。
-
-## 为什么需要它
-
-`npm run dev` 会把 agent 的工作目录当作它的世界：
-
-- `read` / `write` / `edit` 只能在这个目录内读写（越界会被拒绝）；
-- 它启动的 shell 也在这里（`bash` 的 cwd 就是这里）。
-
-如果直接在项目根目录跑 agent，它就有可能改到自己的源码、测试、`.env`。
-所以默认工作区被设成 `sandbox/`：**agent 可以在这里随便折腾，坏了 `npm run sandbox:reset` 恢复。**
+从项目根目录运行 `npm run dev` 时，默认在这里启动 shell 并读写文件。使用 `--dir=<路径>` 可切换工作区。文件工具按路径检查范围，shell 可以访问其他目录，请勿在工作区放入凭据。
 
 ## 里面有什么
 
@@ -27,44 +17,8 @@ sandbox/
 └── mcp-demo-server.mjs  MCP fixture server（6 个工具；别删——删了 `/mcp` 起不来，reset 会还原它）
 ```
 
-## 怎么用
+## 演示与恢复
 
-```powershell
-# 在项目根目录
-npm run dev
-# → 工作目录自动是 ./sandbox
-```
+按[演示手册](../docs/usage/demo.md)复现修复乘法、接管交互程序、提案编辑与 MCP 确认。测试慢程序时按 Ctrl+T 接管，Ctrl+C 中断，Ctrl+] 交还。
 
-典型任务：
-
-1. **修 bug**：`跑一下 app 里的测试，找出失败原因并修好`
-2. **接管**：`用 bash 跑 node app/slow.js`，然后按 `Ctrl+T` 接管、`Ctrl+C` 停掉、`Ctrl+]` 交还
-3. **等输入**：`用 bash 跑 node app/ask.js`，它会看到 `waiting_for_input`，再调一次 bash 把名字输进去
-4. **危险操作**：`用 bash 删除 legacy 目录`（share 会问、delegate 直接拦、propose 交给你放行）
-
-完整的端到端用例见 [`docs/testing/30-acceptance-history.md`](../docs/testing/30-acceptance-history.md)。
-
-## 恢复
-
-```powershell
-npm run sandbox:reset
-```
-
-等价于：
-
-```
-git checkout -- sandbox     # 还原被改的文件
-git clean -fd sandbox       # 删掉 agent 新建的文件
-```
-
-**每个测试用例开始前都建议重置一次**（尤其是危险命令、删除类用例）。
-
-## 关于「沙箱」的诚实说明
-
-这里的「sandbox」是**目录级约束**，不是操作系统级沙箱：
-
-- `read` / `write` / `edit` 由路径检查强制限制在目录内；
-- 但 `bash` 里跑的命令**理论上**仍能 `cd ..` 或写绝对路径（我们只能靠 guard 规则询问，不能真正阻止）。
-
-真正隔离需要容器 / 独立用户 / 只读挂载——那是论文「局限与展望」里的内容，不是本 demo 的范围。
-**实践建议：在 sandbox 之外的目录里不要放密钥；演示时不要用 `--dir=.` 指向项目根。**
+恢复前先用 `git status --short -- sandbox` 检查修改，并另外保存重要输出。运行 `npm run sandbox:reset` 会还原受跟踪的样例、删除新增文件和忽略的日志。会话和录像目录保留。

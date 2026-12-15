@@ -429,7 +429,7 @@ T6 CLI 基础 1d、T7 主循环 1.5d、T8 接管 1.5d、T9 集成验证 1.5d。
 | 模态互斥 + InputRouter 单点串行化 + 对话流无 ANSI | 1344 | `cli/input-router.ts`、`cli/print.ts` |
 | 默认一个终端 + 按需新建 + 优雅关闭 | 1344、1570 | `terminal/manager.ts` |
 | 人机不对称（控制权默认 agent、人的三个动词） | 1570 | `harness/loop.ts` 系统提示、`docs/INDEX §4` |
-| env 四层模型（L0–L3）、cwd 继承、env_fingerprint、setup 重放 | 1581 | `docs/architecture/11-env-model.md`（T13 已实现，M2） |
+| env 四层模型（L0–L3）、cwd 继承、env_fingerprint、setup 重放 | 1581 | `docs/architecture/environment.md`（T13 已实现，M2） |
 | 单窗口 + 模态切换；popout 留 P5 | 1591、1646 | `docs/architecture/08`、`docs/usage/04` |
 | 「提建议先评估、别直接改代码」 | 1598 | `AGENTS.md §17`、`docs/architecture/09 §8` |
 | M0–M5 / T1–T26 计划与砍功能顺序 | 1691 | `docs/handoff/10-roadmap.md` |
@@ -457,7 +457,7 @@ T6 CLI 基础 1d、T7 主循环 1.5d、T8 接管 1.5d、T9 集成验证 1.5d。
 ## 6. M1-T1 之后（**这一段才是压缩区**）
 
 从 `55d86fe`（T1 事件流，10-30 14:58）到 `c9f98b2`（文档重组，11-03），
-明细见 [`30-acceptance-history.md`](../testing/30-acceptance-history.md)（M1 26 用例 + 结论）+ [`14-fixes-summary.md`](../testing/14-fixes-summary.md)（10 个缺陷）。
+明细见 [历史验收](acceptance.md)（M1 26 用例 + 结论）+ [缺陷记录](fixes.md)（10 个缺陷）。
 一句话概括即可：T1–T9 全部完成并冻结为 tag `m1-accepted`（`10cf479`），164 测试全绿，M1 验收 26/26。
 
 ---

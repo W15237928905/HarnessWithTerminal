@@ -2,7 +2,7 @@
  * CommandGuard：危险命令的**规则层**（T5）。
  *
  * 只回答一个问题：这条命令该 `allow` / `ask` / `block`，要不要改写成更安全的版本。
- * 它不做决定——决定由 `harness/policy.ts` 根据当前模式给出（见 docs/00 §2.3）。
+ * 它不做决定——决定由 `harness/policy.ts` 根据当前模式给出（见 docs/harness/tools.md）。
  *
  * 设计取「够用且可解释」：
  *  - 规则是**声明式**的（id / level / 正则 / 原因），方便在论文里逐条列出来；

@@ -1,7 +1,7 @@
 /**
  * REPL：把已有的机制、策略、终端资源接上键盘。
  *
- * 交互规格见 docs/usage/12。这里的职责只有三件：
+ * 交互规格见 docs/usage/guide.md。这里的职责只有三件：
  *   1. 读一行 → 是斜杠命令就执行，否则发给 agent；
  *   2. `Ctrl+T` / `/take` 进入接管（passthrough），`Ctrl+]` 退出并**交还控制权**；
  *   3. 把 agent 的流式输出、工具调用、控制权事件按「三类块」打印出来。
@@ -525,7 +525,7 @@ export async function startRepl(opts: ReplOptions = {}): Promise<void> {
         if (sub === '') {
           const list = mcp.status();
           if (list.length === 0) {
-            out.info('没有 MCP server。可在 .harness/mcp.json 里声明（见 docs/handoff/19 §4.3）。');
+            out.info('没有 MCP server。可在 .harness/mcp.json 里声明（见 docs/harness/tools.md）。');
             return true;
           }
           for (const s of list) {

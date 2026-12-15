@@ -1,7 +1,7 @@
 /**
  * 案例走查驱动（M4 / T20）：3 任务 × 4 模式 = 12 组，**脚本化跑 REPL**（非 TTY）。
  *
- * 每组流程（见 docs/eval-cases.md）：
+ * 每组流程（见 docs/testing/evaluation.md）：
  *   1. `sandbox:reset` 让现场回到基线；
  *   2. 以 `--mode=<mode>` 启动 REPL，喂入：任务 → 人 `/run echo human-check-<id>` → 追问 → `/quit`；
  *   3. 把该组产生的会话 / 事件 / 录像拷到 `.harness/eval/runs/<id>/`（避免 sessions 只保留最近 10 个）；

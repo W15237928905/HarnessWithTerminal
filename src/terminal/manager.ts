@@ -4,7 +4,7 @@
  * 这是「解耦」的落点——Agent 手里只有这个管理器，**拿不到 PTY 句柄，也拿不到 pid**。
  * 终端是可以被创建、使用、销毁的资源，Agent 只是它的使用者之一（另一个人也是使用者）。
  *
- * 设计要点（见 docs/08）：
+ * 设计要点（见 docs/architecture/collaboration.md）：
  *  - 默认会话懒创建、跨调用保持（cwd / env 不丢）；这是相对 pi 的实质优势。
  *  - `bash` 不指定终端时用默认会话；显式 'new' 才新开。
  *  - 人可以重度使用也可以轻度使用，所以终端必须能比一个 Agent 回合活得更久。
@@ -55,7 +55,7 @@ export interface ManagerOptions {
   rows?: number;
   cwd?: string;
   shellIntegration?: boolean;
-  /** 允许把「名字像密钥」的进程变量继承进终端（默认 false，见 docs/11 §7） */
+  /** 允许把「名字像密钥」的进程变量继承进终端（默认 false，见 docs/architecture/environment.md） */
   allowSecret?: boolean;
   /** 非致命警告（env profile 找不到、setup 失败等） */
   onWarn?: (message: string) => void;
@@ -161,7 +161,7 @@ export class TerminalManager {
 
     const cols = o.cols ?? this.opts.cols ?? 120;
     const rows = o.rows ?? this.opts.rows ?? 30;
-    // cwd 默认**继承默认终端当前目录**（docs/11 §3）：agent 先 `cd app` 再 create，新终端就该在 app。
+    // cwd 默认**继承默认终端当前目录**（docs/architecture/environment.md）：agent 先 `cd app` 再 create，新终端就该在 app。
     const cwd = o.cwd ?? this.peekDefault()?.status().cwd ?? this.opts.cwd;
     const si = o.shellIntegration ?? this.opts.shellIntegration;
 

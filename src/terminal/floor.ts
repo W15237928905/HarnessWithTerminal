@@ -1,7 +1,7 @@
 /**
  * FloorControl：终端控制权的机制层（T2）。
  *
- * 语义（见 docs/architecture/08、docs/usage/12）：
+ * 语义（见 docs/architecture/collaboration.md、docs/usage/guide.md）：
  *  - 终端同一时刻只能有一个「持有者」：`none` / `agent` / `human`。
  *  - Agent 是主要使用者，所以它通过 `request()` 申请，拿到**带租约**的持有权；
  *    租约到期自动归还，避免 agent 卡死后一直占着终端。

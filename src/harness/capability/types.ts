@@ -1,7 +1,7 @@
 /**
  * 能力扩展的公共类型（M2）。
  *
- * 关键约定见 `docs/handoff/19-m2-kickoff.md` §4：
+ * 关键约定见 `docs/harness/tools.md`：
  *  - skill 是「方法」，不是工具，所以这里没有任何「执行入口」，只有描述与路径；
  *  - MCP 工具是**动态注册**的，靠 `source` 标出来源，不占核心工具面（5 个）的名额。
  */
@@ -18,7 +18,7 @@ export interface SkillInfo {
   dir: string;
   /** 入口文件绝对路径（SKILL.md，或目录内唯一的 .md） */
   entry: string;
-  /** 仅展示用：声明这个流程需要哪些工具。**不强制收窄**（见 19 §3 D5） */
+  /** 仅展示用：声明这个流程需要哪些工具。**不强制收窄** */
   allowedTools?: string[];
   /** 目录内其它文件（相对工作区），仅用于 `/skill` 展示 */
   locals: string[];
@@ -58,4 +58,3 @@ export interface McpServerConfig {
 export type McpStatus =
   | { name: string; state: 'connected'; tools: number; serverInfo?: string }
   | { name: string; state: 'failed' | 'dead'; error: string };
-

@@ -216,7 +216,7 @@ describe('@integration TerminalManager（env 模型落地）', () => {
   it('PATH 不同 → 指纹不同；相同 → 指纹相同', async () => {
     const ws = tempDir();
     const m = mkManager(ws);
-    // 指纹 = PATH 的哈希 + 关键变量存在性（docs/11 §3）。这里只改 PATH，不跑命令。
+    // 指纹 = PATH 的哈希 + 关键变量存在性（docs/architecture/environment.md）。这里只改 PATH，不跑命令。
     const sep = isWin ? ';' : ':';
     const basePath = process.env['PATH'] ?? process.env['Path'] ?? '';
     await m.create({ env: { PATH: `${basePath}${sep}fake-a` } });

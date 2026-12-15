@@ -1,5 +1,5 @@
 /**
- * 环境变量模型（T13 / docs/architecture/11-env-model.md）。
+ * 环境变量模型（T13 / docs/architecture/environment.md）。
  *
  * 结论先写在这里，代码只是它的实现：
  *   **env 是「启动参数」，不是「运行状态」。**
@@ -8,7 +8,7 @@
  *   - L3（会话里 `export` / `activate` 出来的东西）**永不回写**，如实写进论文「局限」。
  *
  * 为什么不做「从默认终端 fork env」：Windows 没有 fork；读 env 也读不到 alias / 当前解释器语义；
- * 而且在共享 PTY 里跑 `env` 要么刷屏、要么把密钥喂给模型。详见 docs/11 §4。
+ * 而且在共享 PTY 里跑 `env` 要么刷屏、要么把密钥喂给模型。详见 docs/architecture/environment.md。
  *
  * 本文件**不依赖 LLM**，也不 import harness。
  */
@@ -32,7 +32,7 @@ export interface EnvFile {
 
 const EMPTY_FILE: EnvFile = { profiles: {}, defaultEnv: {} };
 
-/** 名字像密钥的变量默认不继承（docs/11 §7）。 */
+/** 名字像密钥的变量默认不继承（docs/architecture/environment.md）。 */
 const SECRET_NAME = /(TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;
 /** 云厂商 / CI 的密钥前缀 */
 const SECRET_PREFIX = /^(AWS|GITHUB|GH|OPENAI|ANTHROPIC|DEEPSEEK|AZURE|GOOGLE|GITLAB)_/i;

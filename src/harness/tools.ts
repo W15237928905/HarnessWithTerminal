@@ -1,5 +1,5 @@
 /**
- * 工具面：五个工具（见 docs/06-tool-surface.md）。
+ * 工具面：五个工具（见 docs/harness/tools.md）。
  *
  *   read / write / edit      文件
  *   bash                     执行：在某个终端会话里键入一行并等待

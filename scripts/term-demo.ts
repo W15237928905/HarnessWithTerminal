@@ -5,7 +5,7 @@
  *   npm run term -- --no-si # 强制走启发式，用来对比两条路径
  *
  * 这个脚本存在的意义：证明「PTY + 屏幕模型 + 状态机 + 进程级输入检测」这条链路在
- * 当前机器上真的能跑。它是整个毕设的可行性检查点（见 docs/05 §6：W4 必须能跑）。
+ * 当前机器上真的能跑。它是整个毕设的可行性检查点。
  */
 
 import { TerminalSession } from '../src/terminal/session.js';

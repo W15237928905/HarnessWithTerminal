@@ -1,4 +1,4 @@
-# 05 · 代码链路
+# 代码链路
 
 单包 TypeScript，ESM 相对导入使用 `.js`。`test/arch.test.ts` 检查依赖方向。
 
@@ -26,4 +26,4 @@ src/index.ts → cli/repl.ts → harness/loop.ts → Provider
 
 并发 `default()` 共用一次启动。创建期间预留名称，装配失败回收 PTY。自然退出和主动关闭共用摘除逻辑。`killAll` 等待正在启动和关闭的会话。
 
-详见[协作机制](08-terminal-model.md)与[工具边界](../harness/06-tool-surface.md)。
+详见[协作机制](collaboration.md)与[工具边界](../harness/tools.md)。

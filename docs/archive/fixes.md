@@ -2,12 +2,12 @@
 
 > **历史快照（M1 验收，2026-11-03）**：本文记录 M1 测试期的 10 个缺陷与当时的单测基线（164 条），
 > 数字与结论保留当时事实、不随代码更新。当前基线见 [`AGENTS.md §2`](../../AGENTS.md) 与
-> [`16-verification.md`](16-verification.md)（一键命令 `npm run check`）；
+> [验证](../testing/verification.md)（一键命令 `npm run check`）；
 > `sandbox:reset` 现在同时保留 `.harness/sessions/` 与 `.harness/records/`。
 >
 > 这一篇是**结果汇总**，写给三种人看：想快速知道「测了什么、修了什么」的评审；
 > 想复现的后来者；以及写论文时找素材的自己。
-> 测试计划与逐条判定见 [`30-acceptance-history.md`](30-acceptance-history.md)（原文 13 已删除，git history 可查）。
+> 测试计划与逐条判定见 [历史验收](acceptance.md)（原文 13 已删除，git history 可查）。
 
 ---
 
@@ -21,7 +21,7 @@
 | 已知风险（记录不修） | 1 条：`bash` 可读工作区外路径（§16.1，设计边界） |
 | 回归复测 | **3 / 3 通过**（A3 edit 直接成功、B4 拦后不绕、E1 `waiting_for_input=true`） |
 | 自动化（T9） | 架构不变量 8 条（`test/arch.test.ts`）+ 三剧本 e2e 4 条（`test/e2e/scenarios.test.ts`），已并入 `npm test` |
-| 结论 | M1（「人接管终端 → Agent 知道并继续」）**可演示、可复现**（当时「知道」靠 `blocked` 原因与 `terminal read`；最新行为见[协作机制](../architecture/08-terminal-model.md)） |
+| 结论 | M1（「人接管终端 → Agent 知道并继续」）**可演示、可复现**（当时「知道」靠 `blocked` 原因与 `terminal read`；最新行为见[协作机制](../architecture/collaboration.md)） |
 
 一句话：**这套测试不是走过场**——十个缺陷里有一半是「只靠单测永远发现不了」的行为层问题（终端字节流、控制权交接、模型反馈文案）。
 

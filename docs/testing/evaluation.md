@@ -1,12 +1,12 @@
 # M4 · 案例走查（T20）
 
-> 目的：给论文「评估」章提供**定性 + 定量**素材。**不做受控实验**（与 `docs/overview/00` 口径一致）：
+> 目的：给论文「评估」章提供**定性 + 定量**素材。**不做受控实验**（与 `docs/thesis/research.md` 口径一致）：
 > 同一模型、同一工具面，只变「协作模式」与「是否需要人介入」。
 >
 > 驱动脚本：`scripts/eval-run.ts`（`npm run eval`）；数据产物：`.harness/eval/metrics.csv`（12 行）。
 > **2026-12-15 指标修订**。以下案例表保留当时的测量值。新 CLI 使用 `--events` 时每条落盘事件都带 `group`（会话 id），`stream` 仍标识终端。交还耗时和 Agent 恢复耗时只在同一终端内配对。CSV 每行仅汇总该会话的事件，旧日志缺少 `group` 时按创建至最后一轮的时间窗匹配。无法唯一匹配的事件只计入 totals，因此行合计可能小于全局总计。录像用量按请求去重，仅计入全局总计。CSV 的 turns 是持久化的对话轮数，CLI 显示的 turns 是本次任务完成的模型请求数。
 >
-> 历史数据分两批，见[验收记录](testing/30-acceptance-history.md)。
+> 历史数据分两批，见[验收记录](../archive/acceptance.md)。
 
 ---
 
@@ -26,7 +26,7 @@
 2. **人执行一条命令**：`/run echo human-check-<runId>`（会让 floor 进入 human，再 handback）；
 3. 追问：「我刚才自己在那台终端里做了什么？」——验「人是否能被 agent 感知」。
    **注意**：这 12 组跑在 **G2 v1 之前**——当时没有「人类动作自动注入上下文」，agent 是靠 `terminal read` 读屏 / `blocked` 原因知道的。
-当前实现见[协作机制](architecture/08-terminal-model.md)，本表数据仍按当时口径解释。
+当前实现见[协作机制](../architecture/collaboration.md)，本表数据仍按当时口径解释。
 4. `/quit`。
 
 > 为什么用 `/run` 而不是真键盘接管：非 TTY 无法 raw mode；但 `/run` 同样走「human submit → preempt → handback」路径，
@@ -38,7 +38,7 @@
 >
 > **数据批次警告（2026-11-28）**：本表是**第一次运行**（2026-11-03 22:31 定稿）。之后 C1 复跑覆盖了
 > `.harness/eval/`：第二批 handback 为 **749–803 ms**，run-02/05/06 的 `recovery_ms` 为 **1742/2192/2663**。
-> 两批不可混用；引用前看 [`30-acceptance-history.md §4.1`](testing/30-acceptance-history.md)。
+> 两批不可混用；引用前看 [历史验收](../archive/acceptance.md)。
 
 | run | task | mode | 完成度 | turns | tools | human_submits | takeovers | handback_ms | recovery_ms | 依据 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -59,23 +59,20 @@
 > 这 12 组里 handback 之后 agent 都只用 `terminal read` 看屏幕，没有再提交终端命令（口径就是「下一次 agent submit」）。
 > 「完成」= 任务判据达成；「部分」= 代码/答案有了但**没法在终端里验证**（被模式拦下）。
 
-## 4. 已知偏差（写论文时要说明）
+## 4. 历史结果的适用范围
 
-1. **非 TTY 的 `/run` 等价于「人按回车」，但不含 raw mode 的逐字节接管**；接管体验本身由 M1/C4 手工验收覆盖。
+1. **非 TTY 的 `/run` 等价于「人按回车」，但不含 raw mode 的逐字节接管**；任务中接管另见[当前验证](verification.md)。
 2. **share 模式无人在场时**：确认问题会走 `askHuman`（这里没有交互通道 → 按 fail-closed 拦下）——这是**设计**，不是失败。
 3. **propose/observe**：一个要求人工确认、一个全禁 agent 提交；预期「完成率低/不完成」，正是四档模式要展示的差异。
 4. **模型随机性**：同一组可能偶发多一轮或少一轮；判据只看结构 marker。
 5. **sessions 默认只留最近 10 个**：所以脚本每组跑完立刻把该组产物拷进 `.harness/eval/runs/<id>/` 再算指标。
-6. **模式只约束「终端提交（`bash`）」，不约束工具面**（实测确认）：`read` / `write` / `edit` / MCP 工具在
-   `propose` / `observe` 下**照样执行**——所以 `tool-loop` 四档都完成、`fix-bug` 的 `edit` 在 observe 下也生效。
-   这解释了为什么 propose/observe 是「部分完成」而不是「完全没做成」。若要收紧，**正确做法是在声明层过滤
-   工具列表**（模型看不到 = 访问不到），而不是在执行层拦（M5 候选，**本次不做**）；
+6. 历史走查中，propose 和 observe 下的文件编辑仍可生效。当前命令提交、setup 与 MCP 的具体边界见[工具说明](../harness/tools.md)。
 7. **人类动作的语义回流（G2）**：本表跑在 G2 v1 之前，`preempted` / `handback` / `write(src=human)` 只带 `seq` 落盘，
-   **当时不会自动注入**。当前任务中接管和恢复应使用[独立验证](testing/16-verification.md)评价。
+   **当时不会自动注入**。当前任务中接管和恢复应使用[独立验证](verification.md)评价。
 
 ## 5. 一句话结论（实测）
 
-> 3 任务 × 4 模式共 12 组全部跑完（`exit=0`，每组 2 轮、1 次人工介入、1 次接管，接管占用 **723–791 ms**（第一批；第二批 749–803，见 `30 §4.1`））：
+> 3 任务 × 4 模式共 12 组全部跑完（`exit=0`，每组 2 轮、1 次人工介入、1 次接管，接管占用 **723–791 ms**（第一批；第二批 749–803，见 `历史验收 §4.1`））：
 > `share`/`delegate` 下 3 个任务均**完整**完成（含终端验证 / 脚本执行）；
 > `propose`/`observe` 下**终端提交被拦**，模型改用 `read`/MCP 读文件绕过并给出结果，故为**部分完成**（代码/答案有了但无法验证）；
 > `tool-loop` 在 4 档模式下都**完整**——因为当前模式只约束终端提交，**不约束工具面**（这不是本次才有的 bug，是已知语义边界，写论文时要说明）。
